@@ -25,7 +25,7 @@ use rtlscope_wave::compare::Comparison;
 use rtlscope_wave::decode::{Annotation, DecodeReport, Level};
 use rtlscope_wave::flow::TokenFlow;
 use rtlscope_wave::stages::{Cell as StageCell, Cycles, StageView};
-use rtlscope_wave::{Dump, MatchReport, WaveError, WaveValue, WaveVar};
+use rtlscope_wave::{Dump, MatchReport, Undefined, WaveError, WaveValue, WaveVar};
 
 /// How tall one signal's row is.
 const TRACK_HEIGHT: f32 = 30.0;
@@ -3576,7 +3576,7 @@ fn draw(ui: &Ui, state: &mut WaveState, rect: Rect, plot_left: f32, plot_width: 
     let painter = ui.painter_at(rect);
     let theme = Theme::of(ui);
     let (text, faint, rule) = (theme.ink, theme.muted, theme.line);
-    let (line, busy, bad) = (theme.wave_line, theme.wave_busy, theme.err);
+    let (line, busy, bad, floating) = (theme.wave_line, theme.wave_busy, theme.err, theme.wave_z);
     let dark = ui.visuals().dark_mode;
 
     // The names sit on their own ground, so the eye reads two columns rather
@@ -3762,6 +3762,7 @@ fn draw(ui: &Ui, state: &mut WaveState, rect: Rect, plot_left: f32, plot_width: 
                             dim(text),
                             dim(busy),
                             dim(bad),
+                            dim(floating),
                             dark,
                             names,
                         ),
@@ -3773,6 +3774,7 @@ fn draw(ui: &Ui, state: &mut WaveState, rect: Rect, plot_left: f32, plot_width: 
                             dim(line),
                             dim(busy),
                             dim(bad),
+                            dim(floating),
                         ),
                     }
                 }
@@ -3792,11 +3794,12 @@ fn draw(ui: &Ui, state: &mut WaveState, rect: Rect, plot_left: f32, plot_width: 
                             theme.ink,
                             busy,
                             bad,
+                            floating,
                             dark,
                             names,
                         )
                     }
-                    false => draw_bit(&painter, &runs, top, plot_left, line, busy, bad),
+                    false => draw_bit(&painter, &runs, top, plot_left, line, busy, bad, floating),
                 }
             }
             Kind::Stage(stage) => {
@@ -4058,6 +4061,7 @@ impl Levels {
 /// Drawn as one polyline rather than a segment a pixel: the corners meet, the
 /// verticals land where the edge was, and one stroke width applies to the whole
 /// thing. That is the difference between a waveform and a row of tick marks.
+#[allow(clippy::too_many_arguments)]
 fn draw_bit(
     painter: &egui::Painter,
     runs: &[Run],
@@ -4066,10 +4070,13 @@ fn draw_bit(
     line: Color32,
     busy: Color32,
     bad: Color32,
+    floating: Color32,
 ) {
     let levels = Levels::of(top);
     let stroke = Stroke::new(WAVE_STROKE, line);
     let mut points: Vec<Pos2> = Vec::new();
+    // Where the last `z` ended, so the edge out of it can start at the middle.
+    let mut after_z: Option<f32> = None;
 
     // Flushed whenever the line has to break — at a band, or at the end.
     let flush = |points: &mut Vec<Pos2>| {
@@ -4084,6 +4091,7 @@ fn draw_bit(
         let (x0, x1) = (left + run.x0, left + run.x1);
         if run.busy {
             flush(&mut points);
+            after_z = None;
             painter.rect_filled(
                 Rect::from_min_max(Pos2::new(x0, levels.high), Pos2::new(x1, levels.low)),
                 0.0,
@@ -4093,9 +4101,27 @@ fn draw_bit(
         }
         let Some(value) = &run.value else {
             flush(&mut points);
+            after_z = None;
             continue;
         };
+        if value.undefined() == Some(Undefined::HighZ) {
+            // Half way, in its own colour: neither level, and not the hatched
+            // band either, because nothing driving a net is not the same
+            // mistake as something driving it to a value nobody can name. The
+            // edge in is the line's own, from wherever it was down to here.
+            if points.last().is_some() {
+                points.push(Pos2::new(x0, levels.mid));
+            }
+            flush(&mut points);
+            painter.line_segment(
+                [Pos2::new(x0, levels.mid), Pos2::new(x1, levels.mid)],
+                Stroke::new(WAVE_STROKE, floating),
+            );
+            after_z = Some(x1);
+            continue;
+        }
         if value.is_unknown() {
+            after_z = None;
             flush(&mut points);
             // Hatched rather than filled, so an undriven stretch cannot be
             // mistaken for a value at either level.
@@ -4122,7 +4148,11 @@ fn draw_bit(
             None => levels.mid,
         };
         // The vertical to this level comes for free: the polyline goes from
-        // wherever it was straight to (x0, y), which is exactly the edge.
+        // wherever it was straight to (x0, y), which is exactly the edge. Out
+        // of a `z` there is no "wherever", so it starts from the middle.
+        if let Some(from) = after_z.take().filter(|from| (from - x0).abs() < 0.5) {
+            points.push(Pos2::new(from, levels.mid));
+        }
         points.push(Pos2::new(x0, y));
         points.push(Pos2::new(x1, y));
     }
@@ -4144,6 +4174,7 @@ fn draw_bus(
     text: Color32,
     busy: Color32,
     bad: Color32,
+    floating: Color32,
     dark: bool,
     names: Option<&HashMap<i64, String>>,
 ) {
@@ -4162,11 +4193,23 @@ fn draw_bus(
             continue;
         }
         let Some(value) = &run.value else { continue };
-        let unknown = value.is_unknown();
+        let undefined = value.undefined();
 
         // Half the run at most, so a narrow one is a diamond rather than a
         // shape whose shoulders have crossed over each other.
         let shoulder = SHOULDER.min((x1 - x0) / 2.0);
+
+        // Nothing on the bus at all: a line down the middle, as for one bit,
+        // with the neighbours' shoulders meeting it at either end. No text —
+        // a row of `z`s says less than the line does.
+        if undefined == Some(Undefined::HighZ) {
+            painter.line_segment(
+                [Pos2::new(x0, levels.mid), Pos2::new(x1, levels.mid)],
+                Stroke::new(WAVE_STROKE, floating),
+            );
+            continue;
+        }
+
         let hexagon = vec![
             Pos2::new(x0, levels.mid),
             Pos2::new(x0 + shoulder, levels.high),
@@ -4175,18 +4218,14 @@ fn draw_bus(
             Pos2::new(x1 - shoulder, levels.low),
             Pos2::new(x0 + shoulder, levels.low),
         ];
-        let fill = match unknown {
-            true => bad.gamma_multiply(0.16),
-            false => bus_fill(value, dark),
+        // Driven in part is its own colour rather than the fault colour: a
+        // tri-state bus with one byte lane enabled looks exactly like this.
+        let (fill, outline) = match undefined {
+            Some(Undefined::X) => (bad.gamma_multiply(0.16), Stroke::new(WAVE_STROKE, bad)),
+            Some(_) => (floating.gamma_multiply(0.16), Stroke::new(WAVE_STROKE, floating)),
+            None => (bus_fill(value, dark), stroke),
         };
-        painter.add(egui::Shape::convex_polygon(
-            hexagon,
-            fill,
-            match unknown {
-                true => Stroke::new(WAVE_STROKE, bad),
-                false => stroke,
-            },
-        ));
+        painter.add(egui::Shape::convex_polygon(hexagon, fill, outline));
 
         // Roughly: monospace at this size is about 0.6em a glyph. Measuring
         // exactly would want a mutable font atlas, and the only decision here

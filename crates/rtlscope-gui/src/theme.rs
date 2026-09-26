@@ -55,6 +55,9 @@ pub struct Theme {
     // ---- the waveform ----
     pub wave_line: Color32,
     pub wave_busy: Color32,
+    /// High impedance. Blue, as in most simulators' viewers, and nowhere near
+    /// `err`: a floating net is often a tri-state bus at rest, not a fault.
+    pub wave_z: Color32,
     pub cursor: Color32,
 }
 
@@ -89,6 +92,7 @@ pub const LIGHT: Theme = Theme {
 
     wave_line: Color32::from_rgb(0x1e, 0x7a, 0x4d),
     wave_busy: Color32::from_rgb(0x86, 0xba, 0x9e),
+    wave_z: Color32::from_rgb(0x2f, 0x5b, 0xc4),
     cursor: Color32::from_rgb(0xa9, 0x3c, 0x0c),
 };
 
@@ -123,6 +127,7 @@ pub const DARK: Theme = Theme {
 
     wave_line: Color32::from_rgb(0x78, 0xc8, 0x96),
     wave_busy: Color32::from_rgb(0x4a, 0x77, 0x5e),
+    wave_z: Color32::from_rgb(0x7f, 0xa6, 0xf2),
     cursor: Color32::from_rgb(0xe0, 0x82, 0x4f),
 };
 

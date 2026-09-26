@@ -49,6 +49,23 @@ pub enum WaveValue {
     Unknown { bits: String },
 }
 
+/// Which way a [`WaveValue::Unknown`] is unknown.
+///
+/// A question for whoever draws it, and for nobody else: to a decoder or a
+/// comparison an `x` and a `z` are equally not a number. To a reader they are
+/// different bugs — an `x` is something driving a value nobody can name, a `z`
+/// is nothing driving at all — and a bus that is `z` in its top byte only is a
+/// tri-state bus doing its job.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Undefined {
+    /// Some bit is `x`, or is not a logic level at all.
+    X,
+    /// Every bit is `z`: nothing drives it.
+    HighZ,
+    /// Some bits are `z` and the rest are 0 or 1 — driven in part.
+    PartlyHighZ,
+}
+
 impl WaveValue {
     /// The value as a number, or `None` if any bit was not 0 or 1.
     pub fn as_u64(&self) -> Option<u64> {
@@ -67,6 +84,28 @@ impl WaveValue {
 
     pub fn is_unknown(&self) -> bool {
         matches!(self, WaveValue::Unknown { .. })
+    }
+
+    /// How the value is unknown, or `None` if it is not.
+    ///
+    /// An `x` anywhere wins: a bus that is part `z` and part `x` has a
+    /// contention or an uninitialised bit in it, and that is the thing to see.
+    pub fn undefined(&self) -> Option<Undefined> {
+        let WaveValue::Unknown { bits } = self else { return None };
+        let (mut z, mut driven) = (false, false);
+        for bit in bits.bytes() {
+            match bit.to_ascii_lowercase() {
+                b'z' => z = true,
+                b'0' | b'1' => driven = true,
+                _ => return Some(Undefined::X),
+            }
+        }
+        Some(match (z, driven) {
+            (true, false) => Undefined::HighZ,
+            (true, true) => Undefined::PartlyHighZ,
+            // Empty, which a dump does not produce; nothing known about it.
+            (false, _) => Undefined::X,
+        })
     }
 
     pub fn width(&self) -> u32 {
@@ -350,6 +389,21 @@ mod tests {
         assert!(value.is_unknown());
         assert_eq!(value.as_u64(), None);
         assert_eq!(value.bit_string(), "10x1");
+    }
+
+    #[test]
+    fn x_and_z_are_told_apart_but_neither_is_a_number() {
+        let kind = |bits: &str| WaveValue::from_bits(bits).undefined();
+        assert_eq!(kind("0101"), None);
+        assert_eq!(kind("z"), Some(Undefined::HighZ));
+        assert_eq!(kind("ZZZZ"), Some(Undefined::HighZ));
+        assert_eq!(kind("zzzz0101"), Some(Undefined::PartlyHighZ));
+        assert_eq!(kind("x"), Some(Undefined::X));
+        // Part floating and part contended: the contention is the news.
+        assert_eq!(kind("zzx1"), Some(Undefined::X));
+        // Nine-state levels that are neither: not a `z`, so not called one.
+        assert_eq!(kind("u"), Some(Undefined::X));
+        assert_eq!(WaveValue::from_bits("zzzz").as_u64(), None);
     }
 
     #[test]

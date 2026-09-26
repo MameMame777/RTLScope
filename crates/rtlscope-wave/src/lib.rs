@@ -25,7 +25,7 @@ pub mod stages;
 pub use bind::{Suggestion, suggest};
 pub use compare::{Comparison, Divergence, compare};
 pub use decode::{Annotation, Binding, DecodeReport, Decoder, Level, ResolvedBindings};
-pub use dump::{Dump, WaveError, WaveValue, WaveVar};
+pub use dump::{Dump, Undefined, WaveError, WaveValue, WaveVar};
 pub use flow::{Token, TokenFlow, TokenStep};
 pub use latency::{Bin, LatencyError, LatencyReport, cross_check, latency};
 pub use matching::{MatchReport, Matched, match_signals};
