@@ -2280,43 +2280,52 @@ pub fn show(ui: &mut Ui, state: &mut WaveState) -> WaveAction {
                 ..egui::containers::scroll_area::ScrollSource::default()
             },
         };
-        egui::ScrollArea::vertical().id_salt("wave-tracks").scroll_source(source).show(ui, |ui| {
-            let available = ui.available_width();
-            let plot_width = (available - NAME_WIDTH).max(80.0);
-            let rows = state.layout().lines().max(1);
-            // An id of its own, rather than the one its position in the panel
-            // would give it. What sits above this comes and goes — the row of
-            // buttons for the selected track appears the moment anything is
-            // picked — and a widget whose id moves mid-gesture loses the
-            // gesture: egui keys a drag by the id that started it.
-            //
-            // Measured: a drag that picked up a row was delivered for exactly
-            // one frame. The next frame had one more line of toolbar above it,
-            // so this was a different widget, and neither the rest of the drag
-            // nor its release ever arrived — the rows were put down where they
-            // had been picked up, which looks exactly like a feature that does
-            // nothing.
-            let (rect, _) = ui.allocate_exact_size(
-                Vec2::new(available, TRACK_HEIGHT * rows as f32 + 4.0),
-                Sense::hover(),
-            );
-            let response =
-                ui.interact(rect, ui.id().with("wave-tracks-body"), Sense::click_and_drag());
-            let plot_left = rect.left() + NAME_WIDTH;
+        // Short of the bar's height, which is kept back before the rows are
+        // laid out rather than asked for after: left to itself the scroll area
+        // grows to all the height there is, and a bar allocated after it has
+        // none — past a screenful of rows it was simply not on screen.
+        let rows_height = (ui.available_height() - SCROLL_HEIGHT).max(TRACK_HEIGHT);
+        egui::ScrollArea::vertical()
+            .id_salt("wave-tracks")
+            .scroll_source(source)
+            .max_height(rows_height)
+            .show(ui, |ui| {
+                let available = ui.available_width();
+                let plot_width = (available - NAME_WIDTH).max(80.0);
+                let rows = state.layout().lines().max(1);
+                // An id of its own, rather than the one its position in the panel
+                // would give it. What sits above this comes and goes — the row of
+                // buttons for the selected track appears the moment anything is
+                // picked — and a widget whose id moves mid-gesture loses the
+                // gesture: egui keys a drag by the id that started it.
+                //
+                // Measured: a drag that picked up a row was delivered for exactly
+                // one frame. The next frame had one more line of toolbar above it,
+                // so this was a different widget, and neither the rest of the drag
+                // nor its release ever arrived — the rows were put down where they
+                // had been picked up, which looks exactly like a feature that does
+                // nothing.
+                let (rect, _) = ui.allocate_exact_size(
+                    Vec2::new(available, TRACK_HEIGHT * rows as f32 + 4.0),
+                    Sense::hover(),
+                );
+                let response =
+                    ui.interact(rect, ui.id().with("wave-tracks-body"), Sense::click_and_drag());
+                let plot_left = rect.left() + NAME_WIDTH;
 
-            // Now that the plot has a width, before anything is drawn against
-            // the scale it sets.
-            if state.refit {
-                state.fit(plot_width);
-                state.refit = false;
-            }
+                // Now that the plot has a width, before anything is drawn against
+                // the scale it sets.
+                if state.refit {
+                    state.fit(plot_width);
+                    state.refit = false;
+                }
 
-            handle_input(ui, state, &response, plot_left, plot_width);
-            marker_menu(state, &response);
-            draw(ui, state, rect, plot_left, plot_width);
-            remove_buttons(ui, state, rect);
-            geometry = Some((plot_left, plot_width));
-        });
+                handle_input(ui, state, &response, plot_left, plot_width);
+                marker_menu(state, &response);
+                draw(ui, state, rect, plot_left, plot_width);
+                remove_buttons(ui, state, rect);
+                geometry = Some((plot_left, plot_width));
+            });
         // Under the rows rather than pinned to the bottom of the window: a bar
         // floating below a short list of tracks reads as belonging to the empty
         // space, not to the rows it moves.
@@ -5756,5 +5765,41 @@ b00 ae
         // A cursor before the first clock edge is not on a cycle at all.
         state.cursor = Some(0);
         assert!(state.stage_cells_at_cursor().is_none(), "cycle 0 begins at the first edge");
+    }
+
+    /// More rows than the panel is tall must not push the time bar off the
+    /// bottom. It did: the rows' scroll area grew to all the height left, the
+    /// bar was laid out after it in none, and a panel with the `axi4_demo`
+    /// sample's signals on it had no way to scroll through time but shift-drag.
+    #[test]
+    fn the_time_bar_stays_on_screen_however_many_rows_there_are() {
+        let mut state = opened();
+        let paths: Vec<String> = state.dump.vars().map(|(path, _)| path.to_string()).collect();
+        state.add_all(&paths);
+        let rows = state.layout().lines();
+        // Wide enough for the toolbar's one row, which is not what is under test.
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1600.0, 360.0));
+        assert!(
+            TRACK_HEIGHT * rows as f32 > screen.height(),
+            "the fixture has to overflow the panel for this to test anything: {rows} rows"
+        );
+
+        let ctx = egui::Context::default();
+        let mut panel = None;
+        for _ in 0..3 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run_ui(input, |ui| {
+                panel = Some(ui.id());
+                show(ui, &mut state);
+            });
+        }
+        let bar = ctx
+            .read_response(panel.expect("a frame ran").with("wave-scrollbar"))
+            .expect("the bar was laid out");
+        assert!(
+            bar.interact_rect.height() > 0.0 && screen.contains_rect(bar.rect),
+            "the bar is at {:?}, and the screen is {screen:?}",
+            bar.rect
+        );
     }
 }
