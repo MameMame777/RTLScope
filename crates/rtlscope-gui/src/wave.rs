@@ -468,11 +468,87 @@ pub enum Track {
     /// waveform has no way back to the module, the source line, or the
     /// question of where the value came from. `None` when the dump has it and
     /// the design does not — a testbench's own signals, mostly.
-    Signal { var: WaveVar, name: String, width: u32, signal: Option<SignalId> },
+    Signal { var: WaveVar, name: String, width: u32, signal: Option<SignalId>, look: Look },
     /// One lane of a decoder's annotations.
     Decoded { decode: usize, row: u8, name: String },
     /// One depth of the pipeline, a cell per clock cycle.
     Stage { stage: usize, name: String },
+}
+
+/// The base a bus's value is written in.
+///
+/// The reader's choice and per row, because the base is a fact about what the
+/// bits mean: an address is read in hex, a counter in decimal, a sample from an
+/// ADC as a signed number, and a byte on a UART as a character.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Radix {
+    #[default]
+    Hex,
+    Unsigned,
+    Signed,
+    Binary,
+    Ascii,
+}
+
+impl Radix {
+    pub const ALL: [Radix; 5] =
+        [Radix::Hex, Radix::Unsigned, Radix::Signed, Radix::Binary, Radix::Ascii];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Radix::Hex => "hex",
+            Radix::Unsigned => "dec",
+            Radix::Signed => "signed",
+            Radix::Binary => "bin",
+            Radix::Ascii => "ascii",
+        }
+    }
+}
+
+/// How one signal's row is spelled and filled.
+#[derive(Debug, Clone, Default)]
+pub struct Look {
+    pub radix: Radix,
+    /// Which palette entry each value gets, keyed by its bits; `None` when the
+    /// row is one neutral fill.
+    ///
+    /// By the bits rather than by what is written, so changing the base does
+    /// not repaint the row. See [`tints_of`] for how the entries are handed out.
+    tints: Option<HashMap<String, usize>>,
+}
+
+impl Look {
+    pub fn tinted(&self) -> bool {
+        self.tints.is_some()
+    }
+}
+
+/// How many values of one row get a colour of their own.
+const TINTS: usize = 12;
+
+/// Hands out the palette in the order values first appear in the recording.
+///
+/// In order rather than by hashing the value, which is what this replaced: a
+/// hash into a dozen colours gives two different values the same one about as
+/// often as one time in twelve, and a reader who sees two stretches the same
+/// colour reads them as the same value. Handed out in order, no two values of
+/// a row share a colour. The values past the palette get none rather than a
+/// second go round it, for the same reason — no colour says less than a wrong
+/// one. An `x` or a `z` is never in the list; those have colours that mean
+/// something.
+fn tints_of(changes: &[(u64, WaveValue)]) -> HashMap<String, usize> {
+    let mut tints = HashMap::new();
+    for (_, value) in changes {
+        if tints.len() == TINTS {
+            break;
+        }
+        if value.is_unknown() {
+            continue;
+        }
+        let next = tints.len();
+        tints.entry(value.bit_string()).or_insert(next);
+    }
+    tints
 }
 
 /// Which recording a set of bins belongs to.
@@ -1565,10 +1641,46 @@ impl WaveState {
         let index = self.tracks.len();
         let changes: Vec<(u64, WaveValue)> =
             self.dump.changes(var).map(|iter| iter.collect()).unwrap_or_default();
+        // Coloured by value from the start only where the design names the
+        // values: a state register holds a handful, each one means something,
+        // and a colour per state is how its row is read. Any other bus starts
+        // in one neutral fill and can be asked for colour.
+        let named = signal.is_some_and(|signal| self.named.contains_key(&signal));
+        let look = Look { tints: named.then(|| tints_of(&changes)), ..Look::default() };
         self.changes.insert(index, changes);
-        self.tracks.push(Track::Signal { var, name: path.to_string(), width, signal });
+        self.tracks.push(Track::Signal { var, name: path.to_string(), width, signal, look });
         self.fill_ghost(index);
         Added::New
+    }
+
+    /// How a track is spelled and filled, if it is a signal.
+    fn look_of(&self, track: usize) -> Option<&Look> {
+        match self.tracks.get(track) {
+            Some(Track::Signal { look, .. }) => Some(look),
+            _ => None,
+        }
+    }
+
+    /// Writes these rows' values in another base.
+    pub fn set_radix(&mut self, rows: &[usize], radix: Radix) {
+        for &row in rows {
+            if let Some(Track::Signal { look, .. }) = self.tracks.get_mut(row) {
+                look.radix = radix;
+            }
+        }
+    }
+
+    /// Colours these rows by value, or takes the colour off again.
+    pub fn set_tinted(&mut self, rows: &[usize], on: bool) {
+        for &row in rows {
+            let tints = match on {
+                true => Some(tints_of(self.changes.get(&row).map_or(&[][..], Vec::as_slice))),
+                false => None,
+            };
+            if let Some(Track::Signal { look, .. }) = self.tracks.get_mut(row) {
+                look.tints = tints;
+            }
+        }
     }
 
     /// Reads the reference's copy of a track, in this dump's ticks.
@@ -1926,15 +2038,18 @@ impl WaveState {
         changes.get(index).map(|(_, value)| self.shown_for(track, value))
     }
 
-    /// What one signal's enum type calls this value, or the number.
+    /// What one signal's enum type calls this value, or the number in the
+    /// row's base.
     fn shown_for(&self, track: usize, value: &WaveValue) -> String {
+        let radix = self.look_of(track).map_or(Radix::Hex, |look| look.radix);
+        let number = || spelled(value, radix);
         match self.names_for(track).zip(value.as_u64()) {
-            Some((names, number)) => i64::try_from(number)
+            Some((names, number_of)) => i64::try_from(number_of)
                 .ok()
-                .and_then(|number| names.get(&number))
+                .and_then(|it| names.get(&it))
                 .cloned()
-                .unwrap_or_else(|| shown(value)),
-            None => shown(value),
+                .unwrap_or_else(number),
+            None => number(),
         }
     }
 
@@ -2071,7 +2186,11 @@ pub struct WaveAction {
 pub fn show(ui: &mut Ui, state: &mut WaveState) -> WaveAction {
     let mut action = WaveAction::default();
     {
-        ui.horizontal(|ui| {
+        // Wrapped, so a narrow pane gets a second line of buttons rather than
+        // one line wider than the pane. Measured: at 1000 pixels the single
+        // line ran on past the edge and widened everything laid out under it,
+        // the time bar included, whose right end then sat off screen.
+        ui.horizontal_wrapped(|ui| {
             if ui.button("fit").on_hover_text("Show the whole dump").clicked() {
                 state.refit = true;
             }
@@ -2405,6 +2524,7 @@ fn selected_row(ui: &mut Ui, state: &mut WaveState, action: &mut WaveAction) {
             if ui.small_button("none").on_hover_text("Pick none of them").clicked() {
                 state.select_none();
             }
+            look_controls(ui, state, &picked);
         });
         if take {
             let taken = state.remove_selected();
@@ -2418,6 +2538,7 @@ fn selected_row(ui: &mut Ui, state: &mut WaveState, action: &mut WaveAction) {
 
     ui.horizontal_wrapped(|ui| {
         ui.label(egui::RichText::new(&name).monospace());
+        look_controls(ui, state, &[index]);
         let Some(signal) = signal else {
             ui.label(egui::RichText::new("is in the dump but not in the design").weak());
             return;
@@ -2433,6 +2554,44 @@ fn selected_row(ui: &mut Ui, state: &mut WaveState, action: &mut WaveAction) {
             action.trace = Some(signal);
         }
     });
+}
+
+/// The base and the colour of the picked buses, set together.
+///
+/// Beside the picked row rather than in a menu, since this bar is already
+/// where a row's own controls are, and several rows at once is the common
+/// case — a data bus and its address, both wanted in the same base. Nothing
+/// when none of them is wider than a bit, where a base has nothing to change.
+fn look_controls(ui: &mut Ui, state: &mut WaveState, rows: &[usize]) {
+    let buses: Vec<usize> = rows
+        .iter()
+        .copied()
+        .filter(
+            |&row| matches!(state.tracks.get(row), Some(Track::Signal { width, .. }) if *width > 1),
+        )
+        .collect();
+    let Some(&first) = buses.first() else { return };
+    let Some(look) = state.look_of(first) else { return };
+    let (radix, tinted) = (look.radix, look.tinted());
+
+    ui.separator();
+    for choice in Radix::ALL {
+        if ui.selectable_label(radix == choice, choice.label()).clicked() {
+            state.set_radix(&buses, choice);
+        }
+    }
+    let mut colour = tinted;
+    if ui
+        .checkbox(&mut colour, "colour by value")
+        .on_hover_text(
+            "A colour for each value, in the order they first appear — the first dozen \
+             values of the recording, and no two alike. The rest stay plain.",
+        )
+        .changed()
+    {
+        state.set_tinted(&buses, colour);
+    }
+    ui.separator();
 }
 
 /// The ruler's ticks, carried down through the tracks.
@@ -3229,8 +3388,15 @@ fn handle_input(
     // rows; see the scroll area that holds them.
     let at = pointer(ui);
     if response.hovered() && !wheel_moves_the_list(at, plot_left - NAME_WIDTH) {
-        let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+        let (sideways, scroll) = ui.input(|i| (i.smooth_scroll_delta.x, i.smooth_scroll_delta.y));
         let zoom = ui.input(|i| i.zoom_delta());
+        // Sideways moves through time and keeps the scale: a touchpad's
+        // two-finger swipe, and shift with the wheel, which egui hands over as
+        // sideways. Before this both did nothing at all, the one gesture every
+        // other waveform viewer answers.
+        if sideways != 0.0 {
+            state.t_left -= f64::from(sideways) * state.per_px;
+        }
         if zoom != 1.0 || scroll != 0.0 {
             let factor = if zoom != 1.0 {
                 1.0 / f64::from(zoom)
@@ -3758,22 +3924,34 @@ fn draw(ui: &Ui, state: &mut WaveState, rect: Rect, plot_left: f32, plot_width: 
                 // The reference first and faint, so it shows through only
                 // where the two part — which is the whole question being asked.
                 let names = state.names_for(index);
+                let look = state.look_of(index);
+                // Outlined in ink rather than in the trace colour: the fill is
+                // what identifies the value, and a coloured outline around a
+                // coloured fill leaves the panel one hue with shapes in it.
+                let ink = BusInk {
+                    line: theme.box_stroke,
+                    text: theme.ink,
+                    busy,
+                    bad,
+                    floating,
+                    neutral: theme.wave_bus,
+                };
                 if state.reference.is_some() {
                     let ghost = state.runs_for(Layer::Reference, index, plot_width);
                     let dim = |colour: Color32| colour.gamma_multiply(GHOST);
                     match width > 1 {
+                        // Neutral whatever the row is: the ghost is there to
+                        // show where the two part, and a second set of colours
+                        // behind the first would be noise over exactly that.
                         true => draw_bus(
                             &painter,
                             &ghost,
                             top,
                             plot_left,
-                            dim(theme.box_stroke),
-                            dim(text),
-                            dim(busy),
-                            dim(bad),
-                            dim(floating),
+                            ink.faded(GHOST),
                             dark,
                             names,
+                            None,
                         ),
                         false => draw_bit(
                             &painter,
@@ -3789,25 +3967,7 @@ fn draw(ui: &Ui, state: &mut WaveState, rect: Rect, plot_left: f32, plot_width: 
                 }
                 let runs = state.runs_for(Layer::Recorded, index, plot_width);
                 match width > 1 {
-                    true => {
-                        // Outlined in ink rather than in the trace colour: the
-                        // fill is what identifies the value, and a coloured
-                        // outline around a coloured fill leaves the panel one
-                        // hue with shapes in it.
-                        draw_bus(
-                            &painter,
-                            &runs,
-                            top,
-                            plot_left,
-                            theme.box_stroke,
-                            theme.ink,
-                            busy,
-                            bad,
-                            floating,
-                            dark,
-                            names,
-                        )
-                    }
+                    true => draw_bus(&painter, &runs, top, plot_left, ink, dark, names, look),
                     false => draw_bit(&painter, &runs, top, plot_left, line, busy, bad, floating),
                 }
             }
@@ -4001,11 +4161,69 @@ fn text_colour(ui: &Ui) -> Color32 {
     Theme::of(ui).ink
 }
 
-fn shown(value: &WaveValue) -> String {
-    match value.as_u64() {
-        Some(number) if value.width() == 1 => number.to_string(),
-        Some(number) => format!("0x{number:x}"),
-        None => value.bit_string(),
+/// A value written in a base.
+///
+/// One bit is a digit whatever the base, and a value with an `x` or a `z` in it
+/// is its bits whatever the base: there is no number to convert, and a hex
+/// digit that stood for four bits one of which was `z` would hide which one.
+/// Decimal of more bits than fit in 128 falls back to hex rather than carrying
+/// a big-number library for a bus nobody reads in decimal.
+fn spelled(value: &WaveValue, radix: Radix) -> String {
+    if value.is_unknown() {
+        return value.bit_string();
+    }
+    let bits = value.bit_string();
+    if bits.len() == 1 {
+        return bits;
+    }
+    let wide = || u128::from_str_radix(&bits, 2).ok();
+    match radix {
+        Radix::Hex => format!("0x{}", hex_of(&bits)),
+        Radix::Binary => format!("0b{bits}"),
+        Radix::Unsigned => wide().map_or_else(|| format!("0x{}", hex_of(&bits)), |n| n.to_string()),
+        Radix::Signed => match wide() {
+            Some(n) if bits.len() < 128 && bits.starts_with('1') => {
+                (n as i128 - (1i128 << bits.len())).to_string()
+            }
+            Some(n) if bits.len() < 128 || !bits.starts_with('1') => n.to_string(),
+            Some(n) => (n as i128).to_string(),
+            None => format!("0x{}", hex_of(&bits)),
+        },
+        Radix::Ascii => {
+            let pad = (8 - bits.len() % 8) % 8;
+            let padded = format!("{}{bits}", "0".repeat(pad));
+            let text: String = padded
+                .as_bytes()
+                .chunks(8)
+                .map(|byte| {
+                    let byte = u8::from_str_radix(std::str::from_utf8(byte).unwrap_or("0"), 2)
+                        .unwrap_or(0);
+                    match byte {
+                        0x20..=0x7e => byte as char,
+                        _ => '.',
+                    }
+                })
+                .collect();
+            format!("'{text}'")
+        }
+    }
+}
+
+/// Bits as hex digits, without the leading zeros a `{:x}` would also drop.
+fn hex_of(bits: &str) -> String {
+    let pad = (4 - bits.len() % 4) % 4;
+    let padded = format!("{}{bits}", "0".repeat(pad));
+    let digits: String = padded
+        .as_bytes()
+        .chunks(4)
+        .map(|nibble| {
+            let nibble = nibble.iter().fold(0u32, |acc, bit| acc << 1 | u32::from(*bit == b'1'));
+            char::from_digit(nibble, 16).unwrap_or('?')
+        })
+        .collect();
+    match digits.trim_start_matches('0') {
+        "" => "0".to_string(),
+        kept => kept.to_string(),
     }
 }
 
@@ -4019,34 +4237,37 @@ fn shown(value: &WaveValue) -> String {
 /// Runs shorter than the text are left empty rather than scribbled over. A
 /// value that does not fit is one the reader can get by putting the cursor on
 /// it, and a column of overlapping half-digits is worse than a clean gap.
-/// A bus's fill, taken from the value it carries.
+/// A bus's fill: neutral, unless the row is coloured by value.
 ///
-/// The same value is the same colour wherever it appears, which is the point:
-/// a reader scanning a row for "when was it 0x1c again" gets an answer without
-/// reading every label. Hue only — saturation and value are fixed per ground so
-/// no value shouts louder than another, and the text stays legible over all of
-/// them.
+/// Neutral by default because a panel of a hundred buses each a different
+/// colour has nowhere for the eye to stop, and the colours that *mean*
+/// something — an `x`, a `z`, a difference, the selection — have to be the
+/// ones that stand out. A row coloured by value takes its entry from
+/// [`Look::tints`]; a value past the palette stays neutral.
+fn bus_fill(value: &WaveValue, look: Option<&Look>, neutral: Color32, dark: bool) -> Color32 {
+    look.and_then(|look| look.tints.as_ref())
+        .and_then(|tints| tints.get(&value.bit_string()))
+        .map_or(neutral, |&at| tint(at, dark))
+}
+
+/// One entry of the value palette.
 ///
-/// This is decoration in the sense that nothing depends on *which* hue a value
-/// gets, and not decoration in the sense that the theme's rule is about: the
-/// meaning colours stay reserved, because "these two stretches hold different
-/// things" is not a verdict about either of them.
-fn bus_fill(value: &WaveValue, dark: bool) -> Color32 {
-    let shown = shown(value);
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for byte in shown.as_bytes() {
-        hash ^= *byte as u64;
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    // Into one of twelve, rather than anywhere on the wheel. A hue taken
-    // straight from the hash puts two different values a few degrees apart
-    // about as often as not, and two stretches that differ have to *look*
-    // different — that is the whole job. Twelve steps of the golden ratio are
-    // spread as far apart as twelve hues can be.
-    const WHEEL: u64 = 12;
-    let hue = ((hash % WHEEL) as f32 * 0.618_034).fract();
+/// Six hues, each at two depths. No red and no yellow among them — those are
+/// an `x` and a `z` — and the order walks the wheel in long strides so that the
+/// first few values a row holds, which are most of what a state register ever
+/// holds, are as far apart as the palette allows.
+fn tint(at: usize, dark: bool) -> Color32 {
+    // Between yellow-green and violet; past either end is yellow or red.
+    const HUES: [f32; 6] = [185.0, 285.0, 140.0, 250.0, 95.0, 215.0];
+    let hue = HUES[at % HUES.len()] / 360.0;
+    let deep = at / HUES.len() % 2 == 1;
     // Pale enough that the value written inside stays the thing being read.
-    let (saturation, value) = if dark { (0.46, 0.38) } else { (0.42, 0.96) };
+    let (saturation, value) = match (dark, deep) {
+        (true, false) => (0.46, 0.42),
+        (true, true) => (0.55, 0.30),
+        (false, false) => (0.36, 0.96),
+        (false, true) => (0.50, 0.84),
+    };
     egui::ecolor::Hsva::new(hue, saturation, value, 1.0).into()
 }
 
@@ -4062,6 +4283,32 @@ impl Levels {
         let high = top + TRACK_PAD;
         let low = top + TRACK_HEIGHT - TRACK_PAD;
         Levels { high, low, mid: (high + low) / 2.0 }
+    }
+}
+
+/// The colours a bus row is drawn in.
+#[derive(Clone, Copy)]
+struct BusInk {
+    line: Color32,
+    text: Color32,
+    busy: Color32,
+    bad: Color32,
+    floating: Color32,
+    neutral: Color32,
+}
+
+impl BusInk {
+    /// All of it faded, for the reference drawn behind.
+    fn faded(self, by: f32) -> BusInk {
+        let dim = |colour: Color32| colour.gamma_multiply(by);
+        BusInk {
+            line: dim(self.line),
+            text: dim(self.text),
+            busy: dim(self.busy),
+            bad: dim(self.bad),
+            floating: dim(self.floating),
+            neutral: dim(self.neutral),
+        }
     }
 }
 
@@ -4179,14 +4426,13 @@ fn draw_bus(
     runs: &[Run],
     top: f32,
     left: f32,
-    line: Color32,
-    text: Color32,
-    busy: Color32,
-    bad: Color32,
-    floating: Color32,
+    ink: BusInk,
     dark: bool,
     names: Option<&HashMap<i64, String>>,
+    look: Option<&Look>,
 ) {
+    let BusInk { line, text, busy, bad, floating, neutral } = ink;
+    let radix = look.map_or(Radix::Hex, |look| look.radix);
     let levels = Levels::of(top);
     let font = FontId::monospace(BUS_TEXT);
     let stroke = Stroke::new(WAVE_STROKE, line);
@@ -4232,7 +4478,7 @@ fn draw_bus(
         let (fill, outline) = match undefined {
             Some(Undefined::X) => (bad.gamma_multiply(0.16), Stroke::new(WAVE_STROKE, bad)),
             Some(_) => (floating.gamma_multiply(0.16), Stroke::new(WAVE_STROKE, floating)),
-            None => (bus_fill(value, dark), stroke),
+            None => (bus_fill(value, look, neutral, dark), stroke),
         };
         painter.add(egui::Shape::convex_polygon(hexagon, fill, outline));
 
@@ -4254,7 +4500,7 @@ fn draw_bus(
             .cloned();
         let label = named
             .filter(|label| fits(label))
-            .or_else(|| Some(shown(value)).filter(|label| fits(label)));
+            .or_else(|| Some(spelled(value, radix)).filter(|label| fits(label)));
         if let Some(label) = label {
             painter.text(
                 Pos2::new((x0 + x1) / 2.0, levels.mid),
@@ -4630,6 +4876,7 @@ mod tests {
                 name: path.to_string(),
                 width: 1,
                 signal: None,
+                look: Look::default(),
             });
         }
 
@@ -4658,6 +4905,7 @@ mod tests {
             name: "tb.dut.clk".to_string(),
             width: 1,
             signal: None,
+            look: Look::default(),
         });
         state.tracks.push(Track::Decoded { decode: 0, row: 0, name: "AXI4 · write".to_string() });
 
@@ -4988,6 +5236,7 @@ mod tests {
                 name: path.to_string(),
                 width: 1,
                 signal: None,
+                look: Look::default(),
             });
         }
         state.fold("tb.u_rx");
@@ -5801,5 +6050,143 @@ b00 ae
             "the bar is at {:?}, and the screen is {screen:?}",
             bar.rect
         );
+    }
+
+    /// A value as a dump would hand it over, from its bits.
+    fn value(bits: &str) -> WaveValue {
+        let width = bits.len() as u32;
+        match bits.bytes().all(|bit| bit == b'0' || bit == b'1') {
+            false => WaveValue::Unknown { bits: bits.to_string() },
+            true if width <= 64 => {
+                WaveValue::Bits { value: u64::from_str_radix(bits, 2).unwrap(), width }
+            }
+            true => WaveValue::Wide { bits: bits.to_string(), width },
+        }
+    }
+
+    /// Each base says what it is for, and none of them invents a number for
+    /// a value that has an `x` or a `z` in it.
+    #[test]
+    fn a_bus_is_written_in_the_base_its_row_asks_for() {
+        let byte = value("11111110");
+        assert_eq!(spelled(&byte, Radix::Hex), "0xfe");
+        assert_eq!(spelled(&byte, Radix::Unsigned), "254");
+        assert_eq!(spelled(&byte, Radix::Signed), "-2", "two's complement at the bus's width");
+        assert_eq!(spelled(&byte, Radix::Binary), "0b11111110");
+        assert_eq!(spelled(&value("0100000101000010"), Radix::Ascii), "'AB'");
+        assert_eq!(spelled(&value("00000001"), Radix::Ascii), "'.'", "unprintable is a dot");
+        assert_eq!(spelled(&value("01111111"), Radix::Signed), "127");
+
+        let floating = value("zzzz0101");
+        for radix in Radix::ALL {
+            assert_eq!(spelled(&floating, radix), "zzzz0101", "{radix:?} made up a number");
+        }
+
+        // Wider than a u64: hex still works, and decimal still works to 128.
+        let wide = format!("1{}", "0".repeat(79));
+        assert_eq!(spelled(&value(&wide), Radix::Hex), format!("0x8{}", "0".repeat(19)));
+        assert_eq!(spelled(&value(&wide), Radix::Unsigned), (1u128 << 79).to_string());
+        assert_eq!(spelled(&value(&wide), Radix::Signed), (-(1i128 << 79)).to_string());
+    }
+
+    /// Handed out in order of appearance, so two values of one row never
+    /// share a colour; past the palette, none rather than a repeat; and an
+    /// `x` never takes a place.
+    #[test]
+    fn values_are_coloured_in_the_order_they_come_and_never_alike() {
+        let changes: Vec<(u64, WaveValue)> = ["0010", "xxxx", "0001", "0010", "0011"]
+            .iter()
+            .enumerate()
+            .map(|(at, bits)| (at as u64, value(bits)))
+            .collect();
+        let tints = tints_of(&changes);
+        assert_eq!(tints.get("0010"), Some(&0));
+        assert_eq!(tints.get("0001"), Some(&1));
+        assert_eq!(tints.get("0011"), Some(&2));
+        assert_eq!(tints.get("xxxx"), None);
+
+        let many: Vec<(u64, WaveValue)> =
+            (0..40u64).map(|n| (n, WaveValue::Bits { value: n, width: 8 })).collect();
+        let tints = tints_of(&many);
+        assert_eq!(tints.len(), TINTS, "the palette, and no further");
+        let colours: HashSet<Color32> = (0..TINTS).map(|at| tint(at, true)).collect();
+        assert_eq!(colours.len(), TINTS, "every entry of the palette is its own colour");
+    }
+
+    /// Plain unless asked, and the design's own state registers are asked for
+    /// on the reader's behalf.
+    #[test]
+    fn a_bus_is_plain_unless_its_values_have_names_or_colour_is_asked_for() {
+        let source = rtlscope_fixtures::path("axi4_demo.sv");
+        let (uir, _) = rtlscope_sv::lower_files(&[source], &rtlscope_sv::ParseOptions::default());
+        let design = rtlscope_elab::elaborate(&uir, Some("axi4_demo")).0.expect("elaborates");
+        let flat = rtlscope_analyse::flat::flatten(&design);
+        let mut state =
+            WaveState::open(rtlscope_fixtures::wave("axi4_demo.fst"), Some((&design, &flat, &[])))
+                .expect("the recording opens");
+        assert!(state.add_by_ir_name("u_master.state").shown(), "{}", state.status);
+        let fsm = row(&state, "tb_axi4_demo.u_dut.u_master.state");
+        assert!(state.look_of(fsm).is_some_and(Look::tinted), "a named state is coloured");
+
+        assert!(
+            state.add_by_dump_path("tb_axi4_demo.u_dut.axi_awaddr").shown(),
+            "{}",
+            state.status
+        );
+        let addr = row(&state, "tb_axi4_demo.u_dut.axi_awaddr");
+        assert!(!state.look_of(addr).is_some_and(Look::tinted), "an address is not");
+
+        state.set_tinted(&[addr], true);
+        assert!(state.look_of(addr).is_some_and(Look::tinted));
+        state.set_radix(&[addr], Radix::Unsigned);
+        state.cursor = Some(state.dump.max_time());
+        let readout = state.value_of(Layer::Recorded, addr).expect("a value at the end");
+        assert!(!readout.starts_with("0x"), "the readout follows the base: {readout}");
+    }
+
+    /// Shift and the wheel moves through time and leaves the scale alone.
+    #[test]
+    fn shift_and_the_wheel_scroll_sideways() {
+        let mut state = opened();
+        let paths: Vec<String> =
+            state.dump.vars().map(|(path, _)| path.to_string()).take(3).collect();
+        state.add_all(&paths);
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1600.0, 500.0));
+        let ctx = egui::Context::default();
+        let frame = |state: &mut WaveState,
+                     events: Vec<egui::Event>,
+                     modifiers: egui::Modifiers,
+                     at: f64| {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                modifiers,
+                time: Some(at),
+                ..Default::default()
+            };
+            let _ = ctx.run_ui(input, |ui| {
+                show(ui, state);
+            });
+        };
+        let over_plot = Pos2::new(800.0, 300.0);
+        frame(&mut state, vec![egui::Event::PointerMoved(over_plot)], egui::Modifiers::NONE, 0.0);
+        frame(&mut state, vec![], egui::Modifiers::NONE, 0.1);
+        // Zoomed in first, so there is somewhere to scroll to.
+        state.per_px /= 8.0;
+        let (left, scale) = (state.t_left, state.per_px);
+
+        let shift = egui::Modifiers::SHIFT;
+        let wheel = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: Vec2::new(0.0, -120.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: shift,
+        };
+        frame(&mut state, vec![egui::Event::PointerMoved(over_plot), wheel], shift, 0.2);
+        for step in 1..20 {
+            frame(&mut state, vec![], shift, 0.2 + f64::from(step) * 0.05);
+        }
+        assert!(state.t_left > left, "it moved on through time: {left} -> {}", state.t_left);
+        assert_eq!(state.per_px, scale, "and the scale stayed where it was");
     }
 }
