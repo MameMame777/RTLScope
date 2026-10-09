@@ -58,7 +58,7 @@ use std::fmt::Write as _;
 use crate::dock::{self, DockRequest, Tab};
 use crate::session::Bookmark;
 use crate::theme::{self, Theme};
-use crate::views::{self, PipeMode, TraceStep, ViewAction};
+use crate::views::{self, DepthEnd, PipeMode, TraceStep, ViewAction};
 use crate::{canvas, tree};
 
 /// The four reports, computed once on first sight of any analysis tab.
@@ -76,6 +76,17 @@ struct Selected {
     node: BlockNode,
     label: String,
     span: Span,
+}
+
+/// What a name in the source resolved to: a net, and the instance to read it
+/// under. See [`RtlScopeApp::resolve_named`].
+struct Named {
+    module: ModuleId,
+    net: NetId,
+    /// The instance path, empty at the top.
+    path: String,
+    /// Whether that instance is the module's only one.
+    only: bool,
 }
 
 /// A design, and everything that only means anything once there is one.
@@ -564,8 +575,15 @@ const HELP_WAVE: [(&str, &str); 5] = [
 /// What the pointer does, by the view that answers it. Grouped that way because
 /// a reader arrives at this list already looking at one view and wanting to
 /// know what it will do, not holding a gesture and wondering where it works.
-const HELP_GESTURES: [(&str, &str); 5] = [
+const HELP_GESTURES: [(&str, &str); 6] = [
     ("Diagram", "Double-click a block to go inside it. The way back is the path in the toolbar."),
+    (
+        "Diagram · Source · Pipeline",
+        "Right-click a wire, a pin, or a name in the source — or click a register in a stage \
+         card — and choose `clocks from here` or `clocks to here`. With both ends named, the \
+         Pipeline tab counts the clocks between them and fades every register that is not on \
+         the way.",
+    ),
     (
         "Wave",
         "Drag a name to move that row, and a module's line to move everything under it. A \
@@ -3618,14 +3636,11 @@ impl RtlScopeApp {
         });
         ui.separator();
         let mut top: Option<String> = None;
+        let mut goto: Option<ModuleId> = None;
         ScrollArea::vertical().id_salt("hierarchy").show(ui, |ui| {
             let current = open.current();
             let asked = tree::show(ui, &open.design, current);
-            if let Some(module) = asked.open {
-                // Jumping through the tree replaces the path rather than
-                // extending it, since the tree is absolute, not relative.
-                open.goto(module);
-            }
+            goto = asked.open;
             if let Some(module) = asked.top {
                 // By the name in the source: the pin is what `--top` takes,
                 // and a specialisation suffix is not something a reader typed.
@@ -3640,7 +3655,6 @@ impl RtlScopeApp {
         // exists to avoid. Under it, the instance that joins the two trees is
         // the way across.
         let mut read_bench: Option<Span> = None;
-        let mut goto: Option<ModuleId> = None;
         if let Some(bench) = self.bench.as_ref() {
             ui.separator();
             ui.label(RichText::new("simulation source").small().weak());
@@ -3694,15 +3708,29 @@ impl RtlScopeApp {
         if let Some(span) = read_bench {
             open.show_bench_source(span);
         }
-        if let Some(id) = goto {
-            open.goto(id);
-        }
         if let Some(name) = top {
             self.set_top(name);
+        }
+        if let Some(id) = goto {
+            self.visit(id);
         }
         if read_bench.is_some() {
             self.show(Tab::Source);
         }
+    }
+
+    /// Opens a module picked from the hierarchy, and its source at the
+    /// `module` line.
+    ///
+    /// Jumping through the tree replaces the path rather than extending it,
+    /// since the tree is absolute, not relative. The source goes with it: a
+    /// row in the tree is a module, and where it is declared is the first
+    /// thing to read about it.
+    fn visit(&mut self, module: ModuleId) {
+        let Some(open) = self.open.as_mut() else { return };
+        open.goto(module);
+        open.show_source(open.design.module(module).span);
+        self.show(Tab::Source);
     }
 
     /// Reads the open design's sources again with one module as the top.
@@ -3760,7 +3788,7 @@ impl RtlScopeApp {
                         ui.label(
                             RichText::new(
                                 "click a box to select · double-click to enter · click a wire \
-                                 to trace it",
+                                 to trace it · right-click one to count clocks from or to it",
                             )
                             .small()
                             .weak(),
@@ -4240,6 +4268,8 @@ impl RtlScopeApp {
                 }
             }
             ViewAction::PickNamed(name) => self.pick_named(&name),
+            ViewAction::DepthEnd(end, name) => self.name_depth_end_from_source(end, &name),
+            ViewAction::DepthSpelled(end, name) => self.name_depth_end(end, name),
             ViewAction::MeasureDepth => self.measure_depth_pane(),
             ViewAction::Goto(module) => {
                 if let Some(open) = self.open.as_mut() {
@@ -4411,6 +4441,40 @@ impl RtlScopeApp {
             .collect()
     }
 
+    /// The net a name in the source means, and the instance to read it under.
+    ///
+    /// The module is the one the source is showing. The instance is the one
+    /// the reader is standing in when that is the module, and otherwise the
+    /// first of the module's — `only` says whether that first one was the
+    /// only one, since a name in a module instantiated twice is two signals
+    /// and the caller says so when it matters.
+    fn resolve_named(open: &Open, name: &str) -> Result<Named, String> {
+        let module = Self::module_at(open, open.source_span())
+            .ok_or_else(|| format!("`{name}` is not a net of this module"))?;
+        let net = open
+            .design
+            .module(module)
+            .nets
+            .indices()
+            .find(|id| open.design.module(module).net(*id).name == name)
+            .ok_or_else(|| format!("`{name}` is not a net of this module"))?;
+
+        let here = open.current();
+        let (path, only) = match here == module {
+            true => (tree::instance_path(&open.path), true),
+            false => {
+                let mut of_module =
+                    open.flat.nodes.iter().filter(|node| node.module == module).map(|n| &n.path);
+                let first = of_module
+                    .next()
+                    .cloned()
+                    .ok_or_else(|| format!("`{name}` is in a module the top does not reach"))?;
+                (first, of_module.next().is_none())
+            }
+        };
+        Ok(Named { module, net, path, only })
+    }
+
     /// A name clicked in the source, treated as its wire in the diagram would
     /// be: traced, lit, and put on the waveform when one is open.
     ///
@@ -4429,35 +4493,12 @@ impl RtlScopeApp {
     /// jumping it to the declaration would take that away.
     fn pick_named(&mut self, name: &str) {
         let Some(mut open) = self.open.take() else { return };
-        let resolved = (|| {
-            let module = Self::module_at(&open, open.source_span())?;
-            let net = open
-                .design
-                .module(module)
-                .nets
-                .indices()
-                .find(|id| open.design.module(module).net(*id).name == name)?;
-            Some((module, net))
-        })();
-        let Some((module, net)) = resolved else {
-            self.status = format!("`{name}` is not a net of this module");
-            self.open = Some(open);
-            return;
-        };
-
-        // The instance to watch it under.
-        let here = open.current();
-        let (path, only) = match here == module {
-            true => (tree::instance_path(&open.path), true),
-            false => {
-                let mut of_module =
-                    open.flat.nodes.iter().filter(|node| node.module == module).map(|n| &n.path);
-                let Some(first) = of_module.next().cloned() else {
-                    self.status = format!("`{name}` is in a module the top does not reach");
-                    self.open = Some(open);
-                    return;
-                };
-                (first, of_module.next().is_none())
+        let Named { module, net, path, only } = match Self::resolve_named(&open, name) {
+            Ok(named) => named,
+            Err(why) => {
+                self.status = why;
+                self.open = Some(open);
+                return;
             }
         };
 
@@ -4498,6 +4539,52 @@ impl RtlScopeApp {
         self.open = Some(open);
     }
 
+    /// One end of the depth question, named by a right-click in the source.
+    ///
+    /// Resolved the way a left-click is, and then put under its instance, so
+    /// that the name handed on is one the analysis has no need to guess at.
+    fn name_depth_end_from_source(&mut self, end: DepthEnd, word: &str) {
+        let Some(open) = self.open.as_ref() else { return };
+        match Self::resolve_named(open, word) {
+            Ok(named) => self.name_depth_end(end, under_instance(&named.path, word)),
+            Err(why) => self.status = why,
+        }
+    }
+
+    /// One end of the depth question, named by pointing rather than typing.
+    ///
+    /// The other end may be typed already, or may be the next right-click.
+    /// The count runs the moment both are known, and the Pipeline tab shows
+    /// it — that is where the answer is drawn, and asking a question is asking
+    /// to see the answer. Until then the status says what is set and what is
+    /// still wanted, since a field filled in a tab the reader is not looking
+    /// at is otherwise a silent change.
+    fn name_depth_end(&mut self, end: DepthEnd, name: String) {
+        let Some(open) = self.open.as_mut() else { return };
+        let views::DepthPane { from, to, .. } = &mut open.depth;
+        let (slot, other, wanted) = match end {
+            DepthEnd::From => (from, to, "to"),
+            DepthEnd::To => (to, from, "from"),
+        };
+        *slot = name.clone();
+        if other.trim().is_empty() {
+            let side = match end {
+                DepthEnd::From => "from",
+                DepthEnd::To => "to",
+            };
+            self.status = format!(
+                "clocks {side} `{name}` — now right-click the other end and choose \"clocks \
+                 {wanted} here\", or type it in the Pipeline tab"
+            );
+            return;
+        }
+        // The road is drawn on the structure, so that is the reading shown —
+        // whichever the reader last left the tab in.
+        open.pipeline_mode = PipeMode::Structure;
+        self.measure_depth_pane();
+        self.show(Tab::Pipeline);
+    }
+
     /// Counts the clocks between the two signals the depth pane names.
     ///
     /// Both layers when both are available: the structure always, and the
@@ -4533,6 +4620,19 @@ impl RtlScopeApp {
             (Some(min), None) => format!("{from} to {to}: at least {min} clock(s)"),
             _ => format!("{from} to {to}: no answer"),
         };
+        // The chain the road is drawn on is the one for the clock the answer
+        // was counted on, so that is the one shown — an answer about `clk`
+        // over the `cfg_clk` chain would light nothing and look like a miss.
+        // The analyses are made here if the tab has not yet asked for them: a
+        // right-click in the diagram can be the first depth question asked.
+        open.ensure_analyses();
+        if let Some(clock) = &report.clock
+            && let Some(index) = open.analyses.as_ref().and_then(|analyses| {
+                analyses.pipeline.domains.iter().position(|domain| &domain.clock == clock)
+            })
+        {
+            open.pipeline_selected = index;
+        }
         open.depth.report = Some(report);
         open.depth.measured = measured;
         open.depth.cross = cross;
@@ -4727,7 +4827,17 @@ impl RtlScopeApp {
                 open.highlighted.insert(net);
                 self.pick_net(&mut open, net);
             }
+            // A right-clicked wire is named the way the depth analysis names
+            // it: under the instance the diagram is standing in, since the
+            // same net in another instance of this module is another signal.
+            let named_end = action.depth_end.map(|(end, net)| {
+                let name = &open.design.module(module).net(net).name;
+                (end, under_instance(&tree::instance_path(&open.path), name))
+            });
             self.open = Some(open);
+            if let Some((end, name)) = named_end {
+                self.name_depth_end(end, name);
+            }
         }
     }
 
@@ -5209,6 +5319,19 @@ impl TabViewer for Viewer<'_> {
             style.tab_body.bg_fill = self.theme.canvas_bg;
             style
         })
+    }
+}
+
+/// A net's name under an instance: `u_dsp.u_fir.acc`, or `acc` at the top.
+///
+/// The spelling the flattened design gives a signal, and so the one the depth
+/// analysis resolves without having to guess between instances. In one place
+/// so that the diagram and the source, which both name signals this way for
+/// it, cannot spell it differently.
+fn under_instance(path: &str, name: &str) -> String {
+    match path.is_empty() {
+        true => name.to_string(),
+        false => format!("{path}.{name}"),
     }
 }
 
@@ -6453,6 +6576,37 @@ mod tests {
             ["alu_y", "u_alu.y", "u_alu.a", "rf_rdata"],
             "out through `a` lands on what the parent connects to it"
         );
+    }
+
+    /// Picking a module in the hierarchy opens its source at the `module`
+    /// line — even when the Source tab was last pointed somewhere else, and
+    /// even when it was behind another tab.
+    #[test]
+    fn picking_a_module_in_the_tree_shows_where_it_is_declared() {
+        let mut app = opened("hier.sv");
+        app.show(Tab::Lint);
+        let (alu, declared, elsewhere) = {
+            let open = app.open.as_mut().expect("open");
+            let top = open.current();
+            let alu_y = net_of(&open.design, top, "alu_y");
+            let elsewhere = open.design.module(top).net(alu_y).span;
+            open.show_source(elsewhere);
+            let (alu, module) = open
+                .design
+                .modules
+                .iter_enumerated()
+                .find(|(_, module)| module.base_name == "hier_alu")
+                .expect("`hier_alu` is a module of hier.sv");
+            (alu, module.span, elsewhere)
+        };
+        assert_ne!(declared.line, elsewhere.line, "the test would prove nothing");
+
+        app.visit(alu);
+
+        let open = app.open.as_ref().expect("still open");
+        assert_eq!(open.current(), alu, "the diagram went into it");
+        assert_eq!(open.source_span(), declared, "and the source is at its `module` line");
+        assert!(app.is_visible(Tab::Source), "brought to the front");
     }
 
     /// The edge of the design is a real answer, not a dead button.

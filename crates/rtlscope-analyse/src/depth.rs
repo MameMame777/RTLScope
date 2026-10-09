@@ -601,16 +601,33 @@ pub fn between(
             report.feedback = true;
             report.variable_latency = true;
             let looping = self_looping(&slice, graph);
-            for name in looping.iter().map(|s| flat.name_of(*s)) {
-                // Whether this is a counter, whose bits are beside the
-                // point, or a shift register, whose bits are the whole
-                // answer, is exactly what counting whole signals cannot
-                // tell. So the note states the fact and leaves the reader
-                // the judgment.
-                report.problems.push(format!(
+            // Whether each is a counter, whose bits are beside the point, or
+            // a shift register, whose bits are the whole answer, is exactly
+            // what counting whole signals cannot tell. So the note states the
+            // fact and leaves the reader the judgment — once, naming them all:
+            // on a bus controller nine registers on the road feed themselves,
+            // and nine copies of one sentence hid the answer under them.
+            let mut names: Vec<String> = looping.iter().map(|s| flat.name_of(*s)).collect();
+            names.sort();
+            match names.as_slice() {
+                [] => {}
+                [name] => report.problems.push(format!(
                     "`{name}` feeds itself, so the walk can go round again; if it shifts \
                      through itself, the depth is a count of bits that RTLScope does not take"
-                ));
+                )),
+                all => {
+                    const NAMED: usize = 6;
+                    let mut listed: Vec<String> =
+                        all.iter().take(NAMED).map(|name| format!("`{name}`")).collect();
+                    if all.len() > NAMED {
+                        listed.push(format!("{} more", all.len() - NAMED));
+                    }
+                    report.problems.push(format!(
+                        "{} feed themselves, so the walk can go round again; where one shifts \
+                         through itself, the depth is a count of bits that RTLScope does not take",
+                        listed.join(", ")
+                    ));
+                }
             }
             if looping.is_empty() {
                 report.problems.push(

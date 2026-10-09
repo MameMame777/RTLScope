@@ -14,7 +14,7 @@
 use std::collections::BTreeSet;
 
 use egui::{Align2, Color32, FontId, Layout, RichText, ScrollArea, Ui, Vec2};
-use rtlscope_analyse::pipeline::{PipelineReport, Stage};
+use rtlscope_analyse::pipeline::{Feedback, PipelineReport, Stage};
 use rtlscope_analyse::{Crossing, CrossingKind, DomainReport, Fsm, LintReport, fsm::ANY_OTHER};
 use rtlscope_graph::state::StateGeom;
 use rtlscope_ir::{Design, Diagnostics, FileTable, ModuleId, NetId, Severity, Span};
@@ -54,6 +54,19 @@ pub enum ViewAction {
     /// and the path is half the answer, since one net of a module instantiated
     /// twice is two signals.
     PickNamed(String),
+    /// A name right-clicked in the source, to be one end of the depth
+    /// question — "how many clocks from A to B".
+    ///
+    /// A name for the same reason [`ViewAction::PickNamed`] is one. The other
+    /// end may already be typed, or may be the next right-click; whether the
+    /// question is complete is the application's to decide, since it holds
+    /// both ends.
+    DepthEnd(DepthEnd, String),
+    /// A register clicked in a stage card, to be one end of the depth
+    /// question. Spelled as the pipeline report spells it — `u_slave.pace` —
+    /// which is the flattened design's own name for it, so there is nothing
+    /// to resolve.
+    DepthSpelled(DepthEnd, String),
     /// Show this module's diagram.
     Goto(ModuleId),
     /// Lay this clock domain out cycle by cycle in the wave panel.
@@ -96,6 +109,43 @@ pub enum TraceStep {
     /// Back to an earlier hop. The number is how many hops to keep, so the
     /// first crumb is `Back(1)`.
     Back(usize),
+}
+
+/// Which end of "how many clocks from A to B" a right-click is naming.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DepthEnd {
+    From,
+    To,
+}
+
+/// The menu a right-click on a signal opens: make it one end of the depth
+/// question, or the other.
+///
+/// Shared by the diagram's wires and pins and the source's names, so that the
+/// same gesture reads the same wherever a signal can be pointed at. `what` is
+/// how the view names the thing under the pointer — a wire's label, a port's
+/// name — and heads the menu so the reader can see what they hit before they
+/// choose.
+pub fn depth_menu(ui: &mut Ui, what: &str) -> Option<DepthEnd> {
+    let mut asked = None;
+    ui.label(RichText::new(what).monospace().small().weak());
+    if ui
+        .button("clocks from here")
+        .on_hover_text("Count the clocks from this signal to the other end, in the Pipeline tab")
+        .clicked()
+    {
+        asked = Some(DepthEnd::From);
+        ui.close();
+    }
+    if ui
+        .button("clocks to here")
+        .on_hover_text("Count the clocks from the other end to this signal, in the Pipeline tab")
+        .clicked()
+    {
+        asked = Some(DepthEnd::To);
+        ui.close();
+    }
+    asked
 }
 
 /// Which way the pipeline is being looked at.
@@ -990,8 +1040,17 @@ impl Occupancy {
 }
 
 /// How wide one stage is, and how much room the arrow between two of them gets.
-const STAGE_WIDTH: f32 = 172.0;
+const STAGE_WIDTH: f32 = 184.0;
 const STAGE_GAP: f32 = 28.0;
+/// The card's own metrics: its padding, the header row, one line of names,
+/// and the note under them about feedback.
+const CARD_PAD: Vec2 = Vec2::new(9.0, 7.0);
+const CARD_HEADER: f32 = 22.0;
+const CARD_LINE: f32 = 15.0;
+const CARD_NOTE: f32 = 17.0;
+/// How far a register's name sits in from the card's edge: room for the ↻
+/// that marks the ones that feed themselves, and the step under an instance.
+const CARD_INDENT: f32 = 13.0;
 
 /// How many clocks deep the logic is, drawn.
 ///
@@ -1123,16 +1182,58 @@ pub fn pipeline(
     }
     ui.separator();
 
+    // ---- the road, when one has been counted ----
+    // The chain is every register on this clock, by depth — which is the
+    // answer to "how deep is the design", and to nothing narrower. Once two
+    // points have been named, the registers between them are the ones the
+    // reader is looking for, and the rest are beside the question. They stay
+    // (the stage is still that deep, and they are still at it) but fade, so
+    // the road reads at a glance. Only on the clock the count was on: a road
+    // on `clk` says nothing about the `cfg_clk` chain.
+    let road: Option<BTreeSet<&str>> = depth
+        .report
+        .as_ref()
+        .filter(|report| report.errors.is_empty())
+        .filter(|report| report.clock.as_deref() == Some(domain.clock.as_str()))
+        .map(|report| {
+            report
+                .paths
+                .iter()
+                .flat_map(|path| path.registers.iter().map(|register| register.name.as_str()))
+                .collect()
+        });
+
     // ---- the chain ----
-    let height = (ui.available_height() - 10.0).max(96.0);
-    ScrollArea::horizontal().id_salt("pipeline-chain").show(ui, |ui| {
-        ui.horizontal_top(|ui| {
-            for (position, stage) in domain.stages.iter().enumerate() {
-                let feedback = domain.feedback.iter().any(|group| group.stage == stage.index);
+    // Every card is as tall as the tallest needs to be, and no taller: a
+    // stage holding one register drawn as a panel-high box is mostly empty,
+    // and the eye has nothing to hold on to. Up to a page of names; past
+    // that, the rest are on the hover.
+    let laid: Vec<Laid> =
+        domain.stages.iter().map(|stage| Laid::of(stage, &domain.feedback)).collect();
+    let wanted = laid.iter().map(Laid::height).fold(0.0_f32, f32::max);
+    let most = CARD_PAD.y * 2.0 + CARD_HEADER + CARD_LINE * 24.0 + CARD_NOTE;
+    let height = wanted.clamp(96.0, most);
+    // The chain wraps like a line of text when the panel is narrower than it
+    // is long, an arrow at the end of a row saying it goes on. Six stages
+    // that need a scrollbar to see the last two are six stages a reader
+    // cannot take in at once, which is the one thing the picture is for.
+    ScrollArea::vertical().id_salt("pipeline-chain").auto_shrink(false).show(ui, |ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(0.0, 12.0);
+        ui.horizontal_wrapped(|ui| {
+            for (position, (stage, laid)) in domain.stages.iter().zip(&laid).enumerate() {
                 let (rect, response) =
                     ui.allocate_exact_size(Vec2::new(STAGE_WIDTH, height), egui::Sense::hover());
-                if ui.is_rect_visible(rect) {
-                    card(ui, rect, stage, feedback, lit.and_then(|shown| shown.of(stage.index)));
+                if ui.is_rect_visible(rect)
+                    && let Some((end, name)) = card(
+                        ui,
+                        rect,
+                        stage,
+                        laid,
+                        lit.and_then(|shown| shown.of(stage.index)),
+                        road.as_ref(),
+                    )
+                {
+                    action = Some(ViewAction::DepthSpelled(end, name));
                 }
                 // The names that did not fit are still an answer, on hover.
                 if stage.registers.len() > 1 {
@@ -1141,7 +1242,7 @@ pub fn pipeline(
                 if position + 1 < domain.stages.len() {
                     let (gap, _) =
                         ui.allocate_exact_size(Vec2::new(STAGE_GAP, height), egui::Sense::hover());
-                    arrow(ui.painter(), gap, theme.line);
+                    arrow(ui.painter(), gap, theme.muted);
                 }
             }
         });
@@ -1380,19 +1481,113 @@ fn flow_view(
 }
 
 /// One stage: what is at that depth, and what it was doing.
-fn card(ui: &mut Ui, rect: egui::Rect, stage: &Stage, feedback: bool, cell: Option<Cell>) {
+/// One line of a stage card.
+enum Row<'a> {
+    /// An instance, written once above the registers that are its.
+    Under(&'a str),
+    /// A register, by the part of its name that is its own.
+    Register { leaf: &'a str, full: &'a str, loops: bool },
+}
+
+/// A stage card worked out: its lines, and what it says about feedback.
+struct Laid<'a> {
+    rows: Vec<Row<'a>>,
+    /// "↻ 10 hold each other up", or nothing when nothing here loops.
+    note: Option<String>,
+}
+
+impl<'a> Laid<'a> {
+    /// The lines of a stage card, in order.
+    ///
+    /// Names arrive as `u_slave.rstate`, and ten of them in one column are ten
+    /// copies of `u_slave.` with the part that differs pushed to the right —
+    /// the opposite of what a column is for. So the instance is written once,
+    /// muted, and its registers under it by their own names. The top's own
+    /// registers come first, with nothing over them, so that one never reads
+    /// as belonging to the instance above it.
+    fn of(stage: &'a Stage, feedback: &'a [Feedback]) -> Self {
+        let groups: Vec<&Feedback> =
+            feedback.iter().filter(|group| group.stage == stage.index).collect();
+        let looping: BTreeSet<&str> =
+            groups.iter().flat_map(|group| group.registers.iter().map(String::as_str)).collect();
+
+        let mut split: Vec<(Option<&str>, &str, &str)> = stage
+            .registers
+            .iter()
+            .map(|full| match full.rsplit_once('.') {
+                Some((path, leaf)) => (Some(path), leaf, full.as_str()),
+                None => (None, full.as_str(), full.as_str()),
+            })
+            .collect();
+        split.sort();
+
+        let mut rows = Vec::new();
+        let mut under: Option<&str> = None;
+        for (path, leaf, full) in split {
+            if path.is_some() && path != under {
+                rows.push(Row::Under(path.unwrap_or_default()));
+            }
+            under = path;
+            rows.push(Row::Register { leaf, full, loops: looping.contains(full) });
+        }
+
+        // Feedback is a fact about the structure, so it is said whether or
+        // not a dump is open — and said in numbers, since "feeds itself" under
+        // ten names does not say which. The names carry the mark; this is the
+        // sum.
+        let rings: usize =
+            groups.iter().filter(|g| g.registers.len() > 1).map(|g| g.registers.len()).sum();
+        let singles = groups.iter().filter(|g| g.registers.len() == 1).count();
+        let note = match (rings, singles) {
+            (0, 0) => None,
+            (0, 1) => Some("↻ feeds itself".to_string()),
+            (0, n) => Some(format!("↻ {n} feed themselves")),
+            (n, 0) => Some(format!("↻ {n} hold each other up")),
+            (n, k) => Some(format!("↻ {n} hold each other up · {k} feed themselves")),
+        };
+        Self { rows, note }
+    }
+
+    /// How tall the card has to be to show all of it.
+    fn height(&self) -> f32 {
+        CARD_PAD.y * 2.0
+            + CARD_HEADER
+            + CARD_LINE * self.rows.len() as f32
+            + if self.note.is_some() { CARD_NOTE } else { 0.0 }
+    }
+}
+
+fn card(
+    ui: &mut Ui,
+    rect: egui::Rect,
+    stage: &Stage,
+    laid: &Laid,
+    cell: Option<Cell>,
+    road: Option<&BTreeSet<&str>>,
+) -> Option<(DepthEnd, String)> {
     let theme = Theme::of(ui);
     let painter = ui.painter();
+    let mut asked = None;
+
+    // With a road counted, the registers on it are in ink and the rest are
+    // there but faded: the stage is still this deep, and these are still at
+    // it, but they are beside the question that was asked.
+    let on_road = |full: &str| road.is_none_or(|road| road.contains(full));
+    let carries = road.is_some() && stage.registers.iter().any(|name| on_road(name));
+    let beside = road.is_some() && !carries;
 
     // Colour is the run's answer, never the structure's. "Read, and the stage
     // was empty" and "nothing is known about this cycle" must not look alike:
     // the first is a fact and the second is the absence of one, so an idle
     // stage takes the recessed surface and an unread one keeps the plain card.
+    // The road is the one exception, and only on the edge: a card the road
+    // passes is outlined in the accent when no run has coloured it.
     let (fill, edge) = match cell {
         Some(Cell::Busy) => (theme.ok_soft, theme.ok),
         Some(Cell::Held) => (theme.warn_soft, theme.warn),
         Some(Cell::Unknown) => (theme.err_soft, theme.err),
         Some(Cell::Idle) => (theme.surface_alt, theme.line),
+        Some(Cell::Blank) | None if carries => (theme.surface, theme.accent),
         Some(Cell::Blank) | None => (theme.surface, theme.line),
     };
     painter.rect_filled(rect, egui::CornerRadius::same(5), fill);
@@ -1403,13 +1598,13 @@ fn card(ui: &mut Ui, rect: egui::Rect, stage: &Stage, feedback: bool, cell: Opti
         egui::StrokeKind::Inside,
     );
 
-    let inner = rect.shrink2(Vec2::new(9.0, 7.0));
+    let inner = rect.shrink2(CARD_PAD);
     painter.text(
         inner.left_top(),
         Align2::LEFT_TOP,
         format!("stage {}", stage.index),
-        FontId::proportional(11.5),
-        theme.ink,
+        FontId::proportional(12.5),
+        if beside { theme.muted } else { theme.ink },
     );
     painter.text(
         inner.right_top(),
@@ -1421,55 +1616,109 @@ fn card(ui: &mut Ui, rect: egui::Rect, stage: &Stage, feedback: bool, cell: Opti
             Some(Cell::Idle) => "empty".to_string(),
             Some(Cell::Blank) | None => format!("{}", stage.registers.len()),
         },
-        FontId::proportional(10.0),
+        FontId::proportional(10.5),
         theme.muted,
     );
 
-    // The registers, as many as the card is tall enough for. The rest are on
-    // the hover, which is why the count is always visible.
-    let line = 13.0;
-    let top = inner.top() + 20.0;
-    let room =
-        ((inner.bottom() - top - if feedback { 16.0 } else { 0.0 }) / line).max(0.0) as usize;
+    // The lines, as many as the card is tall enough for. The rest are on the
+    // hover, which is why the count is always visible.
+    let top = inner.top() + CARD_HEADER;
+    let bottom = inner.bottom() - if laid.note.is_some() { CARD_NOTE } else { 0.0 };
+    let room = ((bottom - top) / CARD_LINE).max(0.0) as usize;
     // When there are more than fit, the last line goes to saying how many —
-    // so one fewer name is drawn, rather than a name and the count on top of
-    // each other.
-    let (shown, hidden) = if stage.registers.len() > room {
+    // so one fewer is drawn, rather than a name and the count on top of each
+    // other.
+    let (shown, hidden) = if laid.rows.len() > room {
         let shown = room.saturating_sub(1);
-        (shown, stage.registers.len() - shown)
+        (shown, laid.rows.len() - shown)
     } else {
-        (stage.registers.len(), 0)
+        (laid.rows.len(), 0)
     };
-    for (row, name) in stage.registers.iter().take(shown).enumerate() {
-        painter.text(
-            egui::Pos2::new(inner.left(), top + line * row as f32),
-            Align2::LEFT_TOP,
-            elide(name, 24),
-            FontId::monospace(10.0),
-            theme.ink,
-        );
+    let name_font = FontId::monospace(11.0);
+    for (index, row) in laid.rows.iter().take(shown).enumerate() {
+        let y = top + CARD_LINE * index as f32;
+        match row {
+            Row::Under(path) => {
+                painter.text(
+                    egui::Pos2::new(inner.left(), y),
+                    Align2::LEFT_TOP,
+                    elide(path, 26),
+                    FontId::proportional(10.5),
+                    theme.muted,
+                );
+            }
+            Row::Register { leaf, full, loops } => {
+                // A name is a place to ask the depth question from, the same
+                // as a wire or a name in the source — and the card is the one
+                // place the reader already has every register in front of
+                // them. Either button opens the menu: a name here has nothing
+                // else a click could mean.
+                let row = egui::Rect::from_min_size(
+                    egui::Pos2::new(inner.left(), y),
+                    Vec2::new(inner.width(), CARD_LINE),
+                );
+                let response = ui
+                    .interact(
+                        row,
+                        ui.id().with(("stage", stage.index, *full)),
+                        egui::Sense::click(),
+                    )
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(format!("{full}\nclick to count clocks from or to it"));
+                let pressed = response.clicked() || response.secondary_clicked();
+                if let Some(end) = egui::Popup::menu(&response)
+                    .open_memory(pressed.then_some(egui::SetOpenCommand::Bool(true)))
+                    .show(|ui| depth_menu(ui, full))
+                    .and_then(|inner| inner.inner)
+                {
+                    asked = Some((end, (*full).to_string()));
+                }
+
+                if *loops {
+                    painter.text(
+                        egui::Pos2::new(inner.left(), y),
+                        Align2::LEFT_TOP,
+                        "↻",
+                        name_font.clone(),
+                        theme.warn,
+                    );
+                }
+                painter.text(
+                    egui::Pos2::new(inner.left() + CARD_INDENT, y),
+                    Align2::LEFT_TOP,
+                    elide(leaf, 22),
+                    name_font.clone(),
+                    if response.hovered() {
+                        theme.accent
+                    } else if on_road(full) {
+                        theme.ink
+                    } else {
+                        theme.muted
+                    },
+                );
+            }
+        }
     }
     if hidden > 0 {
         painter.text(
-            egui::Pos2::new(inner.left(), top + line * shown as f32),
+            egui::Pos2::new(inner.left() + CARD_INDENT, top + CARD_LINE * shown as f32),
             Align2::LEFT_TOP,
             format!("+ {hidden} more"),
-            FontId::monospace(10.0),
+            name_font,
             theme.muted,
         );
     }
 
-    // Feedback is a fact about the structure, so it shows whether or not a dump
-    // is open.
-    if feedback {
+    if let Some(note) = &laid.note {
         painter.text(
             inner.left_bottom(),
             Align2::LEFT_BOTTOM,
-            "↻ feeds itself",
-            FontId::proportional(10.0),
+            note,
+            FontId::proportional(10.5),
             theme.warn,
         );
     }
+    asked
 }
 
 /// The one clock between two stages.
@@ -1652,6 +1901,25 @@ pub fn source(
             action = Some(ViewAction::PickNamed(word.clone()));
         }
 
+        // A right-click on a name asks the depth question of it. The word is
+        // kept from the moment of the click: by the time the menu is drawn the
+        // pointer is over the menu, and `over` says nothing is under it. A
+        // right-click on anything else keeps nothing, so no menu opens — an
+        // empty menu would be a question with no answer in it.
+        let remembered = ui.id().with("source-menu-word");
+        if response.secondary_clicked() {
+            let word = over.as_ref().map(|(_, _, word)| word.clone());
+            ui.data_mut(|data| data.insert_temp(remembered, word));
+        }
+        let word: Option<String> = ui.data(|data| data.get_temp(remembered)).flatten();
+        if let Some(word) = word {
+            response.context_menu(|ui| {
+                if let Some(end) = depth_menu(ui, &word) {
+                    action = Some(ViewAction::DepthEnd(end, word.clone()));
+                }
+            });
+        }
+
         // Only the rows on screen: a file is thousands of lines and laying out
         // every one of them each frame would make this crawl.
         let first = ((viewport.min.y / row_height) as usize).saturating_sub(1).min(lines.len());
@@ -1802,15 +2070,27 @@ fn depth_strip(ui: &mut Ui, pane: &mut DepthPane, files: &FileTable) -> Option<V
     let theme = Theme::of(ui);
     let mut action = None;
 
+    // Typing is one way to name the ends; the other is to right-click a wire
+    // in the diagram or a name in the source, which fills these in. Said on
+    // hover, since a text box does not look like something a diagram can
+    // write into.
+    const POINTED: &str = "Type a signal, or right-click a wire in the diagram or a name in \
+                           the source and choose which end it is";
     ui.horizontal(|ui| {
         ui.label(RichText::new("clocks from").small().color(theme.muted));
-        let asked = ui.add(
-            egui::TextEdit::singleline(&mut pane.from).desired_width(120.0).hint_text("in_data"),
-        );
+        let asked = ui
+            .add(
+                egui::TextEdit::singleline(&mut pane.from)
+                    .desired_width(120.0)
+                    .hint_text("in_data"),
+            )
+            .on_hover_text(POINTED);
         ui.label(RichText::new("to").small().color(theme.muted));
-        let asked_to = ui.add(
-            egui::TextEdit::singleline(&mut pane.to).desired_width(120.0).hint_text("out_data"),
-        );
+        let asked_to = ui
+            .add(
+                egui::TextEdit::singleline(&mut pane.to).desired_width(120.0).hint_text("out_data"),
+            )
+            .on_hover_text(POINTED);
 
         let ready = !pane.from.trim().is_empty() && !pane.to.trim().is_empty();
         let pressed = ui.add_enabled(ready, egui::Button::new("count")).clicked();
@@ -1821,6 +2101,19 @@ fn depth_strip(ui: &mut Ui, pane: &mut DepthPane, files: &FileTable) -> Option<V
             && ui.input(|input| input.key_pressed(egui::Key::Enter));
         if ready && (pressed || entered) {
             action = Some(ViewAction::MeasureDepth);
+        }
+        // An answer fades everything off the road in the chain below, and
+        // this is how the whole chain comes back. The names stay: the
+        // question is still worth asking again after the source changes.
+        if pane.report.is_some()
+            && ui
+                .small_button("clear")
+                .on_hover_text("Put the answer away; the chain below shows every register again")
+                .clicked()
+        {
+            pane.report = None;
+            pane.measured = None;
+            pane.cross.clear();
         }
     });
 

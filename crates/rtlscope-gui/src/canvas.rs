@@ -36,6 +36,7 @@ use rtlscope_graph::geom::{BoxKind, DiagramGeom, Side};
 use rtlscope_ir::{NetId, Span};
 
 use crate::theme::Theme;
+use crate::views::{DepthEnd, depth_menu};
 
 /// How far from a wire or a pin a click still counts.
 ///
@@ -308,6 +309,10 @@ pub struct CanvasAction {
     /// A wire or a pin was clicked. The diagram is where a signal is easiest
     /// to find, so this is how one gets from the picture to the waveform.
     pub picked_net: Option<NetId>,
+    /// A wire or a pin was right-clicked and named one end of the depth
+    /// question. The net is the module's; the application knows which
+    /// instance the diagram is standing in, and so what the signal is called.
+    pub depth_end: Option<(DepthEnd, NetId)>,
 }
 
 /// Draws the diagram and reports what the user did to it.
@@ -366,6 +371,7 @@ pub fn draw(
     // them.
     let mut labels: Vec<Label> = Vec::new();
     let mut picked: Option<NetId> = None;
+    let mut depth_end: Option<(DepthEnd, NetId)> = None;
     // Every straight piece of every drawn wire, for asking what a name would
     // lie across before it is written; and the names already placed, so two
     // do not land on one another.
@@ -407,6 +413,13 @@ pub fn draw(
             if response.clicked() {
                 picked = Some(wire.net);
             }
+            // The other question a wire answers: how many clocks to, or from,
+            // here. The menu is the same one a name in the source opens.
+            response.context_menu(|ui| {
+                if let Some(end) = depth_menu(ui, &wire.label) {
+                    depth_end = Some((end, wire.net));
+                }
+            });
         }
 
         let lit = highlighted.contains(&wire.net);
@@ -601,6 +614,15 @@ pub fn draw(
             {
                 picked = Some(net);
             }
+            // Only a pin with a net on it has a signal to ask about: a port
+            // left unconnected is nowhere a value comes from or goes to.
+            if let Some(net) = pin.net {
+                pin_response.context_menu(|ui| {
+                    if let Some(end) = depth_menu(ui, &pin.name) {
+                        depth_end = Some((end, net));
+                    }
+                });
+            }
 
             let (radius, colour) = if lit {
                 (3.0, theme.highlight)
@@ -661,6 +683,7 @@ pub fn draw(
     // Set last: the pins are drawn with the boxes, so a pick can come from
     // after the wire loop.
     action.picked_net = picked;
+    action.depth_end = depth_end;
     action
 }
 
