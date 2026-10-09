@@ -118,6 +118,19 @@ struct Open {
     /// the report tabs need, and a reader tracing one wire should not pay for
     /// a lint pass to find out what feeds it.
     cone_graph: Option<rtlscope_analyse::depth::SignalGraph>,
+    /// Which clock every signal is in, for colouring the diagram by domain.
+    /// Only made once somebody turns that on.
+    domain_map: Option<rtlscope_analyse::DomainMap>,
+    /// The same, reduced to the module and instance on screen, and which ones
+    /// those were. Kept because the diagram is painted every frame and the
+    /// reduction walks every net of the module.
+    domain_view: Option<(ModuleId, String, canvas::Domains)>,
+    /// What the open recording says the picked machine did, and which
+    /// machine, dump and instance that was read for — a long run's state
+    /// register is worth reading once, not once a frame.
+    recorded: Option<(usize, PathBuf, u64, String, rtlscope_analyse::Recorded)>,
+    /// The registers of the module on screen, and which module that was.
+    registers: Option<(ModuleId, Vec<rtlscope_analyse::registers::Register>)>,
     /// The state machines, for the same reason and a second one.
     ///
     /// The FSM tab wants them, but so does the waveform, which asks a machine
@@ -242,6 +255,50 @@ impl Open {
         if self.cone_graph.is_none() {
             self.cone_graph = Some(rtlscope_analyse::depth::signal_graph(&self.design, &self.flat));
         }
+    }
+
+    /// The clock domains of the module on screen, as the diagram paints them.
+    ///
+    /// Under the instance the reader walked into, since a module used under
+    /// two clocks is in a different domain in each; a module reached some
+    /// other way is shown as its first instance has it.
+    fn domains(&mut self) -> &canvas::Domains {
+        let module = self.current();
+        let here = tree::instance_path(&self.path);
+        let fresh = self
+            .domain_view
+            .as_ref()
+            .is_some_and(|(shown, path, _)| *shown == module && *path == here);
+        if !fresh {
+            let map = self
+                .domain_map
+                .get_or_insert_with(|| rtlscope_analyse::DomainMap::of(&self.design, &self.flat));
+            let node = self
+                .flat
+                .nodes
+                .iter()
+                .find(|node| node.module == module && node.path == here)
+                .or_else(|| self.flat.nodes.iter().find(|node| node.module == module));
+            let nets = node
+                .map(|node| {
+                    node.signals
+                        .iter()
+                        .filter_map(|(net, signal)| {
+                            let clocks = map.of.get(signal)?;
+                            let mut found: Vec<usize> = clocks
+                                .iter()
+                                .filter_map(|clock| map.clocks.iter().position(|c| c == clock))
+                                .collect();
+                            found.sort_unstable();
+                            Some((*net, found))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let names = map.clocks.iter().map(|clock| self.flat.name_of(*clock)).collect();
+            self.domain_view = Some((module, here, canvas::Domains { nets, names }));
+        }
+        &self.domain_view.as_ref().expect("just made").2
     }
 
     fn ensure_fsms(&mut self) {
@@ -530,6 +587,7 @@ fn what_it_answers(tab: Tab) -> &'static str {
         Tab::Fsm => "The state machines: their states, transitions and guards.",
         Tab::Cdc => "The clock domains, and every signal that crosses between them.",
         Tab::Lint => "Inferred latches, signals nobody reads, modules nobody instantiates.",
+        Tab::Registers => "What each register holds, and the conditions under which it changes.",
         Tab::Pipeline => "How many clocks deep the logic is, and what sits at each depth.",
         Tab::Stim => "Draw a waveform, run it, and be told whether it held.",
         Tab::Trace => "Where a signal came from, hop by hop.",
@@ -628,6 +686,131 @@ fn state_signal_of(
         first.get_or_insert((signal, node.path.clone()));
     }
     first
+}
+
+/// What the open recording says a machine did over the whole run.
+///
+/// Read once per machine, dump and instance and kept: walking a long run's
+/// state register every frame would be paid for while nothing changes.
+fn recorded_for(
+    fsm: &Fsm,
+    index: usize,
+    flat: &rtlscope_analyse::flat::Flattened,
+    crumbs: &[tree::Crumb],
+    wave: Option<&mut crate::wave::WaveState>,
+    cache: &mut Option<(usize, PathBuf, u64, String, rtlscope_analyse::Recorded)>,
+) -> Option<rtlscope_analyse::Recorded> {
+    let wave = wave?;
+    let (signal, path) = state_signal_of(flat, fsm, crumbs)?;
+    let end = wave.dump.max_time();
+    if let Some((was, dump, length, instance, recorded)) = cache.as_ref()
+        && *was == index
+        && *dump == wave.path
+        && *length == end
+        && *instance == path
+    {
+        return Some(recorded.clone());
+    }
+    let recorded = rtlscope_analyse::fsm::recorded(fsm, wave.history(signal)?);
+    *cache = Some((index, wave.path.clone(), end, path, recorded.clone()));
+    Some(recorded)
+}
+
+/// The machine whose states drive a net, which states those are, and a line
+/// saying how — for a wire picked in the block diagram.
+///
+/// The net is looked for under its own name in the module drawn, and under the
+/// port name inside each child it comes out of: `pc_load` at the top is
+/// `u_control`'s output, and the machine that raises it lives in `control`.
+fn fsm_link(
+    design: &Design,
+    module_id: ModuleId,
+    machines: &[Fsm],
+    net: rtlscope_ir::NetId,
+) -> Option<(usize, Vec<String>, String)> {
+    let module = design.module(module_id);
+    let mut places: Vec<(ModuleId, String)> = vec![(module_id, module.net(net).name.clone())];
+    for inst in &module.insts {
+        let child = design.module(inst.of);
+        for conn in inst.conns.iter().filter(|conn| conn.net.net_id() == Some(net)) {
+            let Some(port) = child.ports.get(conn.port.0 as usize) else { continue };
+            if port.dir != rtlscope_ir::PortDir::Input {
+                places.push((inst.of, child.net(port.net).name.clone()));
+            }
+        }
+    }
+    for (index, fsm) in machines.iter().enumerate() {
+        for (place, name) in &places {
+            if fsm.module != *place {
+                continue;
+            }
+            let indexed = format!("{name}[");
+            let hits: Vec<&rtlscope_analyse::Action> = fsm
+                .actions
+                .iter()
+                .filter(|action| action.target == *name || action.target.starts_with(&indexed))
+                .collect();
+            if hits.is_empty() {
+                continue;
+            }
+            let mut states: Vec<String> = Vec::new();
+            for hit in &hits {
+                if !states.contains(&hit.state) {
+                    states.push(hit.state.clone());
+                }
+            }
+            let ways: Vec<String> = hits
+                .iter()
+                .map(|hit| match hit.guard.is_empty() {
+                    true => format!("{} in {}", hit.value, hit.state),
+                    false => {
+                        format!("{} in {} when {}", hit.value, hit.state, hit.guard.join(" && "))
+                    }
+                })
+                .collect();
+            let note = format!("{name} = {}", ways.join("; "));
+            return Some((index, states, note));
+        }
+    }
+    None
+}
+
+/// The nets of the module drawn that a state assigns: its own nets when the
+/// machine lives here, and the parent nets on the ports of each instance of
+/// the machine's module when it lives one level down.
+fn nets_driven_by_state(
+    design: &Design,
+    module_id: ModuleId,
+    fsm: &Fsm,
+    state: &str,
+) -> HashSet<rtlscope_ir::NetId> {
+    let targets: Vec<&str> = fsm
+        .actions
+        .iter()
+        .filter(|action| action.state == state)
+        .map(|action| action.target.split('[').next().unwrap_or(&action.target))
+        .collect();
+    let module = design.module(module_id);
+    let mut nets = HashSet::new();
+    if fsm.module == module_id {
+        for target in &targets {
+            if let Some((net, _)) = module.net_by_name(target) {
+                nets.insert(net);
+            }
+        }
+    }
+    for inst in module.insts.iter().filter(|inst| inst.of == fsm.module) {
+        let child = design.module(inst.of);
+        for conn in &inst.conns {
+            let Some(port) = child.ports.get(conn.port.0 as usize) else { continue };
+            if targets.contains(&child.net(port.net).name.as_str())
+                && let Some(net) = conn.net.net_id()
+            {
+                nets.insert(net);
+            }
+        }
+    }
+    nets
 }
 
 /// What the recording says the machine is doing, at the cursor.
@@ -1139,6 +1322,8 @@ pub struct RtlScopeApp {
 
     theme_preference: ThemePreference,
     show_clocks: bool,
+    /// Colour the diagram by clock domain.
+    show_domains: bool,
     /// How to open a file at a line, e.g. `code -g {file}:{line}:{col}`.
     /// How a source location is opened, with `{file}`, `{line}` and `{col}`
     /// substituted.
@@ -1193,10 +1378,16 @@ impl RtlScopeApp {
                 _ => ThemePreference::System,
             },
             show_clocks: false,
+            show_domains: false,
             editor_pinned: editor.is_some(),
             editor_command: editor.unwrap_or_else(|| DEFAULT_EDITOR.to_string()),
             status: String::new(),
         }
+    }
+
+    /// Colours the diagram by clock domain, as the toolbar's `domains` does.
+    pub fn colour_by_domain(&mut self, on: bool) {
+        self.show_domains = on;
     }
 
     /// Reads sources into a design, replacing whatever was open.
@@ -1340,6 +1531,10 @@ impl RtlScopeApp {
             highlighted: HashSet::new(),
             analyses: None,
             cone_graph: None,
+            domain_map: None,
+            domain_view: None,
+            recorded: None,
+            registers: None,
             fsms: None,
             fsm: views::FsmPane::default(),
             depth: views::DepthPane::default(),
@@ -1763,6 +1958,10 @@ impl RtlScopeApp {
             highlighted: restored.highlighted,
             analyses: None,
             cone_graph: None,
+            domain_map: None,
+            domain_view: None,
+            recorded: None,
+            registers: None,
             fsms: None,
             fsm: views::FsmPane::with_mode(was.mode),
             pipeline_selected: bookmark.pipeline_selected,
@@ -3075,8 +3274,12 @@ impl RtlScopeApp {
                     // Next door to `view`, because the two questions are: what
                     // is there to know about this design, and where has the
                     // view that says it gone.
-                    if let Some(tab) = self.tools_menu(ui) {
+                    let (tool, export) = self.tools_menu(ui);
+                    if let Some(tab) = tool {
                         show = Some(tab);
+                    }
+                    if export {
+                        self.export_spec();
                     }
                     if self.open.is_some() {
                         if ui
@@ -3090,6 +3293,10 @@ impl RtlScopeApp {
                         ui.checkbox(&mut self.show_clocks, "clocks").on_hover_text(
                             "Clock and reset wires reach every flop; hidden by default so the \
                              structure stays visible.",
+                        );
+                        ui.checkbox(&mut self.show_domains, "domains").on_hover_text(
+                            "Colour every box and wire by the clock it runs on. Red is logic fed \
+                             from more than one clock — where domains meet.",
                         );
                     }
                 });
@@ -3156,9 +3363,12 @@ impl RtlScopeApp {
     /// most work to write were the ones nobody opened. The gesture is `view`'s:
     /// what is named comes to the front wherever it already is, and one that
     /// was closed comes back with the reports.
-    fn tools_menu(&self, ui: &mut Ui) -> Option<Tab> {
+    /// The menu of tools, and whether the reader asked to export the design as
+    /// a specification.
+    fn tools_menu(&self, ui: &mut Ui) -> (Option<Tab>, bool) {
         let theme = Theme::of(ui);
         let mut asked: Option<Tab> = None;
+        let mut export = false;
         ui.menu_button("tools", |ui| {
             // Wide enough for the sentences rather than for the names: a line
             // that wraps in the middle of what a tool is for defeats the point
@@ -3190,10 +3400,50 @@ impl RtlScopeApp {
                     });
                 });
             }
+            // Not a view: what every view says, written down at once.
+            if self.open.is_some() {
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.add_sized([116.0, 22.0], egui::Button::new("export spec…")).clicked() {
+                        export = true;
+                        ui.close();
+                    }
+                    ui.label(
+                        RichText::new(
+                            "Write the design down as Markdown pages and SVG diagrams: \
+                             ports, structure, registers, state machines, clocks.",
+                        )
+                        .small()
+                        .weak(),
+                    );
+                });
+            }
         })
         .response
         .on_hover_text("What there is to know about a design, and which view says it.");
-        asked
+        (asked, export)
+    }
+
+    /// Asks where, and writes the open design's specification there.
+    fn export_spec(&mut self) {
+        let Some(open) = self.open.as_ref() else { return };
+        let mut dialog =
+            rfd::FileDialog::new().set_title("Where to write the specification (a folder)");
+        if let Some(first) = open.source_paths.first().and_then(|path| path.parent()) {
+            dialog = dialog.set_directory(first);
+        }
+        let Some(dir) = dialog.pick_folder() else { return };
+        self.status = match rtlscope_spec::write(&open.design, &dir) {
+            Ok(written) => format!(
+                "wrote the specification: {} page(s) and {} diagram(s) — start at {}",
+                written.pages.len(),
+                written.diagrams.len(),
+                dir.join("index.md").display()
+            ),
+            Err(error) => {
+                format!("could not write the specification to {}: {error}", dir.display())
+            }
+        };
     }
 
     /// What the window will not say by being looked at.
@@ -4156,10 +4406,48 @@ impl RtlScopeApp {
                     None => views::diagnostics(ui, files, &open.diags),
                 },
                 Tab::Fsm => {
+                    let selected = open.fsm.selected;
+                    let here = open.current();
                     let now = machines
-                        .get(open.fsm.selected)
+                        .get(selected)
                         .and_then(|fsm| now_for(fsm, &open.flat, &open.path, self.wave.as_mut()));
-                    views::fsm(ui, files, machines, &mut open.fsm, now)
+                    let recorded = machines.get(selected).and_then(|fsm| {
+                        recorded_for(
+                            fsm,
+                            selected,
+                            &open.flat,
+                            &open.path,
+                            self.wave.as_mut(),
+                            &mut open.recorded,
+                        )
+                    });
+                    let before = open.fsm.picked_name().map(str::to_string);
+                    let action =
+                        views::fsm(ui, files, machines, &mut open.fsm, now, recorded.as_ref());
+                    // A state picked here lights, in the block diagram, the
+                    // wires that state drives: what it is for, in the picture.
+                    let after = open.fsm.picked_name().map(str::to_string);
+                    if after != before
+                        && let Some(state) = &after
+                        && let Some(fsm) = machines.get(open.fsm.selected)
+                    {
+                        let nets = nets_driven_by_state(&open.design, here, fsm, state);
+                        if !nets.is_empty() {
+                            open.highlighted = nets;
+                        }
+                    }
+                    action
+                }
+                Tab::Registers => {
+                    let here = open.current();
+                    if open.registers.as_ref().is_none_or(|(module, _)| *module != here) {
+                        let found =
+                            rtlscope_analyse::registers::of_module(open.design.module(here));
+                        open.registers = Some((here, found));
+                    }
+                    let name = open.design.module(here).shown();
+                    let registers = &open.registers.as_ref().expect("just made").1;
+                    views::registers(ui, files, &name, registers)
                 }
                 Tab::Cdc => views::cdc(ui, files, &analyses.cdc),
                 Tab::Lint => views::lint(ui, files, &analyses.lint),
@@ -4784,9 +5072,23 @@ impl RtlScopeApp {
             let mut scene_rect = *open.scene_rects.entry(module).or_insert(Rect::ZERO);
             let (selected, show_clocks) =
                 (open.selected.as_ref().map(|s| s.node), self.show_clocks);
+            // Made first and then only looked at, so the painter can hold it
+            // alongside the highlights without copying it every frame.
+            if self.show_domains {
+                open.domains();
+            }
+            let domains =
+                open.domain_view.as_ref().filter(|_| self.show_domains).map(|(_, _, d)| d);
 
-            let action =
-                canvas::draw(ui, &geom, &mut scene_rect, show_clocks, selected, &open.highlighted);
+            let action = canvas::draw(
+                ui,
+                &geom,
+                &mut scene_rect,
+                show_clocks,
+                domains,
+                selected,
+                &open.highlighted,
+            );
 
             open.scene_rects.insert(module, scene_rect);
 
@@ -4820,12 +5122,25 @@ impl RtlScopeApp {
                     self.show(Tab::Source);
                 }
             }
+            let mut to_fsm = false;
             if let Some(net) = action.picked_net {
                 // Clicking a wire lights it whether or not a dump is open: the
                 // diagram is where a signal is easiest to find.
                 open.highlighted.clear();
                 open.highlighted.insert(net);
                 self.pick_net(&mut open, net);
+                // And when a state machine drives it, the states that do light
+                // up in the FSM view, with the conditions: a control wire's
+                // question is "who raises this, and when".
+                open.ensure_fsms();
+                if let Some((index, states, note)) =
+                    fsm_link(&open.design, module, open.state_machines(), net)
+                {
+                    open.fsm.selected = index;
+                    open.fsm.linked = states;
+                    open.fsm.link_note = Some(note);
+                    to_fsm = true;
+                }
             }
             // A right-clicked wire is named the way the depth analysis names
             // it: under the instance the diagram is standing in, since the
@@ -4835,6 +5150,9 @@ impl RtlScopeApp {
                 (end, under_instance(&tree::instance_path(&open.path), name))
             });
             self.open = Some(open);
+            if to_fsm {
+                self.show(Tab::Fsm);
+            }
             if let Some((end, name)) = named_end {
                 self.name_depth_end(end, name);
             }
@@ -5791,6 +6109,62 @@ mod tests {
         app
     }
 
+    /// The cpu fixture, its top pinned — the folder holds a second design.
+    fn cpu() -> Design {
+        let dir = rtlscope_fixtures::dir().join("cpu");
+        let files: Vec<PathBuf> = [
+            "cpu_pkg.sv",
+            "imem.sv",
+            "alu.sv",
+            "regfile.sv",
+            "control.sv",
+            "datapath.sv",
+            "cpu.sv",
+        ]
+        .iter()
+        .map(|file| dir.join(file))
+        .collect();
+        let read = rtlscope_read::read(
+            &files,
+            &ParseOptions::default(),
+            Some("cpu"),
+            rtlscope_read::StaleTop::Keep,
+        );
+        read.design.expect("the cpu elaborates")
+    }
+
+    /// A control wire picked at the top leads into the child that raises it,
+    /// to the state that does and the condition it does it under.
+    #[test]
+    fn a_control_wire_leads_to_the_states_that_raise_it() {
+        let design = cpu();
+        let machines = rtlscope_analyse::fsm::find(&design);
+        let pc_load = net_of(&design, design.top, "pc_load");
+
+        let (index, states, note) =
+            fsm_link(&design, design.top, &machines, pc_load).expect("a machine raises pc_load");
+        assert_eq!(machines[index].module_name, "control");
+        assert_eq!(states, ["EXECUTE"]);
+        assert!(note.starts_with("pc_load = 1 in EXECUTE when"), "{note}");
+
+        // A data wire leads nowhere: no state assigns it.
+        let out = net_of(&design, design.top, "out");
+        assert!(fsm_link(&design, design.top, &machines, out).is_none());
+    }
+
+    /// And back: a state picked in the FSM view lights, at the top, the wires
+    /// of the ports that state drives.
+    #[test]
+    fn a_state_lights_the_wires_it_drives() {
+        let design = cpu();
+        let machines = rtlscope_analyse::fsm::find(&design);
+        let control = machines.iter().find(|m| m.module_name == "control").expect("control");
+        let lit = nets_driven_by_state(&design, design.top, control, "FETCH");
+        let names: HashSet<&str> =
+            lit.iter().map(|net| design.module(design.top).net(*net).name.as_str()).collect();
+        assert_eq!(names, HashSet::from(["ir_load", "pc_inc"]));
+    }
+
     fn net_of(design: &Design, module: ModuleId, name: &str) -> NetId {
         design
             .module(module)
@@ -6655,12 +7029,12 @@ mod tests {
         assert_eq!(of(""), Dropped::Unknown);
     }
 
-    /// The launcher's list is the eight views that report on a design, and
+    /// The launcher's list is the nine views that report on a design, and
     /// every one of them says what it is for. A row with an empty line is a
     /// row that tells the reader nothing the tab strip did not.
     #[test]
     fn every_tool_the_launcher_lists_says_what_it_is_for() {
-        assert_eq!(Tab::TOOLS.len(), 8);
+        assert_eq!(Tab::TOOLS.len(), 9);
         for tab in Tab::REPORTS {
             assert!(Tab::TOOLS.contains(&tab), "{} is a report and belongs here", tab.key());
         }

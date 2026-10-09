@@ -170,6 +170,9 @@ fn main() -> anyhow::Result<()> {
     if let Ok(tab) = std::env::var("RTLSCOPE_TAB") {
         app.show_tab(&tab);
     }
+    if std::env::var("RTLSCOPE_DOMAINS").is_ok_and(|on| on != "0") {
+        app.colour_by_domain(true);
+    }
     if let Ok(mode) = std::env::var("RTLSCOPE_PIPE") {
         app.show_pipe_mode(&mode);
     }

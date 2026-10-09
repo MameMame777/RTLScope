@@ -47,6 +47,20 @@ const FIT_MAX: f32 = 2.0;
 // The ceiling only means something below what the wheel can reach.
 const _: () = assert!(FIT_MAX < crate::canvas::ZOOM_MAX);
 
+/// What other views have to say about the machine, drawn over it.
+#[derive(Debug, Clone, Default)]
+pub struct Marks {
+    /// States lit from somewhere else: the ones that drive a wire the reader
+    /// picked in the block diagram.
+    pub linked: Vec<usize>,
+    /// From a recording, for each edge: how many times it was taken, or
+    /// `None` for a state to itself, which a recording of the register cannot
+    /// see. Absent without a recording.
+    pub taken: Option<Vec<Option<u32>>>,
+    /// From a recording, whether each state was ever held.
+    pub entered: Option<Vec<bool>>,
+}
+
 /// What the reader did to the diagram this frame.
 #[derive(Debug, Default)]
 pub struct StatesAction {
@@ -66,6 +80,7 @@ pub fn draw(
     geom: &StateGeom,
     selected: Option<usize>,
     now: Option<usize>,
+    marks: &Marks,
     placement: &mut Placement,
 ) -> StatesAction {
     let theme = Theme::of(ui);
@@ -113,6 +128,9 @@ pub fn draw(
         // An edge of the selected state is part of what that state does, so it
         // lights with it.
         let lit = selected.is_some_and(|at| edge.from == at || edge.to == at);
+        // What the recording says of this move: never made is drawn broken,
+        // so the paths the run did not take stand apart from the ones it did.
+        let taken = marks.taken.as_ref().and_then(|taken| taken.get(index).copied().flatten());
         let colour = if hovered || lit {
             theme.highlight
         } else if edge.shape != EdgeShape::Forward {
@@ -124,13 +142,35 @@ pub fn draw(
             theme.wire
         };
         let width = if hovered || lit { 2.2 } else { 1.2 } * weight;
-        for pair in points.windows(2) {
-            painter.line_segment([pair[0], pair[1]], Stroke::new(width, colour));
+        match taken {
+            Some(0) => painter.extend(Shape::dashed_line(
+                &points,
+                Stroke::new(width, theme.muted),
+                (4.0 * weight).max(2.0),
+                (4.0 * weight).max(2.0),
+            )),
+            _ => {
+                for pair in points.windows(2) {
+                    painter.line_segment([pair[0], pair[1]], Stroke::new(width, colour));
+                }
+            }
         }
         arrow_head(&painter, &points, colour, ARROW * weight);
 
-        if !edge.label.is_empty() && small.size >= LEGIBLE {
-            let text = if hovered { edge.label.clone() } else { shorten(&edge.label) };
+        // The count goes after the guard, or stands in for one.
+        let guard = if hovered { edge.label.clone() } else { shorten(&edge.label) };
+        let count = match taken {
+            Some(0) => Some("(never)".to_string()),
+            Some(count) => Some(format!("×{count}")),
+            None => None,
+        };
+        let label = match (guard.is_empty(), count) {
+            (_, None) => guard,
+            (true, Some(count)) => count,
+            (false, Some(count)) => format!("{guard} {count}"),
+        };
+        if !label.is_empty() && small.size >= LEGIBLE {
+            let text = label;
             guard_label(
                 &painter,
                 view.at(edge.label_at.x, edge.label_at.y),
@@ -146,7 +186,8 @@ pub fn draw(
     for (at, state) in geom.states.iter().enumerate() {
         let rect = view.rect(state.rect.x, state.rect.y, state.rect.width, state.rect.height);
         let response = ui.interact(rect, ui.id().with(("fsm-state", at)), Sense::click());
-        let is_selected = selected == Some(at);
+        let is_selected = selected == Some(at) || marks.linked.contains(&at);
+        let entered = marks.entered.as_ref().is_none_or(|entered| entered.get(at) != Some(&false));
 
         // Only the states whose fate is worth knowing get a colour, and it is
         // the same colour the badges above the diagram use.
@@ -203,7 +244,9 @@ pub fn draw(
                 Align2::CENTER_CENTER,
                 &state.name,
                 font.clone(),
-                theme.ink,
+                // Faded when the recording never held it: still part of the
+                // machine, just not part of this run.
+                if entered { theme.ink } else { theme.muted },
             );
         }
 

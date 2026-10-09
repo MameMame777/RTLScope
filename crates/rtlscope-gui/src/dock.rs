@@ -46,18 +46,21 @@ pub(crate) enum Tab {
     Stim,
     /// Where a signal is asked where it came from.
     Trace,
+    /// What each register holds, and when it changes.
+    Registers,
 }
 
 impl Tab {
     /// Every view, in the order the `view` menu lists them: where you are, what
     /// you are looking at, then the reports about it.
-    pub(crate) const ALL: [Tab; 11] = [
+    pub(crate) const ALL: [Tab; 12] = [
         Tab::Hierarchy,
         Tab::Diagram,
         Tab::Source,
         Tab::Wave,
         Tab::Diagnostics,
         Tab::Fsm,
+        Tab::Registers,
         Tab::Cdc,
         Tab::Lint,
         Tab::Pipeline,
@@ -69,9 +72,10 @@ impl Tab {
     /// *about* a design, as opposed to showing the design itself. The reports
     /// in their own order, and then the waveform, which is a reading of a run
     /// rather than of the source and so comes last.
-    pub(crate) const TOOLS: [Tab; 8] = [
+    pub(crate) const TOOLS: [Tab; 9] = [
         Tab::Diagnostics,
         Tab::Fsm,
+        Tab::Registers,
         Tab::Cdc,
         Tab::Lint,
         Tab::Pipeline,
@@ -88,8 +92,16 @@ impl Tab {
     /// is the part of the desk they set aside for reading about the design
     /// rather than looking at it. Recognised by content and not by index: the
     /// reader may have moved the whole group, and it is still the group.
-    pub(crate) const REPORTS: [Tab; 7] =
-        [Tab::Diagnostics, Tab::Fsm, Tab::Cdc, Tab::Lint, Tab::Pipeline, Tab::Stim, Tab::Trace];
+    pub(crate) const REPORTS: [Tab; 8] = [
+        Tab::Diagnostics,
+        Tab::Fsm,
+        Tab::Registers,
+        Tab::Cdc,
+        Tab::Lint,
+        Tab::Pipeline,
+        Tab::Stim,
+        Tab::Trace,
+    ];
 
     /// The name a saved arrangement refers to it by.
     ///
@@ -109,6 +121,7 @@ impl Tab {
             Tab::Pipeline => "Pipeline",
             Tab::Stim => "Stim",
             Tab::Trace => "Trace",
+            Tab::Registers => "Registers",
         }
     }
 

@@ -23,12 +23,14 @@
 //! same frame the pointer arrives.
 //!
 //! The visual language is deliberately small: module boxes are rectangles,
-//! ports are pills, and colour carries exactly three meanings — the accent for
-//! "this is what you are pointing at", warm for clocks and resets, and the
-//! blackbox tint for "RTLScope has no source for this". Everything else stays
-//! quiet so those three read.
+//! ports are arrows, a row of like boxes is a stack, and a wire that only
+//! steers — a condition, an enable, a select — is dashed. Colour carries exactly three meanings — the accent for "this is what
+//! you are pointing at", warm for clocks and resets, and the blackbox tint for
+//! "RTLScope has no source for this" — and a fourth only when asked for: the
+//! clock domain a box or a wire is in. Everything else stays quiet so those
+//! read.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use rtlscope_graph::block::{BlockNode, WireKind};
@@ -315,6 +317,71 @@ pub struct CanvasAction {
     pub depth_end: Option<(DepthEnd, NetId)>,
 }
 
+/// The clock domains of the module on screen, for colouring by.
+///
+/// Worked out by the application, which knows which instance the diagram is
+/// standing in — the same module under two clocks is two answers — and handed
+/// over already reduced to what a painter needs: for each net, which domains
+/// it comes from.
+#[derive(Debug, Clone, Default)]
+pub struct Domains {
+    /// For each net of the module drawn, the domains it comes from, as indices
+    /// into `names`. A net in none is absent.
+    pub nets: HashMap<NetId, Vec<usize>>,
+    /// The clocks, busiest first. The index is the colour.
+    pub names: Vec<String>,
+}
+
+/// What a set of nets comes to, by domain.
+enum Tint {
+    /// In no domain: an input, a constant.
+    None,
+    One(usize),
+    /// From more than one: where domains meet.
+    Mixed,
+}
+
+impl Domains {
+    fn tint(&self, nets: impl Iterator<Item = NetId>) -> Tint {
+        let mut found: BTreeSet<usize> = BTreeSet::new();
+        for net in nets {
+            if let Some(domains) = self.nets.get(&net) {
+                found.extend(domains.iter().copied());
+            }
+        }
+        match found.len() {
+            0 => Tint::None,
+            1 => Tint::One(*found.first().expect("just counted")),
+            _ => Tint::Mixed,
+        }
+    }
+}
+
+/// The colour a tint is drawn in, and a note of it for the legend.
+fn tinted(
+    theme: &Theme,
+    tint: &Tint,
+    seen: &mut BTreeSet<usize>,
+    mixed: &mut bool,
+) -> Option<Color32> {
+    match tint {
+        Tint::None => None,
+        Tint::One(domain) => {
+            seen.insert(*domain);
+            Some(theme.domains[domain % theme.domains.len()])
+        }
+        Tint::Mixed => {
+            *mixed = true;
+            Some(theme.err)
+        }
+    }
+}
+
+/// How far each card behind a stacked box sits, in sheet units: up and to the
+/// right, so the stack reads as cards behind the one in front without moving
+/// the front card off the pins its wires were routed to.
+const STACK_STEP: f64 = 5.0;
+
 /// Draws the diagram and reports what the user did to it.
 ///
 /// `camera` is the region of the sheet on screen, in the sheet's own units. It
@@ -326,6 +393,7 @@ pub fn draw(
     geom: &DiagramGeom,
     camera: &mut Rect,
     show_clocks: bool,
+    domains: Option<&Domains>,
     selected: Option<BlockNode>,
     highlighted: &HashSet<NetId>,
 ) -> CanvasAction {
@@ -391,6 +459,12 @@ pub fn draw(
         })
         .collect();
     let mut occupied: Vec<Footprint> = Vec::new();
+    // The domains actually drawn, for the legend: a legend listing clocks this
+    // module never sees is a list to read past.
+    let mut seen_domains: BTreeSet<usize> = BTreeSet::new();
+    let mut seen_mixed = false;
+    // Whether any wire on screen only steers, for the key in the corner.
+    let mut any_decides = false;
 
     for (index, wire) in geom.wires.iter().enumerate() {
         if !show_clocks && wire.kind != WireKind::Signal {
@@ -422,12 +496,17 @@ pub fn draw(
             });
         }
 
-        let lit = highlighted.contains(&wire.net);
+        let lit = highlighted.iter().any(|net| wire.carries(*net));
         let colour = if lit {
             theme.highlight
         } else {
             match wire.kind {
-                WireKind::Signal => theme.wire,
+                WireKind::Signal => domains
+                    .and_then(|domains| {
+                        let nets = std::iter::once(wire.net).chain(wire.also.iter().copied());
+                        tinted(theme, &domains.tint(nets), &mut seen_domains, &mut seen_mixed)
+                    })
+                    .unwrap_or(theme.wire),
                 WireKind::Clock => theme.clock,
                 WireKind::Reset => theme.reset,
             }
@@ -441,8 +520,21 @@ pub fn draw(
         } else {
             1.2
         } * view.scale.clamp(0.5, 2.0);
-        for pair in points.windows(2) {
-            painter.line_segment([pair[0], pair[1]], Stroke::new(width, colour));
+        // Dashed when it only decides, so the data path reads as the solid
+        // lines and the steering as the broken ones.
+        if wire.decides && wire.kind == WireKind::Signal {
+            let dash = (5.0 * view.scale).clamp(2.0, 10.0);
+            painter.extend(egui::Shape::dashed_line(
+                &points,
+                Stroke::new(width, colour),
+                dash,
+                dash * 0.7,
+            ));
+            any_decides = true;
+        } else {
+            for pair in points.windows(2) {
+                painter.line_segment([pair[0], pair[1]], Stroke::new(width, colour));
+            }
         }
 
         if let Some((x0, x1, y)) = label_run(wire)
@@ -512,10 +604,28 @@ pub fn draw(
         let is_selected = selected == Some(node.node);
         let is_port = matches!(node.kind, BoxKind::InputPort | BoxKind::OutputPort);
 
+        // The domain a box is in is the domain of what it drives: a register
+        // is on its clock whatever it reads, and logic is on whatever reached
+        // it. An output port drives nothing in here, so it is the domain of
+        // what arrives at it.
+        let domain = domains.and_then(|domains| {
+            let driving = match node.kind {
+                BoxKind::OutputPort => Side::Left,
+                _ => Side::Right,
+            };
+            let nets = node
+                .pins
+                .iter()
+                .filter(|pin| pin.side == driving)
+                .flat_map(|pin| pin.net.into_iter().chain(pin.also.iter().copied()));
+            tinted(theme, &domains.tint(nets), &mut seen_domains, &mut seen_mixed)
+        });
         let (fill, stroke_colour) = if node.blackbox {
             (theme.blackbox_fill, theme.blackbox_stroke)
         } else if is_selected {
             (theme.accent_soft, theme.accent)
+        } else if let Some(domain) = domain {
+            (if is_port { theme.port_fill } else { theme.box_fill }, domain)
         } else if is_port {
             (theme.port_fill, theme.muted)
         } else {
@@ -523,39 +633,50 @@ pub fn draw(
         };
         let stroke_width = if is_selected {
             2.0
-        } else if response.hovered() {
+        } else if response.hovered() || domain.is_some() {
             1.6
         } else {
             1.0
         } * view.scale.clamp(0.5, 2.0);
 
-        // A port is a pill, a module or a register is a card, and logic with
-        // no state is a cloud: the shape says what a box is before its label
-        // does, and a reader scanning for where the clock stops can see it.
-        if node.comb {
-            cloud(&painter, &view, &node.rect, fill, Stroke::new(stroke_width, stroke_colour));
-        } else {
-            let rounding = if is_port {
-                CornerRadius::same((rect.height() / 2.0).min(127.0) as u8)
+        // A port is an arrow — a chevron coming in, a flag going out — a
+        // module or a register is a card, and logic with no state is a cloud:
+        // the shape says what a box is before its label does, and a reader
+        // scanning for where the clock stops can see it.
+        let outline = Stroke::new(stroke_width, stroke_colour);
+        let rounding = CornerRadius::same((4.0 * view.scale).clamp(1.0, 127.0) as u8);
+        let shape = |at: &rtlscope_graph::Rect| {
+            if let Some(port) = rtlscope_graph::geom::port(node.kind, at) {
+                arrow(&painter, &view, &port, fill, outline);
+            } else if node.comb {
+                cloud(&painter, &view, at, fill, outline);
             } else {
-                CornerRadius::same((4.0 * view.scale).clamp(1.0, 127.0) as u8)
-            };
-            painter.rect_filled(rect, rounding, fill);
-            painter.rect_stroke(
-                rect,
-                rounding,
-                Stroke::new(stroke_width, stroke_colour),
-                egui::StrokeKind::Inside,
-            );
+                let card = view.rect(at.x, at.y, at.width, at.height);
+                painter.rect_filled(card, rounding, fill);
+                painter.rect_stroke(card, rounding, outline, egui::StrokeKind::Inside);
+            }
+        };
+        // A row folded into one box is drawn as a stack of them: one card
+        // behind for two, two behind for more. How many exactly is the
+        // sublabel's to say; the stack says "several" before anything is read.
+        for depth in (1..node.count.min(3)).rev() {
+            let step = STACK_STEP * depth as f64;
+            shape(&rtlscope_graph::Rect {
+                x: node.rect.x + step,
+                y: node.rect.y - step,
+                ..node.rect
+            });
         }
+        shape(&node.rect);
+        let port = rtlscope_graph::geom::port(node.kind, &node.rect);
 
         let font = view.font(11.0);
         if font.size >= LEGIBLE {
             labels.push(Label {
-                at: Pos2::new(
-                    rect.center().x,
-                    if is_port { rect.center().y } else { rect.top() + 3.0 * view.scale },
-                ),
+                at: match &port {
+                    Some(port) => view.at(port.centre.x, port.centre.y),
+                    None => Pos2::new(rect.center().x, rect.top() + 3.0 * view.scale),
+                },
                 align: if is_port { Align2::CENTER_CENTER } else { Align2::CENTER_TOP },
                 text: node.label.clone(),
                 font,
@@ -591,7 +712,11 @@ pub fn draw(
 
         for (which, pin) in node.pins.iter().enumerate() {
             let at = view.at(pin.at.x, pin.at.y);
-            let lit = pin.net.is_some_and(|net| highlighted.contains(&net));
+            let lit = pin
+                .net
+                .into_iter()
+                .chain(pin.also.iter().copied())
+                .any(|net| highlighted.contains(&net));
 
             // A pin is the smallest place a net can be picked, and the one a
             // reader points at when they mean "this port".
@@ -632,7 +757,10 @@ pub fn draw(
                 (2.0, stroke_colour)
             };
             painter.circle_filled(at, radius * view.scale.clamp(0.5, 2.0), colour);
-            if small.size >= LEGIBLE {
+            // A port's one pin has the port's own name, which is already
+            // written on the arrow, larger — and a second copy at the point
+            // would run into its slanted edges.
+            if small.size >= LEGIBLE && !is_port {
                 let (dx, align) = match pin.side {
                     Side::Left => (4.0, Align2::LEFT_CENTER),
                     Side::Right => (-4.0, Align2::RIGHT_CENTER),
@@ -670,6 +798,13 @@ pub fn draw(
         }
     }
 
+    if let Some(domains) = domains {
+        legend(&painter, theme, viewport, domains, &seen_domains, seen_mixed);
+    }
+    if any_decides {
+        line_key(&painter, theme, viewport);
+    }
+
     // Written back only when the reader moved it. `View::of` fits a camera
     // into a viewport, and `camera` reports what is visible — which for any
     // mismatch of proportions is *wider* than what was asked for. Feeding that
@@ -685,6 +820,133 @@ pub fn draw(
     action.picked_net = picked;
     action.depth_end = depth_end;
     action
+}
+
+/// What a solid and a dashed wire mean, in the bottom corner of the diagram.
+///
+/// Only drawn when there is a dashed wire to explain: a key for a distinction
+/// the picture is not making is one more thing to read for nothing.
+fn line_key(painter: &egui::Painter, theme: &Theme, viewport: Rect) {
+    let font = FontId::proportional(11.0);
+    let rows = [(false, "data — carried into a value"), (true, "control — only decides")];
+    let width = rows
+        .iter()
+        .map(|(_, text)| painter.layout_no_wrap(text.to_string(), font.clone(), theme.ink).size().x)
+        .fold(0.0, f32::max)
+        + 50.0;
+    let line = 16.0;
+    let frame = Rect::from_min_size(
+        Pos2::new(
+            viewport.left() + 8.0,
+            viewport.bottom() - 8.0 - (rows.len() as f32 * line + 10.0),
+        ),
+        Vec2::new(width, rows.len() as f32 * line + 10.0),
+    );
+    painter.rect_filled(frame, 4.0, theme.surface);
+    painter.rect_stroke(frame, 4.0, Stroke::new(1.0, theme.line), egui::StrokeKind::Inside);
+    for (row, (dashed, text)) in rows.iter().enumerate() {
+        let middle = frame.top() + 5.0 + line * (row as f32 + 0.5);
+        let start = Pos2::new(frame.left() + 8.0, middle);
+        let end = Pos2::new(frame.left() + 34.0, middle);
+        let stroke = Stroke::new(1.4, theme.wire);
+        match dashed {
+            true => painter.extend(egui::Shape::dashed_line(&[start, end], stroke, 4.0, 3.0)),
+            false => {
+                painter.line_segment([start, end], stroke);
+            }
+        }
+        painter.text(
+            Pos2::new(end.x + 8.0, middle),
+            Align2::LEFT_CENTER,
+            *text,
+            font.clone(),
+            theme.ink,
+        );
+    }
+}
+
+/// Which colour is which clock, in the corner of the diagram.
+///
+/// Fixed to the screen rather than the sheet, and at a fixed size, so it can
+/// be read whatever the zoom. Only the domains this module actually shows.
+fn legend(
+    painter: &egui::Painter,
+    theme: &Theme,
+    viewport: Rect,
+    domains: &Domains,
+    seen: &BTreeSet<usize>,
+    mixed: bool,
+) {
+    let mut rows: Vec<(Color32, String)> = seen
+        .iter()
+        .filter_map(|domain| {
+            let name = domains.names.get(*domain)?;
+            Some((theme.domains[domain % theme.domains.len()], name.clone()))
+        })
+        .collect();
+    if mixed {
+        rows.push((theme.err, "more than one clock".to_string()));
+    }
+    if rows.is_empty() {
+        rows.push((theme.muted, "no clocked logic here".to_string()));
+    }
+
+    let font = FontId::proportional(11.0);
+    let line = 16.0;
+    let swatch = 10.0;
+    let width = rows
+        .iter()
+        .map(|(_, name)| painter.layout_no_wrap(name.clone(), font.clone(), theme.ink).size().x)
+        .fold(0.0, f32::max)
+        + swatch
+        + 22.0;
+    let frame = Rect::from_min_size(
+        viewport.left_top() + Vec2::splat(8.0),
+        Vec2::new(width, rows.len() as f32 * line + 10.0),
+    );
+    painter.rect_filled(frame, 4.0, theme.surface);
+    painter.rect_stroke(frame, 4.0, Stroke::new(1.0, theme.line), egui::StrokeKind::Inside);
+    for (row, (colour, name)) in rows.iter().enumerate() {
+        let middle = frame.top() + 5.0 + line * (row as f32 + 0.5);
+        let chip = Rect::from_center_size(
+            Pos2::new(frame.left() + 8.0 + swatch / 2.0, middle),
+            Vec2::splat(swatch),
+        );
+        painter.rect_filled(chip, 2.0, *colour);
+        painter.text(
+            Pos2::new(chip.right() + 6.0, middle),
+            Align2::LEFT_CENTER,
+            name,
+            font.clone(),
+            theme.ink,
+        );
+    }
+}
+
+/// A port box, drawn as the arrow [`rtlscope_graph::geom::port`] outlines.
+///
+/// Filled as a fan of triangles from the first corner, which sees every other:
+/// an input's chevron is not convex, and egui fills a polygon correctly only
+/// when it is. The mesh is not feathered, so the outline goes over it to give
+/// the edge its anti-aliasing.
+fn arrow(
+    painter: &egui::Painter,
+    view: &View,
+    port: &rtlscope_graph::geom::PortShape,
+    fill: Color32,
+    stroke: Stroke,
+) {
+    let corners: Vec<Pos2> =
+        port.outline.iter().map(|corner| view.at(corner.x, corner.y)).collect();
+    let mut mesh = egui::Mesh::default();
+    for corner in &corners {
+        mesh.colored_vertex(*corner, fill);
+    }
+    for next in 1..corners.len() as u32 - 1 {
+        mesh.add_triangle(0, next, next + 1);
+    }
+    painter.add(mesh);
+    painter.add(egui::Shape::closed_line(corners, stroke));
 }
 
 /// A combinational box, drawn as a cloud.

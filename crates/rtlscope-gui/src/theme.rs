@@ -51,6 +51,11 @@ pub struct Theme {
     pub clock: Color32,
     pub reset: Color32,
     pub highlight: Color32,
+    /// One colour per clock domain, for colouring the diagram by domain. Kept
+    /// clear of the clock's orange, of amber and of red: those already mean a
+    /// clock wire, a warning, and — in this view — logic fed from more than
+    /// one domain.
+    pub domains: [Color32; 6],
 
     // ---- the waveform ----
     pub wave_line: Color32,
@@ -92,6 +97,14 @@ pub const LIGHT: Theme = Theme {
     clock: Color32::from_rgb(0xa9, 0x3c, 0x0c),
     reset: Color32::from_rgb(0x8a, 0x64, 0x12),
     highlight: Color32::from_rgb(0x0e, 0x74, 0x90),
+    domains: [
+        Color32::from_rgb(0x1f, 0x6f, 0xb2),
+        Color32::from_rgb(0x7a, 0x4f, 0xc4),
+        Color32::from_rgb(0x2f, 0x8a, 0x4f),
+        Color32::from_rgb(0xb8, 0x45, 0x7d),
+        Color32::from_rgb(0x8a, 0x5a, 0x2b),
+        Color32::from_rgb(0x6e, 0x7f, 0x14),
+    ],
 
     wave_line: Color32::from_rgb(0x1e, 0x7a, 0x4d),
     wave_busy: Color32::from_rgb(0x86, 0xba, 0x9e),
@@ -130,6 +143,14 @@ pub const DARK: Theme = Theme {
     clock: Color32::from_rgb(0xe0, 0x82, 0x4f),
     reset: Color32::from_rgb(0xd3, 0xac, 0x58),
     highlight: Color32::from_rgb(0x3c, 0xc1, 0xd8),
+    domains: [
+        Color32::from_rgb(0x5a, 0xa9, 0xe6),
+        Color32::from_rgb(0xb0, 0x8c, 0xf0),
+        Color32::from_rgb(0x6c, 0xc9, 0x8a),
+        Color32::from_rgb(0xe8, 0x89, 0xb5),
+        Color32::from_rgb(0xc4, 0x9a, 0x6c),
+        Color32::from_rgb(0xc3, 0xd6, 0x5a),
+    ],
 
     wave_line: Color32::from_rgb(0x78, 0xc8, 0x96),
     wave_busy: Color32::from_rgb(0x4a, 0x77, 0x5e),

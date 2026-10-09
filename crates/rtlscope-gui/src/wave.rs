@@ -1806,6 +1806,17 @@ impl WaveState {
         self.dump.value_at(var, at).ok().flatten()
     }
 
+    /// Every value a signal held, in order, from the dump itself.
+    ///
+    /// For reading a machine's whole run off its state register, which the
+    /// reader need not have added as a row. `None` inside is a value that is
+    /// not a number — `x` before reset.
+    pub fn history(&mut self, signal: SignalId) -> Option<Vec<Option<u64>>> {
+        let var = self.matches.var_of(signal)?;
+        self.dump.load(&[var]).ok()?;
+        Some(self.dump.changes(var).ok()?.map(|(_, held)| held.as_u64()).collect())
+    }
+
     /// When a signal next holds this value, after a moment.
     ///
     /// [`Self::find_value`] answers this for a track the reader has selected.

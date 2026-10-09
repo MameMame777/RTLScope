@@ -271,6 +271,10 @@ pub struct FsmPane {
     /// answering that means reading the dump — which is the application's job
     /// and not this view's.
     pub state: Option<usize>,
+    /// States lit from the block diagram, by name: the ones that drive the
+    /// wire the reader picked there, and a sentence saying how.
+    pub linked: Vec<String>,
+    pub link_note: Option<String>,
     /// Which machine `geom` belongs to.
     laid_out: Option<usize>,
     geom: StateGeom,
@@ -287,6 +291,11 @@ impl FsmPane {
     /// deciding whether the old one is still true.
     pub fn with_mode(mode: FsmMode) -> Self {
         Self { mode, ..Self::default() }
+    }
+
+    /// The name of the state the reader picked, if they picked one.
+    pub fn picked_name(&self) -> Option<&str> {
+        self.state.and_then(|at| self.geom.states.get(at)).map(|state| state.name.as_str())
     }
 
     /// Lays a machine out once, when it becomes the one being looked at.
@@ -335,6 +344,7 @@ pub fn fsm(
     fsms: &[Fsm],
     pane: &mut FsmPane,
     now: Option<Now>,
+    recorded: Option<&rtlscope_analyse::Recorded>,
 ) -> Option<ViewAction> {
     let theme = Theme::of(ui);
     let mut action = None;
@@ -373,6 +383,8 @@ pub fn fsm(
                             .clicked()
                         {
                             pane.selected = index;
+                            pane.linked.clear();
+                            pane.link_note = None;
                         }
                     }
                 });
@@ -437,6 +449,43 @@ pub fn fsm(
                 }
                 if location(ui, files, machine.span) {
                     action = Some(ViewAction::ShowSource(machine.span));
+                }
+
+                // ---- what the whole run did, when there is one ----
+                if let Some(recorded) = recorded {
+                    // What a recording of the register can see: moves between
+                    // two named states. Staying put changes nothing, and the
+                    // `default:` arm starts from no state in particular.
+                    let observable: Vec<_> = machine
+                        .transitions
+                        .iter()
+                        .filter(|t| recorded.count(&t.from, &t.to).is_some())
+                        .collect();
+                    let taken = observable
+                        .iter()
+                        .filter(|t| recorded.count(&t.from, &t.to).unwrap_or(0) > 0)
+                        .count();
+                    let entered =
+                        machine.states.iter().filter(|s| recorded.was_entered(&s.name)).count();
+                    let complete = taken == observable.len() && entered == machine.states.len();
+                    ui.label(
+                        RichText::new(format!(
+                            "· this run: {taken}/{} transitions, {entered}/{} states",
+                            observable.len(),
+                            machine.states.len()
+                        ))
+                        .small()
+                        .color(if complete {
+                            theme.ok
+                        } else {
+                            theme.warn
+                        }),
+                    )
+                    .on_hover_text(
+                        "Counted from the state register in the open recording. A move from a \
+                         state to itself does not change the register, so those are not \
+                         counted. Broken arrows were never taken in this run.",
+                    );
                 }
 
                 // ---- what the recording says, when there is one ----
@@ -511,6 +560,14 @@ pub fn fsm(
 
             match pane.mode {
                 FsmMode::Diagram => {
+                    // What the picked state does, above the picture: the arrows
+                    // say where a state goes, and this says what it is for.
+                    let picked = pane.state.and_then(|at| pane.geom.states.get(at));
+                    state_actions(ui, theme, machine, picked.map(|state| state.name.as_str()));
+                    if let Some(note) = &pane.link_note {
+                        ui.label(RichText::new(note).monospace().small().color(theme.highlight));
+                    }
+
                     // Destructured for the disjoint borrows: the placement is
                     // written while the geometry is read.
                     //
@@ -521,13 +578,44 @@ pub fn fsm(
                     // out smeared. `states::draw` owns its transform the way
                     // the block canvas does, and lays every label out at the
                     // size it is seen at.
-                    let FsmPane { geom, placement, state, .. } = pane;
+                    let FsmPane { geom, placement, state, linked, link_note, .. } = pane;
                     let lit = now.as_ref().and_then(|now| now.state);
-                    let drawn = states::draw(ui, geom, *state, lit, placement);
+                    let marks = states::Marks {
+                        linked: geom
+                            .states
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, s)| linked.contains(&s.name))
+                            .map(|(at, _)| at)
+                            .collect(),
+                        taken: recorded.map(|recorded| {
+                            geom.edges
+                                .iter()
+                                .map(|edge| {
+                                    recorded.count(
+                                        &geom.states[edge.from].name,
+                                        &geom.states[edge.to].name,
+                                    )
+                                })
+                                .collect()
+                        }),
+                        entered: recorded.map(|recorded| {
+                            geom.states.iter().map(|s| recorded.was_entered(&s.name)).collect()
+                        }),
+                    };
+                    let drawn = states::draw(ui, geom, *state, lit, &marks, placement);
                     if let Some(at) = drawn.selected {
+                        // Picking a state here is a new question; the one the
+                        // block diagram asked is answered.
+                        linked.clear();
+                        *link_note = None;
                         // Clicking the same state again puts the highlight
                         // away, so the picture can be read plain once more.
                         *state = (*state != Some(at)).then_some(at);
+                        // The line above the picture was drawn before the click
+                        // was read, so it is a frame behind until egui paints
+                        // again — which, with the pointer still, it would not.
+                        ui.ctx().request_repaint();
                         // And the source follows the selection, where it is in
                         // view: a state is the `case` arm it was declared in.
                         if *state == Some(at)
@@ -543,17 +631,55 @@ pub fn fsm(
                         action = Some(ViewAction::ShowSource(span));
                     }
                 }
-                FsmMode::List => list(ui, theme, machine),
+                FsmMode::List => list(ui, theme, machine, recorded),
             }
         });
     });
     action
 }
 
+/// One line saying what a state does, or how to ask.
+///
+/// Without a state picked it says that clicking one tells — but only when
+/// there is something to tell. A machine whose states drive nothing but the
+/// next state has no actions, and an invitation to find none is a dead end.
+fn state_actions(ui: &mut Ui, theme: &Theme, machine: &Fsm, picked: Option<&str>) {
+    if machine.actions.is_empty() {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        let Some(state) = picked else {
+            ui.label(RichText::new("click a state to see what it does").small().weak());
+            return;
+        };
+        ui.label(RichText::new(format!("in {state}:")).monospace().strong());
+        let mut any = false;
+        for action in machine.actions.iter().filter(|action| action.state == state) {
+            any = true;
+            ui.label(RichText::new(action_text(action)).monospace().color(theme.ink));
+            ui.label(RichText::new("·").weak());
+        }
+        if !any {
+            ui.label(RichText::new("nothing but choosing the next state").small().weak());
+        }
+    });
+}
+
+/// `ir_load = 1`, `pc_load = 1 when (op == JMP)`.
+fn action_text(action: &rtlscope_analyse::Action) -> String {
+    let arrow = if action.blocking { "=" } else { "<=" };
+    match action.guard.is_empty() {
+        true => format!("{} {arrow} {}", action.target, action.value),
+        false => {
+            format!("{} {arrow} {} when {}", action.target, action.value, action.guard.join(" && "))
+        }
+    }
+}
+
 /// The machine as text: every state badged with its fate, then every
 /// transition. What a diagram cannot do is hold a guard too long to fit on an
 /// arrow, and this is where those stay readable.
-fn list(ui: &mut Ui, theme: &Theme, machine: &Fsm) {
+fn list(ui: &mut Ui, theme: &Theme, machine: &Fsm, recorded: Option<&rtlscope_analyse::Recorded>) {
     ui.horizontal_wrapped(|ui| {
         for state in &machine.states {
             let is_reset = machine.reset_state.as_deref() == Some(state.name.as_str());
@@ -598,9 +724,115 @@ fn list(ui: &mut Ui, theme: &Theme, machine: &Fsm) {
                             .weak(),
                     );
                 }
+                match recorded.and_then(|r| r.count(&transition.from, &transition.to)) {
+                    Some(0) => {
+                        ui.label(RichText::new("never in this run").small().color(theme.warn));
+                    }
+                    Some(count) => {
+                        ui.label(RichText::new(format!("×{count}")).small().color(theme.ok));
+                    }
+                    None => {}
+                }
             });
         }
+
+        // What each state does, after where each one goes: the transitions
+        // are the machine's shape, and these are what the shape is for.
+        if !machine.actions.is_empty() {
+            ui.add_space(10.0);
+            ui.label(RichText::new("what each state does").strong());
+            // `default:` last, under the name the transitions give it.
+            let names = machine.states.iter().map(|state| state.name.as_str());
+            for name in names.chain(std::iter::once(ANY_OTHER)) {
+                let mine: Vec<_> =
+                    machine.actions.iter().filter(|action| action.state == name).collect();
+                if mine.is_empty() {
+                    continue;
+                }
+                ui.label(RichText::new(name).monospace().color(theme.accent));
+                for action in mine {
+                    ui.label(RichText::new(format!("    {}", action_text(action))).monospace());
+                }
+            }
+        }
     });
+}
+
+/// What each register of a module holds, and when it changes.
+///
+/// One block per register: its clock and reset value on the first line, then
+/// every way it takes a new value, with what has to hold. A register whose
+/// every update is conditional says so, because "and otherwise it keeps its
+/// value" is the half of a register's behaviour the source never writes down.
+pub fn registers(
+    ui: &mut Ui,
+    files: &FileTable,
+    module: &str,
+    registers: &[rtlscope_analyse::registers::Register],
+) -> Option<ViewAction> {
+    let theme = Theme::of(ui);
+    let mut action = None;
+    if registers.is_empty() {
+        empty_state(
+            ui,
+            "no registers here",
+            "Nothing in this module is written by a clocked process. Its state, if any, \
+             lives in the instances below it — double-click one in the diagram.",
+        );
+        return None;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(module).monospace().strong());
+        ui.label(RichText::new(format!("{} register(s)", registers.len())).small().weak());
+    });
+    ScrollArea::vertical().id_salt("registers").auto_shrink(false).show(ui, |ui| {
+        for register in registers {
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                let width = match register.width {
+                    1 => String::new(),
+                    w => format!(" [{}:0]", w - 1),
+                };
+                ui.label(
+                    RichText::new(format!("{}{width}", register.name))
+                        .monospace()
+                        .strong()
+                        .color(theme.accent),
+                );
+                ui.label(RichText::new(format!("on {}", register.clock)).monospace().weak());
+                if let Some(reset) = &register.reset {
+                    ui.label(RichText::new(format!("reset {reset}")).monospace().weak());
+                }
+                if location(ui, files, register.span) {
+                    action = Some(ViewAction::ShowSource(register.span));
+                }
+            });
+            for update in &register.updates {
+                ui.horizontal_wrapped(|ui| {
+                    let target = update.part.as_deref().unwrap_or(&register.name);
+                    let text = format!("    {target} <= {}", update.value);
+                    if ui
+                        .link(RichText::new(text).monospace().color(theme.ink))
+                        .on_hover_text("open where this is written")
+                        .clicked()
+                    {
+                        action = Some(ViewAction::ShowSource(update.span));
+                    }
+                    if !update.guard.is_empty() {
+                        ui.label(
+                            RichText::new(format!("when {}", update.guard.join(" && ")))
+                                .monospace()
+                                .weak(),
+                        );
+                    }
+                });
+            }
+            if register.can_hold() {
+                ui.label(RichText::new("    otherwise keeps its value").small().weak());
+            }
+        }
+    });
+    action
 }
 
 /// Says the picture is behind the sources, above the reasons why.
