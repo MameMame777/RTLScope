@@ -22,6 +22,7 @@ rtlscope-read.workspace = true
 rtlscope-elab.workspace = true
 rtlscope-graph.workspace = true
 rtlscope-analyse.workspace = true
+rtlscope-spec.workspace = true
 rtlscope-tb.workspace = true
 rtlscope-wave.workspace = true
 rtlscope-yosys.workspace = true

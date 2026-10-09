@@ -3415,6 +3415,7 @@ dependencies = [
  "rtlscope-graph",
  "rtlscope-ir",
  "rtlscope-read",
+ "rtlscope-spec",
  "rtlscope-sv",
  "rtlscope-tb",
  "rtlscope-veryl",
@@ -3471,6 +3472,7 @@ dependencies = [
  "rtlscope-graph",
  "rtlscope-ir",
  "rtlscope-read",
+ "rtlscope-spec",
  "rtlscope-sv",
  "rtlscope-tb",
  "rtlscope-veryl",
@@ -3520,6 +3522,18 @@ dependencies = [
  "rtlscope-ir",
  "rtlscope-sv",
  "rtlscope-veryl",
+]
+
+[[package]]
+name = "rtlscope-spec"
+version = "0.1.0"
+dependencies = [
+ "rtlscope-analyse",
+ "rtlscope-fixtures",
+ "rtlscope-graph",
+ "rtlscope-ir",
+ "rtlscope-read",
+ "rtlscope-sv",
 ]
 
 [[package]]

@@ -21,6 +21,7 @@ rtlscope-yosys = { path = "crates/rtlscope-yosys" }
 rtlscope-fixtures = { path = "crates/rtlscope-fixtures" }
 rtlscope-veryl = { path = "crates/rtlscope-veryl" }
 rtlscope-read = { path = "crates/rtlscope-read" }
+rtlscope-spec = { path = "crates/rtlscope-spec" }
 
 sv-parser = "0.13.5"
 wellen = "0.25.6"

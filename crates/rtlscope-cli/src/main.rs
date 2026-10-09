@@ -53,6 +53,26 @@ enum Command {
         pretty: bool,
     },
 
+    /// Write the design down as a specification: Markdown pages and SVG
+    /// diagrams.
+    ///
+    /// `index.md` holds the hierarchy, the modules, the clocks and their
+    /// crossings and what lint found; each module gets a page with its ports,
+    /// block diagram, registers and state machines, read from the RTL. The
+    /// only prose is the comment the author wrote above or beside a
+    /// declaration; where there is none, the page says a person is to write it.
+    Spec {
+        #[command(flatten)]
+        sources: SourceArgs,
+        /// Top module. Inferred when exactly one module is instantiated by
+        /// nothing else.
+        #[arg(long)]
+        top: Option<String>,
+        /// The folder to write into. Created when it is not there.
+        #[arg(short, long, value_name = "DIR", default_value = "spec")]
+        out: std::path::PathBuf,
+    },
+
     /// Draw a module as a block diagram.
     /// List the state machines: their states, transitions and guards.
     ///
@@ -652,6 +672,24 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
 
             report_diagnostics(&diags, &design.files, sources.diag_format)?;
             Ok(exit_code(&diags, sources.deny_warnings))
+        }
+
+        Command::Spec { sources, top, out } => {
+            let (design, diags) = elaborate_sources(&sources, top.as_deref())?;
+            let Some(design) = design else {
+                report_diagnostics(&diags.1, &diags.0, sources.diag_format)?;
+                return Ok(ExitCode::FAILURE);
+            };
+            let written = rtlscope_spec::write(&design, &out)?;
+            println!(
+                "wrote {} page(s) and {} diagram(s) to {}",
+                written.pages.len(),
+                written.diagrams.len(),
+                out.display()
+            );
+            println!("  start at {}", out.join("index.md").display());
+            report_diagnostics(&diags.1, &design.files, sources.diag_format)?;
+            Ok(exit_code(&diags.1, sources.deny_warnings))
         }
 
         Command::Fsm { sources, top, module, json, pretty } => {
