@@ -56,7 +56,7 @@ impl Rect {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Side {
     Left,
     Right,
@@ -93,6 +93,10 @@ pub struct Pin {
     /// unconnected. Highlighting a signal everywhere it goes needs this, and so
     /// will clicking a pin to add it to a waveform.
     pub net: Option<NetId>,
+    /// The other nets this pin stands for: the same port on the other members
+    /// of a folded box. Empty for a pin that is one port on one box, which is
+    /// most of them.
+    pub also: Vec<NetId>,
 }
 
 #[derive(Debug, Clone)]
@@ -116,6 +120,16 @@ pub struct NodeBox {
     /// logic as for as long as there have been schematics, so that a reader
     /// scanning for where the clock stops can see it without reading a label.
     pub comb: bool,
+    /// How many things of one kind this box stands for: 1 for most, and the
+    /// number of instances or processes folded into it when a `generate` loop
+    /// or a numbered row of the same module was drawn as one. Drawn stacked,
+    /// so a reader sees there are several without reading the sublabel.
+    pub count: usize,
+    /// Everything this box stands for, `node` first: one entry for most
+    /// boxes, every member for a folded row. A box that stands for several is
+    /// still one place to click, and this is how the several are named back
+    /// out of it.
+    pub members: Vec<BlockNode>,
 }
 
 /// The radius of the bumps a combinational box is drawn with, in sheet units.
@@ -170,6 +184,59 @@ pub fn cloud(rect: &Rect) -> Cloud {
     Cloud { radius, body, bumps }
 }
 
+/// How far the point of a port juts out, and how deep an input's notch is, in
+/// sheet units. Shallower on a small box — see [`port`].
+pub const PORT_POINT: f64 = 24.0;
+
+/// How a port of the module being drawn is drawn: an arrow along the signal
+/// flow, cut so that an input and an output are told apart by outline alone.
+///
+/// Both point right, the way the signal goes. An input is a chevron: its point
+/// is its pin, pushing into the design, and its back is notched, because
+/// nothing is wired there. An output is a flag: its back is flat, because that
+/// is where the wire arrives, and its point leaves the sheet. They used to be
+/// the same pill, and which side the pin was on was the only difference.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PortShape {
+    /// The outline, clockwise in sheet coordinates. Every corner can be seen
+    /// from the first, so a fan from it fills the shape — which is how the
+    /// window fills a chevron, a shape egui fills only when it is convex.
+    pub outline: Vec<Point>,
+    /// Where the name goes: the middle of the shape's body, not of the rect,
+    /// which on a flag would put the name off towards the point.
+    pub centre: Point,
+}
+
+/// The outline of a port box, or `None` for a box that is not a port.
+pub fn port(kind: BoxKind, rect: &Rect) -> Option<PortShape> {
+    let depth = PORT_POINT.min(rect.height / 2.0).min(rect.width / 4.0);
+    let (left, right, top, bottom) = (rect.x, rect.right(), rect.y, rect.bottom());
+    let middle = rect.y + rect.height / 2.0;
+    let outline = match kind {
+        BoxKind::InputPort => vec![
+            Point::new(left + depth, middle),
+            Point::new(left, top),
+            Point::new(right - depth, top),
+            Point::new(right, middle),
+            Point::new(right - depth, bottom),
+            Point::new(left, bottom),
+        ],
+        BoxKind::OutputPort => vec![
+            Point::new(left, top),
+            Point::new(right - depth, top),
+            Point::new(right, middle),
+            Point::new(right - depth, bottom),
+            Point::new(left, bottom),
+        ],
+        BoxKind::Instance | BoxKind::Process => return None,
+    };
+    let centre = match kind {
+        BoxKind::OutputPort => Point::new(left + (rect.width - depth) / 2.0, middle),
+        _ => Point::new(left + rect.width / 2.0, middle),
+    };
+    Some(PortShape { outline, centre })
+}
+
 #[derive(Debug, Clone)]
 pub struct Wire {
     pub net: NetId,
@@ -179,6 +246,21 @@ pub struct Wire {
     /// An orthogonal polyline: every segment is horizontal or vertical.
     pub points: Vec<Point>,
     pub span: Span,
+    /// The other nets drawn along this wire: one per folded member that is
+    /// not the first and is wired to a different net.
+    pub also: Vec<NetId>,
+    /// The box it arrives at reads it only to decide what to do — a
+    /// condition, an enable, a select — and never as a value. Drawn apart
+    /// from the data path, so the wires that do the work and the wires that
+    /// steer it can be told apart without opening the source.
+    pub decides: bool,
+}
+
+impl Wire {
+    /// Whether this wire carries a net, as its own or as a folded member's.
+    pub fn carries(&self, net: NetId) -> bool {
+        self.net == net || self.also.contains(&net)
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -199,7 +281,7 @@ impl DiagramGeom {
 
     /// Every wire carrying one net, for highlighting a signal everywhere it goes.
     pub fn wires_of(&self, net: NetId) -> impl Iterator<Item = &Wire> {
-        self.wires.iter().filter(move |wire| wire.net == net)
+        self.wires.iter().filter(move |wire| wire.carries(net))
     }
 
     /// The nets a box touches, for highlighting everything it is wired to.
@@ -208,7 +290,9 @@ impl DiagramGeom {
             .boxes
             .iter()
             .filter(|item| item.node == node)
-            .flat_map(|item| item.pins.iter().filter_map(|pin| pin.net))
+            .flat_map(|item| {
+                item.pins.iter().flat_map(|pin| pin.net.into_iter().chain(pin.also.iter().copied()))
+            })
             .collect();
         nets.sort();
         nets.dedup();
@@ -242,6 +326,27 @@ mod tests {
 
         assert!(a.overlaps(&b) && b.overlaps(&a));
         assert!(!a.overlaps(&touching), "boxes that share an edge do not overlap");
+    }
+
+    #[test]
+    fn a_port_keeps_its_pin_on_its_outline_and_inside_its_box() {
+        let rect = Rect { x: 10.0, y: 20.0, width: 96.0, height: 54.0 };
+        let middle = rect.y + rect.height / 2.0;
+
+        let input = port(BoxKind::InputPort, &rect).unwrap();
+        let output = port(BoxKind::OutputPort, &rect).unwrap();
+        for shape in [&input, &output] {
+            assert!(shape.outline.iter().all(|corner| rect.contains(*corner)));
+        }
+        // An input's pin is on the right edge and is its point.
+        assert!(input.outline.contains(&Point::new(rect.right(), middle)));
+        // An output's pin is on the left edge, on its flat back.
+        assert!(output.outline.contains(&Point::new(rect.x, rect.y)));
+        assert!(output.outline.contains(&Point::new(rect.x, rect.bottom())));
+
+        // The two are different shapes, not one shape with the pin moved.
+        assert_ne!(input.outline.len(), output.outline.len());
+        assert!(port(BoxKind::Instance, &rect).is_none());
     }
 
     #[test]

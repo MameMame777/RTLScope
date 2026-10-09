@@ -35,6 +35,7 @@ fn all_diagrams() -> Vec<(&'static str, DiagramGeom)> {
         ("pipeline3.sv", None),
         ("genblk.sv", None),
         ("adder.sv", None),
+        ("rows.sv", Some("rows")),
     ]
     .into_iter()
     .map(|(fixture, top)| (fixture, diagram(fixture, top).0))
@@ -174,10 +175,13 @@ fn nothing_in_the_design_is_left_undrawn() {
 
         // By what a box came from rather than by count: a process cut into
         // stages is several boxes for one thing, and that is not a hole.
+        // And by every member rather than by box: a row folded into one box,
+        // or a bus of ports gathered into one arrow, is drawn, not dropped.
         let drawn: HashSet<String> = geom
             .boxes
             .iter()
-            .map(|node| match node.node {
+            .flat_map(|node| node.members.iter())
+            .map(|node| match *node {
                 BlockNode::InPort(port) | BlockNode::OutPort(port) => format!("port {}", port.0),
                 BlockNode::Inst(inst) => format!("inst {}", inst.0),
                 BlockNode::Proc(proc) | BlockNode::Stage { proc, .. } => format!("proc {}", proc.0),
@@ -564,6 +568,64 @@ fn only_a_process_that_passes_values_through_is_cut() {
             labels(&geom)
         );
     }
+}
+
+/// A row of like boxes is one box, drawn stacked, that still knows every
+/// member it stands for — whether the row was numbered by hand or unrolled out
+/// of a `generate` loop, and whether it is instances or processes.
+#[test]
+fn a_row_of_like_things_is_one_stacked_box() {
+    let (geom, _) = diagram("rows.sv", Some("rows"));
+    let find = |label: &str| {
+        geom.boxes
+            .iter()
+            .find(|node| node.label == label)
+            .unwrap_or_else(|| panic!("no box `{label}` in {:?}", labels(&geom)))
+    };
+
+    let lanes = find("u_lane_[0..3]");
+    assert_eq!(lanes.count, 4);
+    assert_eq!(lanes.members.len(), 4);
+    assert_eq!(lanes.sublabel.as_deref(), Some("rows_lane ×4"));
+
+    let pipe = find("g_pipe[0..3].u_reg");
+    assert_eq!(pipe.count, 4);
+
+    let flags = geom
+        .boxes
+        .iter()
+        .find(|node| node.kind == rtlscope_graph::BoxKind::Process && node.count == 4)
+        .unwrap_or_else(|| panic!("the four flag flops are not one box: {:?}", labels(&geom)));
+    assert!(flags.label.starts_with("flop"), "{}", flags.label);
+
+    // A lane feeds the next, so the folded row feeds itself — and is drawn
+    // doing it, under its own box.
+    let on = |node: &rtlscope_graph::NodeBox, point: &Point| {
+        node.pins
+            .iter()
+            .any(|pin| (pin.at.x - point.x).abs() < 1e-6 && (pin.at.y - point.y).abs() < 1e-6)
+    };
+    assert!(
+        geom.wires
+            .iter()
+            .any(|wire| on(lanes, &wire.points[0]) && on(lanes, wire.points.last().unwrap())),
+        "the row's chain is not drawn"
+    );
+}
+
+/// The wire that only steers is told apart from the one that carries: `en`
+/// decides whether the counter advances, `count` is what it advances.
+#[test]
+fn a_wire_that_only_decides_is_marked() {
+    let (geom, _) = diagram("counter.sv", None);
+    let wire = |name: &str| {
+        geom.wires
+            .iter()
+            .find(|wire| wire.label.split('[').next() == Some(name))
+            .unwrap_or_else(|| panic!("no wire `{name}`"))
+    };
+    assert!(wire("en").decides, "the enable only decides");
+    assert!(!wire("count").decides, "the count is carried");
 }
 
 fn labels(geom: &DiagramGeom) -> Vec<&str> {

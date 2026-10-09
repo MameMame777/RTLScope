@@ -35,6 +35,7 @@ pub const NAMES: &[&str] = &[
     "precedence.sv",
     "reconverge.sv",
     "port_group.sv",
+    "rows.sv",
     "task_loop.sv",
     "trace_demo.sv",
     "unsupported.sv",

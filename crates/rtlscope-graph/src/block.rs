@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use rtlscope_analyse::drive;
+use rtlscope_analyse::role::Roles;
 use rtlscope_ir::{
     Conn, Design, InstId, Module, ModuleId, NetId, NetRef, PortDir, PortId, ProcId, ProcKind, Span,
 };
@@ -56,6 +57,10 @@ pub struct BlockEdge {
     /// The pin it arrives at.
     pub to_pin: String,
     pub kind: WireKind,
+    /// The box it arrives at reads it only to decide — in an `if`, a `case`,
+    /// the select of a `?:` — and never as a value. See
+    /// [`rtlscope_analyse::role`].
+    pub decides: bool,
 }
 
 pub type BlockGraph = StableDiGraph<BlockNode, BlockEdge>;
@@ -75,6 +80,7 @@ pub struct Loop {
     pub from_pin: String,
     pub to_pin: String,
     pub kind: WireKind,
+    pub decides: bool,
 }
 
 pub struct Block {
@@ -84,6 +90,26 @@ pub struct Block {
     pub splits: HashMap<ProcId, Split>,
     /// The nets that leave a box and come straight back to it.
     pub loops: Vec<Loop>,
+    /// The boxes that stand for several things, keyed by the first of them,
+    /// which is the node the graph holds. The others are not in the graph at
+    /// all: their wires were moved onto the first.
+    pub folds: HashMap<BlockNode, Fold>,
+}
+
+/// Several things of one kind drawn as one box.
+///
+/// A `generate` loop of sixty-four lanes is one line of source, and drawn as
+/// sixty-four boxes it buried the structure it was written to express — the
+/// same box, again and again, with a wire between each pair. The reader came
+/// for "a row of lanes, fed from here, feeding there", and that is one box.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fold {
+    /// Every member, the one the graph holds first.
+    pub members: Vec<BlockNode>,
+    /// What to call the box, when the members' own names are not it:
+    /// `u_lane_[0..63]` for instances. `None` for processes, which are named
+    /// by what they are.
+    pub label: Option<String>,
 }
 
 /// How one process is cut into stages.
@@ -194,7 +220,7 @@ impl Block {
 
 /// Builds the block graph for one elaborated module.
 pub fn build(design: &Design, module_id: ModuleId) -> Block {
-    build_with(design, module_id, &ClockPorts::of(design), &Stages::of(design))
+    build_with(design, module_id, &ClockPorts::of(design), &Stages::of(design), &Roles::of(design))
 }
 
 /// Builds a block graph reusing the tables computed once for the design.
@@ -206,6 +232,7 @@ pub fn build_with(
     module_id: ModuleId,
     clock_ports: &ClockPorts,
     stages: &Stages,
+    roles: &Roles,
 ) -> Block {
     let module = design.module(module_id);
     let clocks = ClockNets::of(design, module_id, clock_ports);
@@ -213,8 +240,24 @@ pub fn build_with(
     let mut graph = BlockGraph::new();
     let mut index = HashMap::new();
 
+    let mut splits: HashMap<ProcId, Split> = HashMap::new();
+    for (position, process) in module.procs.iter().enumerate() {
+        if let Some(split) = split_of(module_id, process, stages) {
+            splits.insert(ProcId(position as u32), split);
+        }
+    }
+
+    let folds = folds_of(design, module, &splits);
+    // Every member that is not the first, and the first it is drawn as.
+    let alias: HashMap<BlockNode, BlockNode> = folds
+        .iter()
+        .flat_map(|(first, fold)| fold.members.iter().skip(1).map(move |member| (*member, *first)))
+        .collect();
+
     let add = |graph: &mut BlockGraph, index: &mut HashMap<_, _>, node: BlockNode| {
-        *index.entry(node).or_insert_with(|| graph.add_node(node))
+        if !alias.contains_key(&node) {
+            index.entry(node).or_insert_with(|| graph.add_node(node));
+        }
     };
 
     // Ports first, so the left and right edges of the diagram are stable.
@@ -231,23 +274,22 @@ pub fn build_with(
     for position in 0..module.insts.len() {
         add(&mut graph, &mut index, BlockNode::Inst(InstId(position as u32)));
     }
-    let mut splits: HashMap<ProcId, Split> = HashMap::new();
-    for (position, process) in module.procs.iter().enumerate() {
+    for position in 0..module.procs.len() {
         let id = ProcId(position as u32);
-        match split_of(module_id, process, stages) {
+        match splits.get(&id) {
             Some(split) => {
                 for stage in split.writes.keys() {
                     add(&mut graph, &mut index, BlockNode::Stage { proc: id, stage: *stage });
                 }
-                splits.insert(id, split);
             }
-            None => {
-                add(&mut graph, &mut index, BlockNode::Proc(id));
-            }
+            None => add(&mut graph, &mut index, BlockNode::Proc(id)),
         }
     }
 
-    let endpoints = collect_endpoints(design, module, &splits);
+    // Where an end lands once folding has moved it.
+    let place = |node: &BlockNode| *alias.get(node).unwrap_or(node);
+
+    let endpoints = collect_endpoints(design, module_id, &splits, roles);
 
     // Sorted, because `HashMap` iteration order is randomised per process and
     // the edge order decides which routing track each wire gets. Left as-is,
@@ -256,24 +298,35 @@ pub fn build_with(
     nets.sort();
 
     let mut loops = Vec::new();
+    // Folding makes copies: sixty-four lanes all reading `b` are sixty-four
+    // identical edges once every lane is the first one. One is kept.
+    let mut seen: HashSet<(BlockNode, String, BlockNode, String, NetId)> = HashSet::new();
     for net in nets {
         let ends = &endpoints[net];
         for (driver, from_pin) in &ends.drivers {
-            for (load, to_pin) in &ends.loads {
+            for (load, to_pin, decides) in &ends.loads {
+                let (driver, load) = (place(driver), place(load));
+                let (from_pin, to_pin) = (from_pin.clone(), to_pin.clone());
+                if !seen.insert((driver, from_pin.clone(), load, to_pin.clone(), *net)) {
+                    continue;
+                }
                 if driver == load {
-                    // Not an edge — see `Loop` — but not dropped either.
-                    if index.contains_key(driver) {
+                    // Not an edge — see `Loop` — but not dropped either. A
+                    // folded row whose members feed one another lands here
+                    // too, and a row that feeds itself is what it is.
+                    if index.contains_key(&driver) {
                         loops.push(Loop {
-                            node: *driver,
+                            node: driver,
                             net: *net,
-                            from_pin: from_pin.clone(),
-                            to_pin: to_pin.clone(),
+                            from_pin,
+                            to_pin,
                             kind: clocks.kind_of(*net),
+                            decides: *decides,
                         });
                     }
                     continue;
                 }
-                let (Some(from), Some(to)) = (index.get(driver), index.get(load)) else {
+                let (Some(from), Some(to)) = (index.get(&driver), index.get(&load)) else {
                     continue;
                 };
                 graph.add_edge(
@@ -281,23 +334,157 @@ pub fn build_with(
                     *to,
                     BlockEdge {
                         net: *net,
-                        from_pin: from_pin.clone(),
-                        to_pin: to_pin.clone(),
+                        from_pin,
+                        to_pin,
                         kind: clocks.kind_of(*net),
+                        decides: *decides,
                     },
                 );
             }
         }
     }
 
-    Block { graph, index, splits, loops }
+    Block { graph, index, splits, loops, folds }
+}
+
+/// The rows of like things in a module that are drawn as one box each.
+///
+/// Two kinds, each of which is one thing written several times:
+///
+/// - **Instances** of the same module whose names differ only in their
+///   numbers — `u_lane_0` to `u_lane_63`, or `g_pipe[0].u_reg` to
+///   `g_pipe[2].u_reg` out of a `generate` loop. The module is compared by
+///   its base name, because a loop that sets a parameter from its index makes
+///   a different specialisation per member and is still one row of lanes.
+/// - **Processes** a `generate` loop copied: the same kind of process written
+///   on the same line. A process cut into stages is left alone; its boxes are
+///   already the structure.
+///
+/// Two is enough to make a row. Every member keeps its source location, and
+/// the box is labelled so the members can be named back out of it.
+fn folds_of(
+    design: &Design,
+    module: &Module,
+    splits: &HashMap<ProcId, Split>,
+) -> HashMap<BlockNode, Fold> {
+    // In order of first appearance, so the member the graph holds is the first
+    // one written and the layout does not depend on hashing.
+    fn rows_of<K: PartialEq>(keys: impl Iterator<Item = (K, usize)>) -> Vec<Vec<usize>> {
+        let mut rows: Vec<(K, Vec<usize>)> = Vec::new();
+        for (key, position) in keys {
+            match rows.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, members)) => members.push(position),
+                None => rows.push((key, vec![position])),
+            }
+        }
+        rows.into_iter().map(|(_, members)| members).filter(|members| members.len() >= 2).collect()
+    }
+
+    let mut folds = HashMap::new();
+
+    let instances = module.insts.iter().enumerate().map(|(position, inst)| {
+        ((design.module(inst.of).base_name.as_str(), mask_numbers(&inst.name)), position)
+    });
+    for members in rows_of(instances) {
+        let names: Vec<&str> =
+            members.iter().map(|position| module.insts[*position].shown()).collect();
+        let nodes: Vec<BlockNode> =
+            members.iter().map(|position| BlockNode::Inst(InstId(*position as u32))).collect();
+        folds.insert(nodes[0], Fold { label: Some(range_label(&names)), members: nodes });
+    }
+
+    let processes = module
+        .procs
+        .iter()
+        .enumerate()
+        .filter(|(position, _)| !splits.contains_key(&ProcId(*position as u32)))
+        .map(|(position, process)| {
+            ((process.span, std::mem::discriminant(&process.kind)), position)
+        });
+    for members in rows_of(processes) {
+        let nodes: Vec<BlockNode> =
+            members.iter().map(|position| BlockNode::Proc(ProcId(*position as u32))).collect();
+        folds.insert(nodes[0], Fold { label: None, members: nodes });
+    }
+
+    folds
+}
+
+/// A name with every run of digits replaced by `#`, so that the members of a
+/// numbered row all come out the same.
+fn mask_numbers(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut in_digits = false;
+    for ch in name.chars() {
+        if ch.is_ascii_digit() {
+            if !in_digits {
+                out.push('#');
+            }
+            in_digits = true;
+        } else {
+            out.push(ch);
+            in_digits = false;
+        }
+    }
+    out
+}
+
+/// One name for a numbered row: the numbers that differ become a range.
+///
+/// `u_lane_0` … `u_lane_63` is `u_lane_[0..63]`; `g_pipe[0].u_reg` …
+/// `g_pipe[2].u_reg` is `g_pipe[0..2].u_reg`, since its number already sits in
+/// brackets. A number every member shares stays as it is. The names must all
+/// mask to the same thing, which is how the row was found.
+pub fn range_label(names: &[&str]) -> String {
+    fn pieces(name: &str) -> Vec<(bool, &str)> {
+        let bytes = name.as_bytes();
+        let mut out = Vec::new();
+        let mut start = 0;
+        for i in 1..=bytes.len() {
+            if i == bytes.len() || bytes[i].is_ascii_digit() != bytes[start].is_ascii_digit() {
+                out.push((bytes[start].is_ascii_digit(), &name[start..i]));
+                start = i;
+            }
+        }
+        out
+    }
+    let Some(first) = names.first() else { return String::new() };
+    let split: Vec<Vec<(bool, &str)>> = names.iter().map(|name| pieces(name)).collect();
+    let template = &split[0];
+    if split.iter().any(|other| other.len() != template.len()) {
+        return (*first).to_string();
+    }
+
+    let mut out = String::new();
+    for (at, (digits, text)) in template.iter().enumerate() {
+        if !digits || split.iter().all(|other| other[at].1 == *text) {
+            out.push_str(text);
+            continue;
+        }
+        let values: Vec<u64> = split.iter().filter_map(|other| other[at].1.parse().ok()).collect();
+        let range = match (values.iter().min(), values.iter().max()) {
+            (Some(low), Some(high)) => format!("{low}..{high}"),
+            _ => "*".to_string(),
+        };
+        let bracketed = out.ends_with('[')
+            && template.get(at + 1).is_some_and(|(_, next)| next.starts_with(']'));
+        if bracketed {
+            out.push_str(&range);
+        } else {
+            out.push('[');
+            out.push_str(&range);
+            out.push(']');
+        }
+    }
+    out
 }
 
 #[derive(Default)]
 struct Endpoints {
     /// `(box, pin name)` pairs that drive the net.
     drivers: Vec<(BlockNode, String)>,
-    loads: Vec<(BlockNode, String)>,
+    /// The boxes that read it, and whether each reads it only to decide.
+    loads: Vec<(BlockNode, String, bool)>,
 }
 
 /// The shared driver query, in the terms the diagram draws in.
@@ -309,9 +496,11 @@ struct Endpoints {
 /// identity.
 fn collect_endpoints(
     design: &Design,
-    module: &Module,
+    module_id: ModuleId,
     splits: &HashMap<ProcId, Split>,
+    roles: &Roles,
 ) -> HashMap<NetId, Endpoints> {
+    let module = design.module(module_id);
     let mut out: HashMap<NetId, Endpoints> = HashMap::new();
     for (net, ends) in rtlscope_analyse::drive::endpoints(design, module) {
         let entry = out.entry(net).or_default();
@@ -353,11 +542,20 @@ fn collect_endpoints(
                             .collect(),
                     },
                 };
+                // What the reading end does with it. An output port hands the
+                // value on, which is carrying by definition.
+                let decides = !into
+                    && match end.at {
+                        drive::End::Port(_) => false,
+                        drive::End::Inst(inst, port) => {
+                            roles.port_decides(module.inst(inst).of, port)
+                        }
+                        drive::End::Proc(proc) => roles.proc_decides(module_id, proc, net),
+                    };
                 for node in nodes {
-                    let pair = (node, end.pin.clone());
                     match into {
-                        true => entry.drivers.push(pair),
-                        false => entry.loads.push(pair),
+                        true => entry.drivers.push((node, end.pin.clone())),
+                        false => entry.loads.push((node, end.pin.clone(), decides)),
                     }
                 }
             }
@@ -483,5 +681,24 @@ pub fn span_of(design: &Design, module_id: ModuleId, node: BlockNode) -> Span {
         BlockNode::InPort(id) | BlockNode::OutPort(id) => module.port(id).span,
         BlockNode::Inst(id) => module.inst(id).span,
         BlockNode::Proc(id) | BlockNode::Stage { proc: id, .. } => module.proc(id).span,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_numbers_that_differ_become_a_range() {
+        assert_eq!(range_label(&["u_lane_0", "u_lane_1", "u_lane_63"]), "u_lane_[0..63]");
+        assert_eq!(range_label(&["g[0].u_reg", "g[1].u_reg", "g[2].u_reg"]), "g[0..2].u_reg");
+        // A number every member shares is part of the name.
+        assert_eq!(range_label(&["ch2_tap0", "ch2_tap1"]), "ch2_tap[0..1]");
+    }
+
+    #[test]
+    fn numbered_names_mask_alike() {
+        assert_eq!(mask_numbers("g_pipe[12].u_reg3"), "g_pipe[#].u_reg#");
+        assert_eq!(mask_numbers("u_lane_0"), mask_numbers("u_lane_63"));
     }
 }

@@ -157,6 +157,7 @@ mod tests {
 
     fn edge() -> BlockEdge {
         BlockEdge {
+            decides: false,
             net: NetId::from_raw(0),
             from_pin: "a".into(),
             to_pin: "b".into(),

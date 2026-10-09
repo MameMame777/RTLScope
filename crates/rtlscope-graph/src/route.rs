@@ -15,9 +15,9 @@ use std::collections::HashMap;
 
 use petgraph::stable_graph::NodeIndex;
 use petgraph::visit::{EdgeRef, IntoEdgeReferences};
-use rtlscope_ir::{Design, ModuleId, PortDir};
+use rtlscope_ir::{Design, InstId, ModuleId, PortDir, ProcId};
 
-use crate::block::{Block, BlockEdge, BlockNode, ClockPorts, Stages, span_of};
+use crate::block::{Block, BlockEdge, BlockNode, ClockPorts, Fold, Stages, span_of};
 use crate::geom::{BoxKind, DiagramGeom, NodeBox, Pin, Point, Rect, Side, Wire};
 use crate::layout::{LayeredLayout, LongestPath, Ranking, pin_ports_to_the_edges};
 
@@ -58,7 +58,13 @@ pub fn diagram_with(
     engine: &dyn LayeredLayout,
     stages: &Stages,
 ) -> DiagramGeom {
-    let block = crate::block::build_with(design, module_id, &ClockPorts::of(design), stages);
+    let block = crate::block::build_with(
+        design,
+        module_id,
+        &ClockPorts::of(design),
+        stages,
+        &rtlscope_analyse::role::Roles::of(design),
+    );
     let mut ranking = engine.rank(&block.graph);
     pin_ports_to_the_edges(&mut ranking, &block.graph);
 
@@ -146,6 +152,25 @@ struct PinPlan {
     /// The child's port, for an instance pin. `None` for a port box, whose
     /// own `BlockNode` already carries the id.
     port: Option<rtlscope_ir::PortId>,
+    /// The other nets this pin stands for — see [`Pin::also`].
+    also: Vec<rtlscope_ir::NetId>,
+}
+
+impl PinPlan {
+    fn one(name: String, width: u32, net: Option<rtlscope_ir::NetId>) -> Self {
+        PinPlan { name, width, net, port: None, also: Vec::new() }
+    }
+
+    /// Takes a net in as well, unless it is already here.
+    fn absorb(&mut self, net: Option<rtlscope_ir::NetId>) {
+        let Some(net) = net else { return };
+        match self.net {
+            None => self.net = Some(net),
+            Some(own) if own == net => {}
+            Some(_) if self.also.contains(&net) => {}
+            Some(_) => self.also.push(net),
+        }
+    }
 }
 
 struct BoxPlan {
@@ -161,6 +186,10 @@ struct BoxPlan {
     blackbox: bool,
     skipped: usize,
     comb: bool,
+    /// How many the box is drawn stacked as — see [`NodeBox::count`].
+    count: usize,
+    /// What the box stands for — see [`NodeBox::members`].
+    members: Vec<BlockNode>,
 }
 
 impl BoxPlan {
@@ -174,6 +203,7 @@ impl BoxPlan {
                 width: plan.width,
                 net: plan.net,
                 port: plan.port,
+                also: plan.also.clone(),
             });
         }
         for (index, plan) in self.outputs.iter().enumerate() {
@@ -184,6 +214,7 @@ impl BoxPlan {
                 width: plan.width,
                 net: plan.net,
                 port: plan.port,
+                also: plan.also.clone(),
             });
         }
         NodeBox {
@@ -197,6 +228,8 @@ impl BoxPlan {
             blackbox: self.blackbox,
             skipped: self.skipped,
             comb: self.comb,
+            count: self.count,
+            members: self.members.clone(),
         }
     }
 
@@ -232,81 +265,88 @@ fn plan_boxes(design: &Design, module_id: ModuleId, block: &Block) -> HashMap<No
     for index in block.graph.node_indices() {
         let node = block.graph[index];
         let span = span_of(design, module_id, node);
+        let fold = block.folds.get(&node);
 
         let mut plan = match node {
-            BlockNode::InPort(id) => {
+            BlockNode::InPort(id) | BlockNode::OutPort(id) => {
                 let port = module.port(id);
                 let net = module.net(port.net);
+                let pin = PinPlan::one(port.shown().to_string(), net.width, Some(port.net));
+                let label = pin.name.clone();
+                let (kind, inputs, outputs) = match node {
+                    BlockNode::InPort(_) => (BoxKind::InputPort, Vec::new(), vec![pin]),
+                    _ => (BoxKind::OutputPort, vec![pin], Vec::new()),
+                };
                 BoxPlan {
                     node,
-                    kind: BoxKind::InputPort,
-                    label: port.shown().to_string(),
+                    kind,
+                    label,
                     sublabel: None,
-                    inputs: Vec::new(),
-                    outputs: vec![PinPlan {
-                        name: port.shown().to_string(),
-                        width: net.width,
-                        net: Some(port.net),
-                        port: None,
-                    }],
+                    inputs,
+                    outputs,
                     rect: Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 },
                     span,
                     blackbox: false,
                     skipped: 0,
                     comb: false,
-                }
-            }
-            BlockNode::OutPort(id) => {
-                let port = module.port(id);
-                let net = module.net(port.net);
-                BoxPlan {
-                    node,
-                    kind: BoxKind::OutputPort,
-                    label: port.shown().to_string(),
-                    sublabel: None,
-                    inputs: vec![PinPlan {
-                        name: port.shown().to_string(),
-                        width: net.width,
-                        net: Some(port.net),
-                        port: None,
-                    }],
-                    outputs: Vec::new(),
-                    rect: Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 },
-                    span,
-                    blackbox: false,
-                    skipped: 0,
-                    comb: false,
+                    count: 1,
+                    members: Vec::new(),
                 }
             }
             BlockNode::Inst(id) => {
                 let inst = module.inst(id);
                 let child = design.module(inst.of);
+                let members: Vec<InstId> = match fold {
+                    Some(fold) => fold
+                        .members
+                        .iter()
+                        .filter_map(|member| match member {
+                            BlockNode::Inst(id) => Some(*id),
+                            _ => None,
+                        })
+                        .collect(),
+                    None => vec![id],
+                };
+                let net_of = |inst: &rtlscope_ir::Instance, position: usize| {
+                    inst.conns
+                        .iter()
+                        .find(|conn| conn.port.0 as usize == position)
+                        .and_then(|conn| conn.net.net_id())
+                };
                 // Every port of the child is a pin, connected or not: a missing
                 // wire on a drawn pin is information, an absent pin is not.
                 let mut inputs = Vec::new();
                 let mut outputs = Vec::new();
                 for (position, port) in child.ports.iter().enumerate() {
-                    let connected = inst
-                        .conns
-                        .iter()
-                        .find(|conn| conn.port.0 as usize == position)
-                        .and_then(|conn| conn.net.net_id());
-                    let plan = PinPlan {
-                        name: port.shown().to_string(),
-                        width: child.net(port.net).width,
-                        net: connected,
+                    let mut plan = PinPlan {
                         port: Some(rtlscope_ir::PortId(position as u32)),
+                        ..PinPlan::one(
+                            port.shown().to_string(),
+                            child.net(port.net).width,
+                            net_of(inst, position),
+                        )
                     };
+                    // The same port on the rest of the row, so a wire into
+                    // any of them lights this pin.
+                    for member in members.iter().skip(1) {
+                        plan.absorb(net_of(module.inst(*member), position));
+                    }
                     match port.dir {
                         PortDir::Input => inputs.push(plan),
                         _ => outputs.push(plan),
                     }
                 }
+                let (label, sublabel) = match fold {
+                    Some(Fold { label: Some(label), members }) => {
+                        (label.clone(), Some(format!("{} ×{}", child.base_name, members.len())))
+                    }
+                    _ => (inst.shown().to_string(), Some(child.shown().into_owned())),
+                };
                 BoxPlan {
                     node,
                     kind: BoxKind::Instance,
-                    label: inst.shown().to_string(),
-                    sublabel: Some(child.shown().into_owned()),
+                    label,
+                    sublabel,
                     inputs,
                     outputs,
                     rect: Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 },
@@ -314,16 +354,19 @@ fn plan_boxes(design: &Design, module_id: ModuleId, block: &Block) -> HashMap<No
                     blackbox: child.is_blackbox,
                     skipped: child.skipped.len(),
                     comb: false,
+                    count: members.len(),
+                    members: Vec::new(),
                 }
             }
             BlockNode::Stage { proc, stage } => {
                 let process = module.proc(proc);
                 let split = &block.splits[&proc];
-                let pin = |net: rtlscope_ir::NetId| PinPlan {
-                    name: module.net(net).shown().to_string(),
-                    width: module.net(net).width,
-                    net: Some(net),
-                    port: None,
+                let pin = |net: rtlscope_ir::NetId| {
+                    PinPlan::one(
+                        module.net(net).shown().to_string(),
+                        module.net(net).width,
+                        Some(net),
+                    )
                 };
                 // What this stage reads: the nets its own registers are
                 // computed from, and whatever no register in particular reads —
@@ -354,30 +397,49 @@ fn plan_boxes(design: &Design, module_id: ModuleId, block: &Block) -> HashMap<No
                     blackbox: false,
                     skipped: 0,
                     comb: false,
+                    count: 1,
+                    members: Vec::new(),
                 }
             }
             BlockNode::Proc(id) => {
                 let process = module.proc(id);
-                let pins = |refs: &[rtlscope_ir::NetRef]| -> Vec<PinPlan> {
-                    refs.iter()
-                        .filter_map(|r| r.net_id())
-                        .map(|net| PinPlan {
-                            name: module.net(net).shown().to_string(),
-                            width: module.net(net).width,
-                            net: Some(net),
-                            // A process reads and writes nets, not ports;
-                            // there is no connection here to rewire.
-                            port: None,
+                let members: Vec<ProcId> = match fold {
+                    Some(fold) => fold
+                        .members
+                        .iter()
+                        .filter_map(|member| match member {
+                            BlockNode::Proc(id) => Some(*id),
+                            _ => None,
                         })
-                        .collect()
+                        .collect(),
+                    None => vec![id],
                 };
+                // A process reads and writes nets, not ports; there is no
+                // connection here to rewire. A folded row takes every net any
+                // member touches, once, so each member's wires find a pin.
+                let pins = |refs: &dyn Fn(&rtlscope_ir::Process) -> &[rtlscope_ir::NetRef]| {
+                    let mut out: Vec<PinPlan> = Vec::new();
+                    for member in &members {
+                        for net in refs(module.proc(*member)).iter().filter_map(|r| r.net_id()) {
+                            let name = module.net(net).shown().to_string();
+                            if !out.iter().any(|pin| pin.name == name) {
+                                out.push(PinPlan::one(name, module.net(net).width, Some(net)));
+                            }
+                        }
+                    }
+                    out
+                };
+                let what = describe_process(&process.kind);
                 BoxPlan {
                     node,
                     kind: BoxKind::Process,
-                    label: describe_process(&process.kind),
+                    label: match members.len() {
+                        1 => what,
+                        n => format!("{what} ×{n}"),
+                    },
                     sublabel: None,
-                    inputs: pins(&process.reads),
-                    outputs: pins(&process.writes),
+                    inputs: pins(&|process| &process.reads),
+                    outputs: pins(&|process| &process.writes),
                     rect: Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 },
                     span,
                     blackbox: false,
@@ -386,9 +448,13 @@ fn plan_boxes(design: &Design, module_id: ModuleId, block: &Block) -> HashMap<No
                     // block is a value rather than logic; only `always_comb`
                     // and an `assign` are the cloud.
                     comb: matches!(process.kind, rtlscope_ir::ProcKind::Comb),
+                    count: members.len(),
+                    members: Vec::new(),
                 }
             }
         };
+
+        plan.members = fold.map_or_else(|| vec![node], |fold| fold.members.clone());
 
         let (width, height) = plan.size();
         plan.rect.width = width;
@@ -473,7 +539,8 @@ fn route(
         .collect();
 
     let mut channels: HashMap<usize, Vec<(f64, f64)>> = HashMap::new();
-    let mut wires = Vec::new();
+    let mut wires: Vec<Wire> = Vec::new();
+    let mut drawn = Drawn::default();
 
     // Longest spans first, so they take the outer tracks and short hops stay
     // close to the boxes they join.
@@ -490,6 +557,11 @@ fn route(
             continue;
         };
         let data = edge.weight();
+
+        let key = (edge.source(), data.from_pin.clone(), edge.target(), data.to_pin.clone());
+        if drawn.merge(&mut wires, &key, data.net) {
+            continue;
+        }
 
         let Some(start) = pin_point(source, &data.from_pin, Side::Right) else { continue };
         let Some(end) = pin_point(target, &data.to_pin, Side::Left) else { continue };
@@ -512,7 +584,10 @@ fn route(
             kind: data.kind,
             points,
             span: net.span,
+            also: Vec::new(),
+            decides: data.decides,
         });
+        drawn.add(key, wires.len() - 1);
     }
 
     // Last, and routed as the feedback they are: out of the pin, under the box,
@@ -521,7 +596,12 @@ fn route(
     // sent to the floor of a tall diagram it would read as a wire to somewhere
     // far away that happened to come back.
     for it in &block.loops {
-        let Some(plan) = block.node(it.node).and_then(|node| plans.get(&node)) else { continue };
+        let Some(node) = block.node(it.node) else { continue };
+        let Some(plan) = plans.get(&node) else { continue };
+        let key = (node, it.from_pin.clone(), node, it.to_pin.clone());
+        if drawn.merge(&mut wires, &key, it.net) {
+            continue;
+        }
         let Some(start) = pin_point(plan, &it.from_pin, Side::Right) else { continue };
         let Some(end) = pin_point(plan, &it.to_pin, Side::Left) else { continue };
         let net = module.net(it.net);
@@ -531,10 +611,50 @@ fn route(
             kind: it.kind,
             points: feedback(start, end, plan.rect.bottom() + ROW_GAP / 2.0),
             span: net.span,
+            also: Vec::new(),
+            decides: it.decides,
         });
+        drawn.add(key, wires.len() - 1);
     }
 
     wires
+}
+
+/// The wires drawn so far, by the two pins they join.
+///
+/// A folded row gives several edges the same two pins — every lane's `y` into
+/// the next lane's `a` is one pin to one pin once the lanes are one box — and
+/// each would otherwise be routed on a track of its own along the same path, a
+/// ribbon of identical lines. They are drawn once, and the wire remembers what
+/// else it carries.
+#[derive(Default)]
+struct Drawn {
+    by_pins: HashMap<(NodeIndex, String, NodeIndex, String), usize>,
+}
+
+impl Drawn {
+    /// Folds an edge into the wire already drawn between its pins, if there is
+    /// one, and says whether there was.
+    fn merge(
+        &mut self,
+        wires: &mut [Wire],
+        key: &(NodeIndex, String, NodeIndex, String),
+        net: rtlscope_ir::NetId,
+    ) -> bool {
+        let Some(&index) = self.by_pins.get(key) else { return false };
+        let wire = &mut wires[index];
+        if !wire.carries(net) {
+            wire.also.push(net);
+        }
+        true
+    }
+
+    /// Records a wire just drawn, once it has been: an edge whose pins could
+    /// not be found draws nothing, and must not leave a key pointing at
+    /// whichever wire is drawn next.
+    fn add(&mut self, key: (NodeIndex, String, NodeIndex, String), index: usize) {
+        self.by_pins.insert(key, index);
+    }
 }
 
 /// What a wire is called: the net's name, with its width when it has one.

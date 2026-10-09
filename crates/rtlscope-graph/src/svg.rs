@@ -15,7 +15,8 @@ use std::fmt::Write as _;
 use rtlscope_ir::FileTable;
 
 use crate::block::WireKind;
-use crate::geom::{BoxKind, DiagramGeom, NodeBox, Side, Wire};
+use crate::geom::{BoxKind, DiagramGeom, NodeBox, Rect, Side, Wire};
+use crate::state::{EdgeShape, StateGeom};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SvgOptions {
@@ -59,6 +60,8 @@ fn write_wire(out: &mut String, wire: &Wire, files: &FileTable) {
         wire.points.iter().map(|point| format!("{},{}", round(point.x), round(point.y))).collect();
 
     let (stroke, dash) = match wire.kind {
+        // Dash-dot, so it cannot be taken for the clock's or the reset's dash.
+        WireKind::Signal if wire.decides => ("#2b4e6e", r#" stroke-dasharray="8 3 2 3""#),
         WireKind::Signal => ("#2b4e6e", ""),
         WireKind::Clock => ("#a93c0c", r#" stroke-dasharray="5 3""#),
         WireKind::Reset => ("#8a6412", r#" stroke-dasharray="2 3""#),
@@ -104,47 +107,17 @@ fn write_box(out: &mut String, node: &NodeBox, files: &FileTable) {
     };
     let dash = if node.blackbox { r#" stroke-dasharray="4 3""# } else { "" };
 
+    let port = crate::geom::port(node.kind, &node.rect);
+
     let _ = writeln!(out, "<g>");
-    if node.comb {
-        // A cloud, from the same bumps the window draws: outlines first, then
-        // the fill over them, so only the outer envelope is left showing.
-        let cloud = crate::geom::cloud(&node.rect);
-        for bump in &cloud.bumps {
-            let _ = writeln!(
-                out,
-                r#"<circle cx="{}" cy="{}" r="{}" fill="none" stroke="{stroke}"/>"#,
-                round(bump.x),
-                round(bump.y),
-                round(cloud.radius)
-            );
-        }
-        for bump in &cloud.bumps {
-            let _ = writeln!(
-                out,
-                r#"<circle cx="{}" cy="{}" r="{}" fill="{fill}"/>"#,
-                round(bump.x),
-                round(bump.y),
-                round(cloud.radius - 0.5)
-            );
-        }
-        let _ = writeln!(
-            out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}" fill="{fill}"/>"#,
-            round(cloud.body.x),
-            round(cloud.body.y),
-            round(cloud.body.width),
-            round(cloud.body.height)
-        );
-    } else {
-        let _ = writeln!(
-            out,
-            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3" fill="{fill}" stroke="{stroke}"{dash}/>"#,
-            round(node.rect.x),
-            round(node.rect.y),
-            round(node.rect.width),
-            round(node.rect.height)
-        );
+    // A folded row is a stack: a card or two behind, up and to the right, as
+    // the window draws it.
+    for depth in (1..node.count.min(3)).rev() {
+        let step = 5.0 * depth as f64;
+        let behind = Rect { x: node.rect.x + step, y: node.rect.y - step, ..node.rect };
+        write_shape(out, node, &behind, fill, stroke, dash);
     }
+    write_shape(out, node, &node.rect, fill, stroke, dash);
     let _ = writeln!(
         out,
         "<title>{}{} — {}</title>",
@@ -154,11 +127,17 @@ fn write_box(out: &mut String, node: &NodeBox, files: &FileTable) {
     );
 
     let centre = node.rect.x + node.rect.width / 2.0;
+    // A port's name is in the middle of its arrow; anything else is titled
+    // across the top, leaving the body to its pins.
+    let (label_x, label_y) = match &port {
+        Some(port) => (port.centre.x, port.centre.y + 4.0),
+        None => (centre, node.rect.y + 12.0),
+    };
     let _ = writeln!(
         out,
         r##"<text x="{}" y="{}" text-anchor="middle" font-weight="600" fill="#14181d">{}</text>"##,
-        round(centre),
-        round(node.rect.y + 12.0),
+        round(label_x),
+        round(label_y),
         escape(&node.label)
     );
     if let Some(sublabel) = &node.sublabel {
@@ -192,6 +171,11 @@ fn write_box(out: &mut String, node: &NodeBox, files: &FileTable) {
             round(pin.at.x),
             round(pin.at.y)
         );
+        // A port's one pin has the port's own name, which is already written
+        // on it in full.
+        if port.is_some() {
+            continue;
+        }
         let _ = writeln!(
             out,
             r##"<text x="{}" y="{}" text-anchor="{anchor}" font-size="9" fill="#54626f">{}</text>"##,
@@ -201,6 +185,182 @@ fn write_box(out: &mut String, node: &NodeBox, files: &FileTable) {
         );
     }
     let _ = writeln!(out, "</g>");
+}
+
+/// One box's outline, at `rect`: an arrow for a port, a cloud for logic with
+/// no state, a card for everything else.
+fn write_shape(
+    out: &mut String,
+    node: &NodeBox,
+    rect: &Rect,
+    fill: &str,
+    stroke: &str,
+    dash: &str,
+) {
+    if let Some(port) = crate::geom::port(node.kind, rect) {
+        let points: Vec<String> = port
+            .outline
+            .iter()
+            .map(|corner| format!("{},{}", round(corner.x), round(corner.y)))
+            .collect();
+        let _ = writeln!(
+            out,
+            r#"<polygon points="{}" fill="{fill}" stroke="{stroke}"/>"#,
+            points.join(" ")
+        );
+    } else if node.comb {
+        // A cloud, from the same bumps the window draws: outlines first, then
+        // the fill over them, so only the outer envelope is left showing.
+        let cloud = crate::geom::cloud(rect);
+        for bump in &cloud.bumps {
+            let _ = writeln!(
+                out,
+                r#"<circle cx="{}" cy="{}" r="{}" fill="none" stroke="{stroke}"/>"#,
+                round(bump.x),
+                round(bump.y),
+                round(cloud.radius)
+            );
+        }
+        for bump in &cloud.bumps {
+            let _ = writeln!(
+                out,
+                r#"<circle cx="{}" cy="{}" r="{}" fill="{fill}"/>"#,
+                round(bump.x),
+                round(bump.y),
+                round(cloud.radius - 0.5)
+            );
+        }
+        let _ = writeln!(
+            out,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" fill="{fill}"/>"#,
+            round(cloud.body.x),
+            round(cloud.body.y),
+            round(cloud.body.width),
+            round(cloud.body.height)
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="3" fill="{fill}" stroke="{stroke}"{dash}/>"#,
+            round(rect.x),
+            round(rect.y),
+            round(rect.width),
+            round(rect.height)
+        );
+    }
+}
+
+/// SVG for a state machine, from the same geometry the window draws.
+///
+/// The window's visual language, on paper: a state is a stadium, the reset
+/// state and the `default:` arm get a stub in from outside the picture, a
+/// state nothing reaches is amber and one nothing leaves is red, and every
+/// transition carries its guard. Each state and arrow has a `<title>` with
+/// where it was written, as the block diagram's boxes do.
+pub fn render_states(geom: &StateGeom, files: &FileTable) -> String {
+    let mut out = String::new();
+    // Room on the left for the stubs that come in from outside the picture,
+    // long enough that `default` sits on its arrow and clear of the state.
+    let stub = 60.0;
+    let margin = stub + 10.0;
+    let _ = writeln!(
+        out,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{x} 0 {w} {h}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">"#,
+        x = round(-margin),
+        w = round(geom.width + margin),
+        h = round(geom.height)
+    );
+    let _ = writeln!(out, "<title>{}</title>", escape(&geom.name));
+    let _ = writeln!(
+        out,
+        r##"<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#54626f"/></marker></defs>"##
+    );
+    let _ = writeln!(
+        out,
+        r##"<rect x="{}" y="0" width="100%" height="100%" fill="#fbfcfd"/>"##,
+        round(-margin)
+    );
+
+    for edge in &geom.edges {
+        let points: Vec<String> =
+            edge.points.iter().map(|p| format!("{},{}", round(p.x), round(p.y))).collect();
+        let stroke = match edge.shape {
+            EdgeShape::Forward => "#2b4e6e",
+            _ => "#8797a5",
+        };
+        let _ = writeln!(
+            out,
+            r#"<polyline points="{}" fill="none" stroke="{stroke}" stroke-width="1.2" marker-end="url(#arrow)"><title>{} — {}</title></polyline>"#,
+            points.join(" "),
+            escape(&edge.label),
+            escape(&files.render(edge.span))
+        );
+        if !edge.label.is_empty() {
+            let _ = writeln!(
+                out,
+                r##"<text x="{}" y="{}" text-anchor="middle" font-size="9" fill="#54626f">{}</text>"##,
+                round(edge.label_at.x),
+                round(edge.label_at.y - 2.0),
+                escape(&edge.label)
+            );
+        }
+    }
+
+    for state in &geom.states {
+        let r = &state.rect;
+        let (fill, stroke) = if state.unreachable {
+            ("#f7edd8", "#92610a")
+        } else if state.terminal {
+            ("#f9e5e0", "#96331f")
+        } else if state.is_reset {
+            ("#e0f1f5", "#0e7490")
+        } else {
+            ("#ffffff", "#54626f")
+        };
+        let _ = writeln!(
+            out,
+            r#"<g><rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{fill}" stroke="{stroke}"/><title>{} — {}</title>"#,
+            round(r.x),
+            round(r.y),
+            round(r.width),
+            round(r.height),
+            round(r.height / 2.0),
+            escape(&state.name),
+            escape(&files.render(state.span))
+        );
+        let _ = writeln!(
+            out,
+            r##"<text x="{}" y="{}" text-anchor="middle" font-weight="600" fill="#14181d">{}</text></g>"##,
+            round(r.x + r.width / 2.0),
+            round(r.y + r.height / 2.0 + 4.0),
+            escape(&state.name)
+        );
+        // The ways in from outside: reset, and the `default:` arm.
+        let middle = r.y + r.height / 2.0;
+        let stubs: Vec<(&str, f64)> = match (state.is_reset, state.from_any_other) {
+            (true, true) => {
+                vec![("reset", middle - r.height * 0.24), ("default", middle + r.height * 0.24)]
+            }
+            (true, false) => vec![("reset", middle)],
+            (false, true) => vec![("default", middle)],
+            (false, false) => Vec::new(),
+        };
+        for (word, y) in stubs {
+            let _ = writeln!(
+                out,
+                r##"<polyline points="{},{} {},{}" fill="none" stroke="#0e7490" stroke-width="1.2" marker-end="url(#arrow)"/><text x="{}" y="{}" font-size="9" fill="#0e7490">{word}</text>"##,
+                round(r.x - stub),
+                round(y),
+                round(r.x),
+                round(y),
+                round(r.x - stub),
+                round(y - 3.0)
+            );
+        }
+    }
+
+    let _ = writeln!(out, "</svg>");
+    out
 }
 
 fn round(value: f64) -> String {
