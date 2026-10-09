@@ -66,6 +66,161 @@ fn clock_domains_are_found_through_the_hierarchy() {
     assert!(clocks.contains(&"dst_clk"), "{clocks:?}");
 }
 
+/// The map a diagram colours by puts each register on its own clock, lists the
+/// clocks in the order the report does, and leaves an input in no domain.
+#[test]
+fn every_signal_is_put_on_the_clocks_it_comes_from() {
+    let design = design("cdc.sv", Some("cdc_top"));
+    let flat = rtlscope_analyse::flat::flatten(&design);
+    let map = cdc::DomainMap::of(&design, &flat);
+    let report = cdc::analyse(&design);
+
+    let names: Vec<String> = map.clocks.iter().map(|clock| flat.name_of(*clock)).collect();
+    let listed: Vec<&str> = report.domains.iter().map(|d| d.clock.as_str()).collect();
+    assert_eq!(names, listed);
+
+    let top = flat.nodes.iter().find(|node| node.path.is_empty()).expect("the top");
+    let module = design.top_module();
+    let domains_of = |name: &str| {
+        let (net, _) = module.net_by_name(name).unwrap_or_else(|| panic!("no net `{name}`"));
+        map.of.get(&top.signals[&net]).cloned().unwrap_or_default()
+    };
+    assert!(domains_of("src_clk").is_empty(), "a clock is not in its own domain");
+    assert!(map.of.values().any(|clocks| clocks.len() == 1), "no register was put on a clock");
+}
+
+/// A state says what it does as well as where it goes: assignments inside its
+/// `case` arm, and strobes written as a test of the register, both land on
+/// the state, and the transitions themselves do not appear twice.
+#[test]
+fn every_state_says_what_it_does() {
+    let design = design("axi4_demo.sv", None);
+    let machines = fsm::find(&design);
+    let master = machines.iter().find(|m| m.module_name == "axi4_master").expect("the master");
+    let does = |state: &str| -> Vec<String> {
+        master
+            .actions
+            .iter()
+            .filter(|action| action.state == state)
+            .map(|action| action.target.clone())
+            .collect()
+    };
+
+    // `assign m_awvalid = (state == M_AW);` is M_AW raising AWVALID.
+    assert_eq!(does("M_AW"), ["m_awvalid"]);
+    let strobe = master.actions.iter().find(|a| a.target == "m_awvalid").unwrap();
+    assert_eq!((strobe.value.as_str(), strobe.blocking), ("1", true), "{strobe:?}");
+    // And a register written in an arm of the clocked `case` is the arm's.
+    assert!(does("M_IDLE").contains(&"settle".to_string()), "{:?}", does("M_IDLE"));
+    assert!(does("M_DONE").contains(&"done".to_string()), "{:?}", does("M_DONE"));
+    // The next-state assignments are the arrows, not actions.
+    assert!(master.actions.iter().all(|a| a.target != "next_state" && a.target != "state"));
+}
+
+/// `busy = state != S_IDLE` is every state but S_IDLE raising `busy`.
+#[test]
+fn a_test_against_one_state_puts_the_action_on_all_the_others() {
+    let design = design("fsm.sv", None);
+    let machine = &fsm::find(&design)[0];
+    let busy: Vec<&str> = machine
+        .actions
+        .iter()
+        .filter(|action| action.target == "busy")
+        .map(|action| action.state.as_str())
+        .collect();
+    assert_eq!(busy, ["S_RUN", "S_WAIT"]);
+}
+
+/// A recording is read move by move: each change of the register between two
+/// named states is one transition taken, an unknown value breaks the chain,
+/// and a state that is never held is not entered.
+#[test]
+fn a_recording_counts_the_moves_a_machine_made() {
+    let design = design("fsm.sv", None);
+    let machine = &fsm::find(&design)[0];
+    // x, IDLE, RUN, WAIT, IDLE, RUN — and a value no state is named for.
+    let run = [None, Some(0), Some(1), Some(2), Some(0), Some(1), Some(3)];
+    let recorded = fsm::recorded(machine, run);
+
+    assert_eq!(recorded.count("S_IDLE", "S_RUN"), Some(2));
+    assert_eq!(recorded.count("S_RUN", "S_WAIT"), Some(1));
+    assert_eq!(recorded.count("S_WAIT", "S_IDLE"), Some(1));
+    assert_eq!(recorded.count("S_RUN", "S_IDLE"), Some(0), "a move never made");
+    assert_eq!(recorded.count("S_RUN", "S_RUN"), None, "staying put cannot be seen");
+    assert_eq!(recorded.count(fsm::ANY_OTHER, "S_IDLE"), None, "nor can the default arm");
+    assert_eq!(recorded.unnamed, 1);
+    assert!(recorded.was_entered("S_WAIT"));
+
+    let short = fsm::recorded(machine, [Some(0), Some(1)]);
+    assert!(!short.was_entered("S_WAIT"), "a state the run never held");
+}
+
+/// A register is listed with its clock, its reset value and every way it
+/// changes; one whose every update is conditional keeps its value otherwise.
+#[test]
+fn a_register_says_when_it_changes() {
+    let counter = design("counter.sv", None);
+    let registers = rtlscope_analyse::registers::of_module(counter.top_module());
+    assert_eq!(registers.len(), 1, "{registers:?}");
+    let count = &registers[0];
+    assert_eq!((count.name.as_str(), count.clock.as_str()), ("count", "clk"));
+    assert!(count.reset.is_some(), "the reset branch puts a value in it");
+    assert_eq!(count.updates.len(), 1, "{:?}", count.updates);
+    assert_eq!(count.updates[0].guard, ["en"], "the reset branch is not a condition");
+    assert!(count.can_hold(), "with `en` low it keeps its value");
+
+    // A state register copied from its next value every clock never holds.
+    let machine = design("fsm.sv", None);
+    let registers = rtlscope_analyse::registers::of_module(machine.top_module());
+    let state = registers.iter().find(|r| r.name == "state").expect("state");
+    assert_eq!(state.reset.as_deref(), Some("2'd0"), "at its own width");
+    assert!(!state.can_hold(), "{:?}", state.updates);
+}
+
+/// A write into part of a register — a memory word — says which part, and a
+/// memory nobody resets has no reset value.
+#[test]
+fn a_memory_write_names_the_word_it_writes() {
+    let design = design("fifo.sv", None);
+    let registers = rtlscope_analyse::registers::of_module(design.top_module());
+    let mem = registers.iter().find(|r| r.name == "mem").expect("mem");
+    assert_eq!(mem.reset, None, "{mem:?}");
+    let write = &mem.updates[0];
+    assert!(write.part.as_deref().is_some_and(|p| p.starts_with("mem[")), "{write:?}");
+    assert_eq!(write.value, "wr_data");
+    assert_eq!(write.guard.len(), 1, "{write:?}");
+}
+
+/// An enable is read to decide whether the register advances, and the
+/// register's own value is read to compute the next one: one wire steers and
+/// the other carries, whatever they are called.
+#[test]
+fn an_enable_decides_and_a_value_carries() {
+    let design = design("counter.sv", None);
+    let module = design.top_module();
+    let roles = rtlscope_analyse::role::Roles::of(&design);
+    let net = |name: &str| module.net_by_name(name).expect(name).0;
+    let flop = rtlscope_ir::ProcId(0);
+
+    assert!(roles.proc_decides(design.top, flop, net("en")));
+    assert!(roles.proc_decides(design.top, flop, net("rst_n")));
+    assert!(!roles.proc_decides(design.top, flop, net("count")), "count is a value");
+}
+
+/// The select of a `?:` decides; both arms carry. Through the hierarchy, a
+/// child's input that is only ever a select is a deciding port.
+#[test]
+fn a_select_decides_through_the_hierarchy() {
+    let design = design("hier.sv", Some("hier_top"));
+    let roles = rtlscope_analyse::role::Roles::of(&design);
+    let (alu, module) = design.module_by_name("hier_alu").expect("hier_alu");
+    let port = |name: &str| {
+        rtlscope_ir::PortId(module.ports.iter().position(|p| p.name == name).expect(name) as u32)
+    };
+    assert!(roles.port_decides(alu, port("op")), "the ALU only switches on `op`");
+    assert!(!roles.port_decides(alu, port("a")), "and computes with `a`");
+}
+
 /// A synchroniser written inside a block that does a hundred other things is
 /// still a synchroniser — which is how they are actually written.
 #[test]

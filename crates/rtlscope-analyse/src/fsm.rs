@@ -25,8 +25,8 @@
 use std::collections::{BTreeSet, HashMap};
 
 use rtlscope_ir::{
-    ConstBits, Design, Expr, ExprKind, Module, ModuleId, NetId, NetRef, ProcKind, Span, Stmt,
-    StmtKind,
+    BinOp, ConstBits, Design, Expr, ExprKind, Module, ModuleId, NetId, NetRef, ProcKind, Span,
+    Stmt, StmtKind,
 };
 use serde::{Deserialize, Serialize};
 
@@ -62,6 +62,37 @@ pub struct Fsm {
     /// States with no way out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub terminal: Vec<String>,
+    /// What each state does besides choose the next one: every assignment the
+    /// logic makes while the register holds that state.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<Action>,
+    pub span: Span,
+}
+
+/// One assignment a state makes.
+///
+/// Read off the statements: an assignment inside a `case` arm on the state
+/// register, or inside an `if (state == S)`, anywhere in the module — or an
+/// assignment whose value *is* a test of the state, `ir_load = (state == FETCH)`,
+/// which says the same thing as an arm assigning `1` and is how strobes are
+/// usually written. The
+/// transitions themselves — the assignments to the register, or to the net it
+/// copies — are left out, since they are what the arrows already say. So is an
+/// assignment made before the `case`, which every state makes alike: it is a
+/// default, not something any one state does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Action {
+    pub state: String,
+    /// What is assigned, as written: `ir_load`, `mem[addr]`.
+    pub target: String,
+    pub value: String,
+    /// The conditions inside the state on the way to it, outermost first.
+    /// Empty means the state always makes it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guard: Vec<String>,
+    /// Settled within the cycle, by logic with no clock, rather than taken at
+    /// the clock edge by a register: drawn `=` rather than `<=`.
+    pub blocking: bool,
     pub span: Span,
 }
 
@@ -129,10 +160,220 @@ pub fn find_in_module(module: &Module, module_id: ModuleId) -> Vec<Fsm> {
                 continue;
             }
 
-            found.push(build(module, module_id, subject, target, next_name, flop, &case));
+            let mut fsm = build(module, module_id, subject, target, next_name, flop, &case);
+            fsm.actions = actions_of(module, &fsm, target);
+            found.push(fsm);
         }
     }
     found
+}
+
+/// Every assignment each state makes, in state order and then source order.
+fn actions_of(module: &Module, fsm: &Fsm, target: NetId) -> Vec<Action> {
+    let width = module.net(fsm.state).width;
+    let name_of = |value: i64| {
+        fsm.states
+            .iter()
+            .find(|state| state.value == value)
+            .map_or_else(|| format!("{width}'d{value}"), |state| state.name.clone())
+    };
+    let skip = [fsm.state, target];
+    let every: Vec<String> = fsm.states.iter().map(|state| state.name.clone()).collect();
+    let mut found = Vec::new();
+    for process in &module.procs {
+        let mut walk = ActionWalk {
+            module,
+            state: fsm.state,
+            skip: &skip,
+            name_of: &name_of,
+            every: &every,
+            settles: !matches!(process.kind, ProcKind::Ff { .. }),
+        };
+        walk.stmt(&process.body, None, &mut Vec::new(), &mut found);
+    }
+
+    let order =
+        |name: &str| fsm.states.iter().position(|state| state.name == name).unwrap_or(usize::MAX);
+    // Stable, so within a state the source order survives.
+    found.sort_by_key(|action| order(&action.state));
+    found.dedup_by(|a, b| {
+        a.state == b.state && a.target == b.target && a.value == b.value && a.guard == b.guard
+    });
+    found
+}
+
+struct ActionWalk<'m, 'f> {
+    module: &'m Module,
+    state: NetId,
+    skip: &'f [NetId],
+    name_of: &'f dyn Fn(i64) -> String,
+    /// Every state the machine has, for `state != S`.
+    every: &'f [String],
+    /// Whether the process has no clock, so what it assigns settles within
+    /// the cycle — an `assign`, an `always_comb`.
+    settles: bool,
+}
+
+impl ActionWalk<'_, '_> {
+    /// `within` is the states this statement runs in, once the walk is inside
+    /// one; `None` above every `case` on the register.
+    fn stmt(
+        &mut self,
+        stmt: &Stmt,
+        within: Option<&[String]>,
+        guard: &mut Vec<String>,
+        out: &mut Vec<Action>,
+    ) {
+        match &stmt.kind {
+            StmtKind::Block { stmts } => {
+                for stmt in stmts {
+                    self.stmt(stmt, within, guard, out);
+                }
+            }
+            StmtKind::Assign { lhs, rhs, .. } => {
+                if lhs.net_id().is_some_and(|net| self.skip.contains(&net)) {
+                    return;
+                }
+                // Outside any state, an assignment can still be one: its value
+                // a test of the register, true in exactly the states it names.
+                let decoded;
+                let (states, value, guard) = match within {
+                    Some(states) => (states, self.module.render(rhs), guard.clone()),
+                    None => {
+                        let Some((states, rest)) = self.decoded(rhs) else { return };
+                        decoded = states;
+                        (decoded.as_slice(), "1".to_string(), rest)
+                    }
+                };
+                for state in states {
+                    out.push(Action {
+                        state: state.clone(),
+                        target: self.module.render_ref(lhs),
+                        value: value.clone(),
+                        guard: guard.clone(),
+                        blocking: self.settles,
+                        span: stmt.span,
+                    });
+                }
+            }
+            StmtKind::If { cond, then_branch, else_branch } => {
+                // `if (state == S)` puts the branch in S, the same as an arm.
+                if let Some(value) = self.tests_state(cond) {
+                    let named = [(self.name_of)(value)];
+                    self.stmt(then_branch, Some(&named), &mut Vec::new(), out);
+                    if let Some(else_branch) = else_branch {
+                        self.stmt(else_branch, within, guard, out);
+                    }
+                    return;
+                }
+                guard.push(self.module.render(cond));
+                self.stmt(then_branch, within, guard, out);
+                guard.pop();
+                // The `else` is walked without its condition rather than with a
+                // negation this would have to invent, as the transitions are.
+                if let Some(else_branch) = else_branch {
+                    self.stmt(else_branch, within, guard, out);
+                }
+            }
+            StmtKind::Case { subject, arms, default, .. } => {
+                if full_ref(subject) == Some(self.state) {
+                    for arm in arms {
+                        let named: Vec<String> = arm
+                            .labels
+                            .iter()
+                            .filter_map(constant_of)
+                            .map(|value| (self.name_of)(value))
+                            .collect();
+                        self.stmt(&arm.body, Some(&named), &mut Vec::new(), out);
+                    }
+                    if let Some(default) = default {
+                        let named = [ANY_OTHER.to_string()];
+                        self.stmt(default, Some(&named), &mut Vec::new(), out);
+                    }
+                    return;
+                }
+                // Another `case` inside a state: each arm is a condition.
+                let subject_text = self.module.render(subject);
+                for arm in arms {
+                    let labels: Vec<String> =
+                        arm.labels.iter().map(|label| self.module.render(label)).collect();
+                    guard.push(format!("{subject_text} == {}", labels.join(" / ")));
+                    self.stmt(&arm.body, within, guard, out);
+                    guard.pop();
+                }
+                if let Some(default) = default {
+                    self.stmt(default, within, guard, out);
+                }
+            }
+            StmtKind::Unsupported { .. } => {}
+        }
+    }
+
+    /// The states a value is true in, and what else it needs there, when the
+    /// value is a test of the register: `state == S`, `state != S`, an `||` of
+    /// those, and any of them `&&`-ed with other conditions, which become the
+    /// guard. `None` for anything else, including two tests of the state in
+    /// one conjunction, which is rarer than it is worth reading.
+    fn decoded(&self, expr: &Expr) -> Option<(Vec<String>, Vec<String>)> {
+        fn terms<'e>(expr: &'e Expr, out: &mut Vec<&'e Expr>) {
+            match &expr.kind {
+                ExprKind::Binary { op: BinOp::LogAnd, lhs, rhs } => {
+                    terms(lhs, out);
+                    terms(rhs, out);
+                }
+                _ => out.push(expr),
+            }
+        }
+        let mut all = Vec::new();
+        terms(expr, &mut all);
+
+        let mut states = None;
+        let mut rest = Vec::new();
+        for term in all {
+            match self.states_tested(term) {
+                Some(_) if states.is_some() => return None,
+                Some(found) => states = Some(found),
+                None => rest.push(self.module.render(term)),
+            }
+        }
+        states.map(|states| (states, rest))
+    }
+
+    /// The states a condition holds in, when it tests only the register.
+    fn states_tested(&self, expr: &Expr) -> Option<Vec<String>> {
+        match &expr.kind {
+            ExprKind::Binary { op: BinOp::LogOr, lhs, rhs } => {
+                let mut states = self.states_tested(lhs)?;
+                for state in self.states_tested(rhs)? {
+                    if !states.contains(&state) {
+                        states.push(state);
+                    }
+                }
+                Some(states)
+            }
+            ExprKind::Binary { op: BinOp::Ne, lhs, rhs } => {
+                let value = self.compares_state(lhs, rhs)?;
+                let excluded = (self.name_of)(value);
+                Some(self.every.iter().filter(|name| **name != excluded).cloned().collect())
+            }
+            _ => self.tests_state(expr).map(|value| vec![(self.name_of)(value)]),
+        }
+    }
+
+    /// The constant the register is compared with, either way round.
+    fn compares_state(&self, lhs: &Expr, rhs: &Expr) -> Option<i64> {
+        match (full_ref(lhs), full_ref(rhs)) {
+            (Some(net), _) if net == self.state => constant_of(rhs),
+            (_, Some(net)) if net == self.state => constant_of(lhs),
+            _ => None,
+        }
+    }
+
+    /// The state an `if` condition names, when it is exactly `state == S`.
+    fn tests_state(&self, cond: &Expr) -> Option<i64> {
+        let ExprKind::Binary { op: BinOp::Eq, lhs, rhs } = &cond.kind else { return None };
+        self.compares_state(lhs, rhs)
+    }
 }
 
 /// What a flop process tells us about the register it writes.
@@ -291,6 +532,7 @@ fn build(
         transitions,
         unreachable,
         terminal,
+        actions: Vec::new(),
         span: flop.span,
     }
 }
@@ -418,4 +660,80 @@ fn param_named(module: &Module, value: i64) -> Option<&str> {
         found = Some(param.name.as_str());
     }
     found
+}
+
+/// What a recording says a machine actually did.
+///
+/// Counted from the register's own changes, so a transition from a state to
+/// itself never shows: the register does not change when the machine stays.
+/// Those are left uncounted rather than reported as never taken.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Recorded {
+    /// Each move between two different states, and how many times it was made.
+    pub taken: Vec<(String, String, u32)>,
+    /// Every state the register held at some point.
+    pub entered: Vec<String>,
+    /// Values the register held that no state is named for.
+    pub unnamed: usize,
+}
+
+impl Recorded {
+    /// How many times the recording made this move. `None` for a state to
+    /// itself, which a recording of the register cannot see, and for the
+    /// `default:` arm, which starts from no state in particular.
+    pub fn count(&self, from: &str, to: &str) -> Option<u32> {
+        if from == to || from == ANY_OTHER {
+            return None;
+        }
+        Some(
+            self.taken
+                .iter()
+                .find(|(f, t, _)| f == from && t == to)
+                .map_or(0, |(_, _, count)| *count),
+        )
+    }
+
+    pub fn was_entered(&self, state: &str) -> bool {
+        self.entered.iter().any(|name| name == state)
+    }
+}
+
+/// Reads a machine's register as a recording held it, value after value.
+///
+/// `None` is a value that is not a number — `x` before reset — which breaks the
+/// chain: the move out of an unknown value is not a transition of the machine.
+pub fn recorded(fsm: &Fsm, values: impl IntoIterator<Item = Option<u64>>) -> Recorded {
+    let name_of = |value: u64| {
+        let value = i64::try_from(value).ok()?;
+        fsm.states.iter().find(|state| state.value == value).map(|state| state.name.clone())
+    };
+    let mut out = Recorded::default();
+    let mut previous: Option<String> = None;
+    for value in values {
+        let state = match value {
+            Some(value) => {
+                let named = name_of(value);
+                if named.is_none() {
+                    out.unnamed += 1;
+                }
+                named
+            }
+            None => None,
+        };
+        if let Some(state) = &state {
+            if !out.entered.contains(state) {
+                out.entered.push(state.clone());
+            }
+            if let Some(from) = &previous
+                && from != state
+            {
+                match out.taken.iter_mut().find(|(f, t, _)| f == from && t == state) {
+                    Some((_, _, count)) => *count += 1,
+                    None => out.taken.push((from.clone(), state.clone(), 1)),
+                }
+            }
+        }
+        previous = state;
+    }
+    out
 }

@@ -458,6 +458,7 @@ mod tests {
                 .collect(),
             unreachable: Vec::new(),
             terminal: Vec::new(),
+            actions: Vec::new(),
             span: Span::UNKNOWN,
         }
     }

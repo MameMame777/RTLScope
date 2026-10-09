@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use rtlscope_ir::{Design, ExprKind, NetId, NetRef, ProcKind, Span, Stmt, StmtKind};
 use serde::{Deserialize, Serialize};
 
-use crate::flat::{SignalId, flatten};
+use crate::flat::{Flattened, SignalId, flatten};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DomainReport {
@@ -78,57 +78,35 @@ impl CrossingKind {
     }
 }
 
+/// Which clock every signal of a design is in.
+///
+/// The half of [`analyse`] that is not about crossings, for a caller that
+/// wants to colour things by domain rather than list where domains meet.
+#[derive(Debug, Clone, Default)]
+pub struct DomainMap {
+    /// The clocks, busiest first — the order [`DomainReport::domains`] lists
+    /// them in, so the first colour goes to the same clock in every view.
+    pub clocks: Vec<SignalId>,
+    /// For each signal, the clocks whose flops it comes from: the flop's own
+    /// clock for a register, everything upstream for logic. A signal from two
+    /// is where domains meet; a signal from none — an input, a constant — is
+    /// in no domain.
+    pub of: HashMap<SignalId, BTreeSet<SignalId>>,
+}
+
+impl DomainMap {
+    pub fn of(design: &Design, flat: &Flattened) -> Self {
+        let (per_domain, of, _) = domains(design, flat);
+        let mut clocks: Vec<(SignalId, usize)> = per_domain.into_iter().collect();
+        clocks
+            .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| flat.name_of(a.0).cmp(&flat.name_of(b.0))));
+        DomainMap { clocks: clocks.into_iter().map(|(clock, _)| clock).collect(), of }
+    }
+}
+
 pub fn analyse(design: &Design) -> DomainReport {
     let flat = flatten(design);
-
-    // Which domain each flop belongs to, and what each signal is driven by.
-    let mut per_domain: BTreeMap<SignalId, usize> = BTreeMap::new();
-    let mut driven_by: HashMap<SignalId, BTreeSet<SignalId>> = HashMap::new();
-    let mut comb_edges: Vec<(SignalId, Vec<SignalId>)> = Vec::new();
-    let mut flops = 0usize;
-
-    for node in &flat.nodes {
-        let module = &design.modules[node.module];
-        for process in &module.procs {
-            let written: Vec<SignalId> = process
-                .writes
-                .iter()
-                .filter_map(|w| w.net_id())
-                .filter_map(|net| node.signals.get(&net).copied())
-                .collect();
-            let read: Vec<SignalId> = process
-                .reads
-                .iter()
-                .filter_map(|r| r.net_id())
-                .filter_map(|net| node.signals.get(&net).copied())
-                .collect();
-
-            match &process.kind {
-                ProcKind::Ff { clk, .. } => {
-                    let Some(clock) = clk.net_id().and_then(|n| node.signals.get(&n).copied())
-                    else {
-                        continue;
-                    };
-                    flops += 1;
-                    *per_domain.entry(clock).or_default() += 1;
-                    for signal in written {
-                        driven_by.entry(signal).or_default().insert(clock);
-                    }
-                }
-                // Combinational logic has no clock of its own; it passes on
-                // whatever drove its inputs.
-                ProcKind::Comb | ProcKind::Latch => {
-                    for signal in written {
-                        comb_edges.push((signal, read.clone()));
-                    }
-                }
-                // Power-on values belong to no clock and cross nothing.
-                ProcKind::Initial => {}
-            }
-        }
-    }
-
-    propagate(&mut driven_by, &comb_edges);
+    let (per_domain, driven_by, flops) = domains(design, &flat);
 
     let mut crossings = Vec::new();
     for node in &flat.nodes {
@@ -193,6 +171,66 @@ pub fn analyse(design: &Design) -> DomainReport {
     domains.sort_by(|a, b| b.flops.cmp(&a.flops).then_with(|| a.clock.cmp(&b.clock)));
 
     DomainReport { domains, crossings, flops }
+}
+
+/// Which domain each flop belongs to and what each signal is driven by, with
+/// the domains pushed through every combinational process.
+///
+/// Returns the flops per clock, the clocks behind each signal, and the flop
+/// count.
+#[allow(clippy::type_complexity)]
+fn domains(
+    design: &Design,
+    flat: &Flattened,
+) -> (BTreeMap<SignalId, usize>, HashMap<SignalId, BTreeSet<SignalId>>, usize) {
+    let mut per_domain: BTreeMap<SignalId, usize> = BTreeMap::new();
+    let mut driven_by: HashMap<SignalId, BTreeSet<SignalId>> = HashMap::new();
+    let mut comb_edges: Vec<(SignalId, Vec<SignalId>)> = Vec::new();
+    let mut flops = 0usize;
+
+    for node in &flat.nodes {
+        let module = &design.modules[node.module];
+        for process in &module.procs {
+            let written: Vec<SignalId> = process
+                .writes
+                .iter()
+                .filter_map(|w| w.net_id())
+                .filter_map(|net| node.signals.get(&net).copied())
+                .collect();
+            let read: Vec<SignalId> = process
+                .reads
+                .iter()
+                .filter_map(|r| r.net_id())
+                .filter_map(|net| node.signals.get(&net).copied())
+                .collect();
+
+            match &process.kind {
+                ProcKind::Ff { clk, .. } => {
+                    let Some(clock) = clk.net_id().and_then(|n| node.signals.get(&n).copied())
+                    else {
+                        continue;
+                    };
+                    flops += 1;
+                    *per_domain.entry(clock).or_default() += 1;
+                    for signal in written {
+                        driven_by.entry(signal).or_default().insert(clock);
+                    }
+                }
+                // Combinational logic has no clock of its own; it passes on
+                // whatever drove its inputs.
+                ProcKind::Comb | ProcKind::Latch => {
+                    for signal in written {
+                        comb_edges.push((signal, read.clone()));
+                    }
+                }
+                // Power-on values belong to no clock and cross nothing.
+                ProcKind::Initial => {}
+            }
+        }
+    }
+
+    propagate(&mut driven_by, &comb_edges);
+    (per_domain, driven_by, flops)
 }
 
 /// Pushes domains forward through combinational logic until nothing changes.

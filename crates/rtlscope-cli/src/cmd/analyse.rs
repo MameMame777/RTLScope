@@ -52,6 +52,23 @@ pub fn fsms_text(fsms: &[Fsm], files: &FileTable) -> String {
             out.push_str(&format!("    {} -> {}{}\n", transition.from, transition.to, guard));
         }
 
+        // What each state does, after where each one goes, in the states' order.
+        if !fsm.actions.is_empty() {
+            out.push_str("  actions\n");
+            for action in &fsm.actions {
+                let arrow = if action.blocking { "=" } else { "<=" };
+                let guard = if action.guard.is_empty() {
+                    String::new()
+                } else {
+                    format!("  when {}", action.guard.join(" && "))
+                };
+                out.push_str(&format!(
+                    "    {}: {} {arrow} {}{}\n",
+                    action.state, action.target, action.value, guard
+                ));
+            }
+        }
+
         if !fsm.unreachable.is_empty() {
             out.push_str(&format!("  never entered   {}\n", fsm.unreachable.join(", ")));
         }
