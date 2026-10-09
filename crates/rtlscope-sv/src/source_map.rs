@@ -28,7 +28,7 @@
 //! is at least a real place, rather than being pinned to whatever the map said
 //! about the line before.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use rtlscope_ir::{FileId, FileTable, Generated, Span};
@@ -44,6 +44,15 @@ pub struct SourceMap {
     originals: HashSet<FileId>,
     /// Each generated file and the original it was reached from, once.
     generated: Vec<Generated>,
+    /// The id every spelling of a path has already been given.
+    ///
+    /// Every span is resolved through [`SourceMap::intern`], and canonicalising
+    /// is a trip to the file system — on Windows an open, a query and a close.
+    /// Done per span it was two thirds of the time it took to read a design:
+    /// measured on 13,000 instances, 3.5 s of a 5 s read, ahead of parsing. A
+    /// path means the same file for as long as one read lasts, so it is asked
+    /// once.
+    spelled: HashMap<PathBuf, FileId>,
 }
 
 #[derive(Debug, Default)]
@@ -322,6 +331,9 @@ impl SourceMap {
     }
 
     fn intern(&mut self, path: &Path) -> FileId {
+        if let Some(id) = self.spelled.get(path) {
+            return *id;
+        }
         // Canonicalise through dunce so the same file reached by two spellings
         // gets one id, without Windows' \\?\ prefix leaking into output.
         let canonical = dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
@@ -329,6 +341,7 @@ impl SourceMap {
         if id.0 as usize == self.sources.len() {
             self.sources.push(Source::load(&canonical));
         }
+        self.spelled.insert(path.to_path_buf(), id);
         id
     }
 }

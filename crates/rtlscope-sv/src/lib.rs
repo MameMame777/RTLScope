@@ -1,5 +1,12 @@
 //! SystemVerilog front end: `sv-parser` syntax tree in, unresolved IR out.
 
+// A `SyntaxTree` holds nothing a thread cannot own — no `Rc`, no cell, no raw
+// pointer, in it or in the preprocessor's text — but proving so walks every
+// production in the grammar, and the default limit gives out partway. Raised
+// so the proof finishes, which is what lets `lower_files` parse on several
+// threads without an `unsafe impl Send` asserting what the compiler can check.
+#![recursion_limit = "1024"]
+
 mod expr;
 pub mod lower;
 mod nav;

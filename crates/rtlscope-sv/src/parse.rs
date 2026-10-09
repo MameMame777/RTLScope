@@ -64,9 +64,9 @@ pub struct ParsedFile {
 /// Parses one file.
 ///
 /// Must be called with a large stack — see [`crate::lower::lower_files`], which
-/// is what provides one. A `SyntaxTree` is far too deeply nested a type to send
-/// between threads (the compiler's own `Send` check overflows on it), so the
-/// thread has to wrap the whole job rather than just this call.
+/// is what provides one. The tree it returns may cross to another thread, but
+/// must be dropped on a large stack too: dropping it recurses as deep as
+/// parsing it did.
 pub fn parse_file(path: &Path, options: &ParseOptions) -> Result<ParsedFile, ParseError> {
     let mut defines: Defines = HashMap::new();
     for (name, value) in &options.defines {

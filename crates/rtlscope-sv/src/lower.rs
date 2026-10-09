@@ -44,10 +44,19 @@ use crate::source_map::SourceMap;
 /// space, not committed memory — untouched unless the parser descends that far
 /// — so the margin costs nothing.
 ///
-/// The thread wraps parsing *and* lowering rather than just the parse, because
-/// a `SyntaxTree` cannot cross a thread boundary: it is nested deeply enough
-/// that the compiler's own `Send` check overflows trying to prove that it could.
+/// The thread wraps lowering as well as parsing, because lowering an expression
+/// recurses as deep as parsing it did, and so does dropping its tree.
 const PARSE_STACK: usize = 256 * 1024 * 1024;
+
+/// The most threads parsing at once.
+///
+/// `sv-parser` is slow — around half a millisecond a line — and was most of
+/// the time a large design took to open, one file after another on one core.
+/// Files parse independently, so they parse side by side; lowering stays on
+/// one thread and takes them in the order given, so the design that comes out
+/// is the one a single thread would have built. Capped, because each worker
+/// holds a tree that is many times its source until lowering catches up.
+const PARSE_WORKERS: usize = 8;
 
 pub fn lower_files(paths: &[PathBuf], options: &ParseOptions) -> (UDesign, Diagnostics) {
     let paths = paths.to_vec();
@@ -63,22 +72,60 @@ pub fn lower_files(paths: &[PathBuf], options: &ParseOptions) -> (UDesign, Diagn
 }
 
 fn lower_files_on_this_thread(paths: &[PathBuf], options: &ParseOptions) -> (UDesign, Diagnostics) {
+    use std::collections::BTreeMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let workers = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZero::get)
+        .min(PARSE_WORKERS)
+        .min(paths.len());
+    let next = AtomicUsize::new(0);
+    let (sender, receiver) = std::sync::mpsc::channel();
+
     let mut lowerer = Lowerer::new();
-    for path in paths {
-        // A file that is not there is not a syntax error, and saying so saves
-        // the reader looking for a typo that is not in the file.
-        if !path.is_file() {
-            lowerer.diags.push(Diag::error(
-                DiagCode::FileUnreadable,
-                format!("{}: no such file", path.display()),
-            ));
-            continue;
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            let sender = sender.clone();
+            let next = &next;
+            std::thread::Builder::new()
+                .name("rtlscope-parse-worker".to_string())
+                .stack_size(PARSE_STACK)
+                .spawn_scoped(scope, move || {
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(path) = paths.get(index) else { break };
+                        // A file that is not there is not a syntax error, and
+                        // saying so saves the reader looking for a typo that is
+                        // not in the file.
+                        let parsed = path.is_file().then(|| parse_file(path, options));
+                        if sender.send((index, parsed)).is_err() {
+                            break;
+                        }
+                    }
+                })
+                .expect("spawning a parser thread");
         }
-        match parse_file(path, options) {
-            Ok(parsed) => lowerer.add_file(&parsed),
-            Err(error) => lowerer.add_parse_error(&error),
+        drop(sender);
+
+        // Taken in order however they finish: a file that finishes early waits
+        // here until every file before it has been lowered.
+        let mut early = BTreeMap::new();
+        let mut wanted = 0;
+        for (index, parsed) in receiver {
+            early.insert(index, parsed);
+            while let Some(parsed) = early.remove(&wanted) {
+                match parsed {
+                    None => lowerer.diags.push(Diag::error(
+                        DiagCode::FileUnreadable,
+                        format!("{}: no such file", paths[wanted].display()),
+                    )),
+                    Some(Ok(parsed)) => lowerer.add_file(&parsed),
+                    Some(Err(error)) => lowerer.add_parse_error(&error),
+                }
+                wanted += 1;
+            }
         }
-    }
+    });
     lowerer.finish()
 }
 
