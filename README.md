@@ -1,5 +1,13 @@
 # RTLScope
 
+> **このツールは引退した（2026-11-07）。** GUI 以外の中身は Decision Hub（`E:\Nautilus\workspace\RustWork\DecisionHub`）に移った。
+> 新しい変更は Decision Hub に入れる。このリポジトリは記録として残す（最後のコミットは 9bcd4cb）。
+>
+> - 移した先：`crates/rtlscope-*`（ir・sv・veryl・elab・read・analyse・graph・wave・tb・yosys・spec・cli・mcp・fixtures）と、試験の材料 `tests/fixtures/`。GUI（egui）は移していない
+> - 画面：Decision Hub の RTL のプロジェクトの「コード」に、ブロック図・FSM・波形がある（React で作り直した）
+> - CLI：`decision-hub rtl <コマンド>`（中身は同じ `rtlscope`。`cargo build -p rtlscope-cli` で `rtlscope` もできる）
+> - 足したもの：タイミング図（`rtlscope-timing`。WaveDrom と波形）、`fsm --wave`・`timing`・`wavedrom` のコマンド、仕様書にタイミング図と FSM の通過の表
+
 合成可能な SystemVerilog を読んで、ブロック図・状態遷移図・波形・各種解析を1つの画面で見るツールです。
 
 Windows で開発しています。Rust 製で、GUI・コマンドライン・MCP サーバの3つの入口があります。
