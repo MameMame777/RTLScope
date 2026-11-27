@@ -44,9 +44,9 @@ pub mod layout;
 pub mod netlist;
 pub mod render;
 pub mod route;
+mod scc;
 pub mod scene;
 pub mod select;
-mod scc;
 mod tool;
 
 use std::path::PathBuf;
@@ -54,14 +54,16 @@ use std::path::PathBuf;
 use thiserror::Error;
 
 pub use analysis::{Analysis, StageRow};
-pub use frontend::{Frontend, tidy_name};
 pub use frontend::yosys::{
-    YosysFrontend, netlist_and_design_from_files, netlist_and_design_from_json, netlist_from_files, netlist_from_json,
-    script_with,
+    YosysFrontend, netlist_and_design_from_files, netlist_and_design_from_json, netlist_from_files,
+    netlist_from_json, script_with,
 };
+pub use frontend::{Frontend, tidy_name};
 pub use labels::{DrawSettings, ExtLink, ExtNet, LabelMode, NameMode, NetNames, Shortener};
 pub use layout::Layout;
-pub use netlist::{DesignInfo, Instance, InstanceInfo, ModuleInfo, Netlist, PortDirection, PortInfo};
+pub use netlist::{
+    DesignInfo, Instance, InstanceInfo, ModuleInfo, Netlist, PortDirection, PortInfo,
+};
 pub use route::Routing;
 pub use scene::Scene;
 pub use select::{Pick, Scope, Selection, View};
@@ -115,7 +117,9 @@ pub enum Error {
         stderr: String,
     },
     /// Yosys が期限（`YosysFrontend::timeout`）を過ぎても終わらなかったので止めた。
-    #[error("Yosys が {secs} 秒たっても終わらなかったので、止めた。設計が大きいか、Yosys が止まっている可能性があります")]
+    #[error(
+        "Yosys が {secs} 秒たっても終わらなかったので、止めた。設計が大きいか、Yosys が止まっている可能性があります"
+    )]
     YosysTimeout {
         /// 待った秒数
         secs: u64,
@@ -149,7 +153,9 @@ pub enum Error {
     },
     /// `top`（トップのモジュール名）に、Yosys のスクリプトの区切りや引用になる文字などが入っている。
     /// Yosys を起動する前に断る（スクリプトに入って任意のコマンドが走るのを防ぐ）。
-    #[error("モジュール名 {top:?} は使えない（{reason}）。--top には、空白・`;`・引用符・`#`・制御文字を含まない名前を指定してください")]
+    #[error(
+        "モジュール名 {top:?} は使えない（{reason}）。--top には、空白・`;`・引用符・`#`・制御文字を含まない名前を指定してください"
+    )]
     InvalidTop {
         /// 渡された名前
         top: String,
@@ -207,10 +213,14 @@ pub enum NothingReason {
     NoNames,
     /// 選んだインスタンスに描く部品が残っていない（中身が配線だけ・定数だけ、最適化で消えた、
     /// または同じ中身の別のインスタンスに Yosys がまとめた）。
-    #[error("選んだインスタンスに描く部品が残っていない（中身が配線だけ・定数だけ、最適化で消えた、または同じ中身の別のインスタンスに Yosys がまとめた可能性がある）")]
+    #[error(
+        "選んだインスタンスに描く部品が残っていない（中身が配線だけ・定数だけ、最適化で消えた、または同じ中身の別のインスタンスに Yosys がまとめた可能性がある）"
+    )]
     NoParts,
     /// トップに直接書かれた論理（`.`）が無い。
-    #[error("トップに直接書かれた論理が無い（`.` はどのインスタンスにも入らない論理。論理は全部インスタンスの中にある）")]
+    #[error(
+        "トップに直接書かれた論理が無い（`.` はどのインスタンスにも入らない論理。論理は全部インスタンスの中にある）"
+    )]
     NoTopLogic,
 }
 
@@ -234,11 +244,7 @@ impl Error {
 const YOSYS_TAIL_LINES: usize = 30;
 
 fn yosys_tail(stdout: &str, stderr: &str) -> String {
-    let text = if stderr.trim().is_empty() {
-        stdout
-    } else {
-        stderr
-    };
+    let text = if stderr.trim().is_empty() { stdout } else { stderr };
     let lines: Vec<&str> = text.lines().collect();
     let skip = lines.len().saturating_sub(YOSYS_TAIL_LINES);
     let mut out = String::new();
@@ -265,11 +271,7 @@ fn yosys_cause(stderr: &str) -> &'static str {
 }
 
 fn names_hint(names: &[String]) -> String {
-    if names.is_empty() {
-        "何も選んでいない".to_string()
-    } else {
-        names.join(", ")
-    }
+    if names.is_empty() { "何も選んでいない".to_string() } else { names.join(", ") }
 }
 
 fn found_hint(found: &[String]) -> String {
@@ -336,7 +338,10 @@ impl Schematic {
             &self.netlist,
             &self.analysis,
             &self.options.order,
-            layout::PlaceOptions { bottom_flags: draw.labels != LabelMode::None, ..Default::default() },
+            layout::PlaceOptions {
+                bottom_flags: draw.labels != LabelMode::None,
+                ..Default::default()
+            },
         )
     }
 
@@ -370,7 +375,14 @@ impl Schematic {
     /// 図に書く名前の短縮の表。範囲 `scope`（階層名。空なら短くしない）からの相対の名前にする。
     /// 図に出うる名前（`nl` の部品の出力・FF などの名前と `ext` の名前）のうち、短くすると別の名前と同じ文字になるものは短くしない。
     /// `origin` は `nl` の添字から全体の添字への対応（絞らない図は `None`）。
-    fn shortener(&self, draw: &DrawSettings, nl: &Netlist, origin: Option<&[Option<netlist::NodeId>]>, ext: &[ExtLink], whole: bool) -> Shortener {
+    fn shortener(
+        &self,
+        draw: &DrawSettings,
+        nl: &Netlist,
+        origin: Option<&[Option<netlist::NodeId>]>,
+        ext: &[ExtLink],
+        whole: bool,
+    ) -> Shortener {
         if draw.names == NameMode::Full {
             return Shortener::identity();
         }
@@ -384,7 +396,10 @@ impl Schematic {
             for o in &n.outs {
                 names.push(self.names.name(&self.netlist, full, &o.name));
             }
-            if matches!(n.kind, netlist::NodeKind::Ff | netlist::NodeKind::Fsm | netlist::NodeKind::Mem) {
+            if matches!(
+                n.kind,
+                netlist::NodeKind::Ff | netlist::NodeKind::Fsm | netlist::NodeKind::Mem
+            ) {
                 names.push(n.name.clone());
             }
         }
@@ -410,11 +425,7 @@ impl Schematic {
             &layout,
             &route::RouteOptions { draw, name_of: &name_of, ext: &[], shorten: &shorten },
         );
-        let title = self
-            .options
-            .title
-            .as_deref()
-            .unwrap_or(self.options.top.as_str());
+        let title = self.options.title.as_deref().unwrap_or(self.options.top.as_str());
         let scene = scene::build_with(
             &self.netlist,
             &self.analysis,
@@ -427,13 +438,7 @@ impl Schematic {
                 ..Default::default()
             },
         );
-        Diagram {
-            layout,
-            routing,
-            scene,
-            view: None,
-            names: sh,
-        }
+        Diagram { layout, routing, scene, view: None, names: sh }
     }
 
     /// インスタンスの一覧（階層名・モジュール名・親。親が先の順）。選ぶ名前（`Selection`）はこの `path`。
@@ -481,8 +486,19 @@ impl Schematic {
     /// 全部のレーンを選ぶと、絞らない図（`diagram`）と同じ図になる。
     ///
     /// 知らない名前は `Error::UnknownLane`、何も選んでいないときは `Error::NothingSelected`。
-    pub fn diagram_of_lanes(&self, lanes: &[String], draw: &DrawSettings) -> Result<Diagram, Error> {
-        let view = select::narrow_lanes(&self.netlist, &self.analysis, &self.index, lanes, &self.lanes, &self.names)?;
+    pub fn diagram_of_lanes(
+        &self,
+        lanes: &[String],
+        draw: &DrawSettings,
+    ) -> Result<Diagram, Error> {
+        let view = select::narrow_lanes(
+            &self.netlist,
+            &self.analysis,
+            &self.index,
+            lanes,
+            &self.lanes,
+            &self.names,
+        )?;
         let title = match self.options.title.as_deref() {
             Some(t) => t.to_string(),
             None => format!("{} / {}", self.options.top, lanes.join(", ")),
@@ -496,7 +512,10 @@ impl Schematic {
         // 図の外から入る旗が下向きのピンにあれば空ける
         let ext_bottom = view.ext.iter().any(|l| {
             l.input
-                && view.netlist.nodes[l.node].ins.iter().any(|p| p.name == l.pin && p.side == netlist::Side::Bottom)
+                && view.netlist.nodes[l.node]
+                    .ins
+                    .iter()
+                    .any(|p| p.name == l.pin && p.side == netlist::Side::Bottom)
         });
         let layout = layout::place_with(
             &view.netlist,
@@ -508,10 +527,11 @@ impl Schematic {
             },
         );
         // 旗に書く名前：自動の名前は全体のネットリストで決めたもの（絞った図の添字を全体の添字に直して引く）
-        let name_of = |node: netlist::NodeId, pin: &str| match view.origin.get(node).copied().flatten() {
-            Some(full) => self.names.name(&self.netlist, full, pin),
-            None => view.netlist.nodes[node].name.clone(),
-        };
+        let name_of =
+            |node: netlist::NodeId, pin: &str| match view.origin.get(node).copied().flatten() {
+                Some(full) => self.names.name(&self.netlist, full, pin),
+                None => view.netlist.nodes[node].name.clone(),
+            };
         let sh = self.shortener(draw, &view.netlist, Some(&view.origin), &view.ext, view.whole);
         let shorten = |s: &str| sh.apply(s);
         let routing = route::route_with(
@@ -533,13 +553,7 @@ impl Schematic {
                 shorten: Some(&shorten),
             },
         );
-        Diagram {
-            layout,
-            routing,
-            scene,
-            view: Some(view),
-            names: sh,
-        }
+        Diagram { layout, routing, scene, view: Some(view), names: sh }
     }
 
     /// 絞った図の Scene。
@@ -639,23 +653,18 @@ pub fn from_netlist(netlist: Netlist, options: Options) -> Schematic {
 }
 
 /// `from_netlist` に、flatten 前の設計の情報（`netlist_and_design_from_json` が返す）を持たせる。
-pub fn from_netlist_with_design(mut netlist: Netlist, options: Options, design: DesignInfo) -> Schematic {
+pub fn from_netlist_with_design(
+    mut netlist: Netlist,
+    options: Options,
+    design: DesignInfo,
+) -> Schematic {
     let names = NetNames::new(&netlist);
     name_fsm_inputs(&mut netlist, &names);
     let analysis = analysis::analyze(&netlist);
     let index = select::SelectIndex::new(&netlist, &analysis);
     let lanes = layout::place(&netlist, &analysis, &options.order).lanes;
     let lane_root = analysis::lane_root(&netlist);
-    Schematic {
-        netlist,
-        analysis,
-        options,
-        index,
-        names,
-        lanes,
-        lane_root,
-        design,
-    }
+    Schematic { netlist, analysis, options, index, names, lanes, lane_root, design }
 }
 
 /// FSM の入力のうち、名前が決まらなかったもの（`in0`・`in3`）に、その入力をつないでいるネットの名前（`NetNames::name`。
@@ -744,7 +753,8 @@ mod scope_tests {
 
     #[test]
     fn top_owned_parts_do_not_stop_names_from_being_shortened() {
-        let nl = Netlist::new("t", vec![node("u_a.u_b"), node("u_a.u_c"), node(netlist::TOP_OWNER)]);
+        let nl =
+            Netlist::new("t", vec![node("u_a.u_b"), node("u_a.u_c"), node(netlist::TOP_OWNER)]);
         assert_eq!(common_owner_prefix(&nl), "u_a");
         let only_top = Netlist::new("t", vec![node(netlist::TOP_OWNER)]);
         assert_eq!(common_owner_prefix(&only_top), "");

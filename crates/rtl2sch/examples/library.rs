@@ -22,10 +22,7 @@ fn run() -> Result<(), rtl2sch::Error> {
 
     // Yosys の場所は PATH か環境変数 RTL2SCH_YOSYS で見つける（`yosys: Some(パス)` で直接指してもよい）
     let frontend = YosysFrontend::default();
-    let options = Options {
-        top: top.clone(),
-        ..Options::default()
-    };
+    let options = Options { top: top.clone(), ..Options::default() };
     let schematic = build(&frontend, &[PathBuf::from(file)], options)?;
 
     // 段数表

@@ -25,7 +25,8 @@ fn by_name() -> Vec<PathBuf> {
 #[test]
 fn packages_come_first_in_their_original_order() {
     let o = packages_first(&by_name(), None);
-    let names: Vec<_> = o.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    let names: Vec<_> =
+        o.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
     assert_eq!(names, ["y_pkg.sv", "z_pkg.sv", "a_use.sv"]);
 }
 
@@ -34,7 +35,8 @@ fn name_ordered_input_with_late_packages_goes_through_yosys() {
     if !have_yosys() {
         return;
     }
-    let nl = YosysFrontend::default().netlist(&by_name(), "a_use").expect("パッケージを先に読めば通る");
+    let nl =
+        YosysFrontend::default().netlist(&by_name(), "a_use").expect("パッケージを先に読めば通る");
     let q = nl.nodes.iter().find(|n| n.name == "q").expect("FF q");
     // WIDTH = 8
     assert_eq!(q.outs[0].bits.len(), 8);
@@ -46,7 +48,8 @@ fn work_dir_with_relative_paths_is_also_reordered() {
         return;
     }
     let fe = YosysFrontend { work_dir: Some(dir()), ..Default::default() };
-    let files: Vec<PathBuf> = ["a_use.sv", "y_pkg.sv", "z_pkg.sv"].iter().map(PathBuf::from).collect();
+    let files: Vec<PathBuf> =
+        ["a_use.sv", "y_pkg.sv", "z_pkg.sv"].iter().map(PathBuf::from).collect();
     fe.netlist(&files, "a_use").expect("相対パスでも順を直せる");
 }
 
@@ -70,7 +73,8 @@ fn define_file_before_the_package_goes_through_yosys() {
         return;
     }
     let nl = YosysFrontend::default().netlist(&define_files(), "top").expect("元の順のまま通る");
-    let o = nl.nodes.iter().find(|n| n.outs.iter().any(|p| p.bits.len() == 8)).expect("8 ビットの FF");
+    let o =
+        nl.nodes.iter().find(|n| n.outs.iter().any(|p| p.bits.len() == 8)).expect("8 ビットの FF");
     assert_eq!(o.outs[0].bits.len(), 8);
 }
 

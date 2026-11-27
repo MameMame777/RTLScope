@@ -88,7 +88,10 @@ pub struct DocOptions<'a> {
 pub fn build_document(sch: &Schematic, rules: &Rules, opts: &DocOptions<'_>) -> Document {
     // 設計書の図は、題と凡例つき・機能の並びは rules のもの。違うときだけ複製する（解析はやり直さない）
     let owned;
-    let sch = if sch.options.order != rules.lanes.order || sch.options.bare || sch.options.title.is_some() {
+    let sch = if sch.options.order != rules.lanes.order
+        || sch.options.bare
+        || sch.options.title.is_some()
+    {
         let mut s = sch.with_order(&rules.lanes.order);
         s.options.title = None;
         s.options.bare = false;
@@ -121,12 +124,16 @@ pub fn build_document(sch: &Schematic, rules: &Rules, opts: &DocOptions<'_>) -> 
         match sch.diagram_of_lanes(std::slice::from_ref(l), &draw) {
             Ok(d) => {
                 let path = format!("img/{stem}.svg");
-                figures.push(OutFile { path: path.clone(), content: rtl2sch::render::svg::render(&d.scene) });
+                figures.push(OutFile {
+                    path: path.clone(),
+                    content: rtl2sch::render::svg::render(&d.scene),
+                });
                 lane_fig.push(Some(path));
                 lane_names.push(d.shortener().clone());
             }
             Err(e) => {
-                warnings.push(format!("機能 {l} の回路図を作れなかった: {}", no_paths(&e.to_string())));
+                warnings
+                    .push(format!("機能 {l} の回路図を作れなかった: {}", no_paths(&e.to_string())));
                 lane_fig.push(None);
                 lane_names.push(Shortener::identity());
             }
@@ -134,7 +141,8 @@ pub fn build_document(sch: &Schematic, rules: &Rules, opts: &DocOptions<'_>) -> 
     }
 
     // ---- 状態遷移図
-    let fsm_nodes: Vec<NodeId> = (0..cx.nl.nodes.len()).filter(|&i| cx.node(i).fsm_info.is_some()).collect();
+    let fsm_nodes: Vec<NodeId> =
+        (0..cx.nl.nodes.len()).filter(|&i| cx.node(i).fsm_info.is_some()).collect();
     let dot_tool: Option<PathBuf> = match &opts.dot {
         DotMode::Auto => fsm::locate_dot(),
         DotMode::Off => None,
@@ -164,11 +172,17 @@ pub fn build_document(sch: &Schematic, rules: &Rules, opts: &DocOptions<'_>) -> 
             let results: Vec<Result<String, fsm::DotError>> = std::thread::scope(|s| {
                 let handles: Vec<_> = chunk
                     .iter()
-                    .map(|(_, _, _, text)| s.spawn(move || fsm::render_svg_with(tool, text, timeout)))
+                    .map(|(_, _, _, text)| {
+                        s.spawn(move || fsm::render_svg_with(tool, text, timeout))
+                    })
                     .collect();
                 handles
                     .into_iter()
-                    .map(|h| h.join().unwrap_or_else(|_| Err(fsm::DotError::Io(std::io::Error::other("dot のスレッドが落ちた")))))
+                    .map(|h| {
+                        h.join().unwrap_or_else(|_| {
+                            Err(fsm::DotError::Io(std::io::Error::other("dot のスレッドが落ちた")))
+                        })
+                    })
                     .collect()
             });
             for ((id, stem, name, _), r) in chunk.iter().zip(results) {
@@ -178,14 +192,19 @@ pub fn build_document(sch: &Schematic, rules: &Rules, opts: &DocOptions<'_>) -> 
                         figures.push(OutFile { path: path.clone(), content: svg });
                         fsm_fig.insert(*id, path);
                     }
-                    Err(e) => warnings.push(format!("状態遷移図 {name} を SVG にできなかった（表だけにした）: {}", dot_message(&e))),
+                    Err(e) => warnings.push(format!(
+                        "状態遷移図 {name} を SVG にできなかった（表だけにした）: {}",
+                        dot_message(&e)
+                    )),
                 }
             }
         }
     }
 
     // 図の旗に書かれた自動の名前も、「自動命名」に数える
-    cx.note_auto_names_in(figures.iter().filter(|f| f.path.ends_with(".svg")).map(|f| f.content.as_str()));
+    cx.note_auto_names_in(
+        figures.iter().filter(|f| f.path.ends_with(".svg")).map(|f| f.content.as_str()),
+    );
 
     // ---- 設計意図
     let mut keys: Vec<String> = vec!["全体".to_string()];
@@ -257,12 +276,21 @@ impl PathScrub {
         for f in files {
             let abs = std::path::absolute(f).unwrap_or_else(|_| f.clone());
             let shown = match base_abs.as_ref().and_then(|b| abs.strip_prefix(b).ok()) {
-                Some(rel) => rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/"),
+                Some(rel) => rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/"),
                 None => file_label(f),
             };
             for form in [f.as_path(), abs.as_path()] {
                 let raw = form.to_string_lossy().into_owned();
-                for v in [raw.clone(), raw.replace('\\', "/"), raw.replace('/', "\\"), raw.replace('\\', "\\\\")] {
+                for v in [
+                    raw.clone(),
+                    raw.replace('\\', "/"),
+                    raw.replace('/', "\\"),
+                    raw.replace('\\', "\\\\"),
+                ] {
                     if v != shown && !pairs.iter().any(|(a, _)| *a == v) {
                         pairs.push((v, shown.clone()));
                     }
@@ -293,7 +321,10 @@ fn no_paths(s: &str) -> String {
     const EDGE: &[char] = &['"', '\'', '`', '(', ')', '（', '）', ',', '、', ';', ':'];
     let is_abs = |w: &str| {
         let b = w.as_bytes();
-        let drive = b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/');
+        let drive = b.len() > 2
+            && b[0].is_ascii_alphabetic()
+            && b[1] == b':'
+            && (b[2] == b'\\' || b[2] == b'/');
         drive || w.starts_with("\\\\") || (w.starts_with('/') && w[1..].contains('/'))
     };
     let mut out = String::with_capacity(s.len());
@@ -327,7 +358,9 @@ fn no_paths(s: &str) -> String {
 fn dot_message(e: &fsm::DotError) -> String {
     match e {
         fsm::DotError::NotFound { .. } => "dot が見つからない".to_string(),
-        fsm::DotError::Spawn { source, .. } => format!("dot を起動できない: {}", no_paths(&source.to_string())),
+        fsm::DotError::Spawn { source, .. } => {
+            format!("dot を起動できない: {}", no_paths(&source.to_string()))
+        }
         other => no_paths(&other.to_string()),
     }
 }
@@ -483,7 +516,10 @@ impl Builder<'_, '_> {
         let lanes = &cx.lanes;
         let mut ch: BTreeMap<Chapter, String> = BTreeMap::new();
 
-        ch.insert(Chapter::IntentOverall, format!("## 設計意図（全体）\n\n{}\n", self.intent.get("全体")));
+        ch.insert(
+            Chapter::IntentOverall,
+            format!("## 設計意図（全体）\n\n{}\n", self.intent.get("全体")),
+        );
         ch.insert(Chapter::Interface, self.interface());
         ch.insert(Chapter::Overview, self.overview());
         ch.insert(Chapter::Functions, self.functions());
@@ -514,29 +550,45 @@ impl Builder<'_, '_> {
             .nodes
             .iter()
             .filter_map(|n| match &n.op {
-                Some(rtl2sch::netlist::CellOp::Other(t)) if !t.contains("dlatch") => Some(t.clone()),
+                Some(rtl2sch::netlist::CellOp::Other(t)) if !t.contains("dlatch") => {
+                    Some(t.clone())
+                }
                 _ => None,
             })
             .collect();
         if !odd.is_empty() {
-            warnings.push(format!("記号なしのセル: {}", odd.into_iter().collect::<Vec<_>>().join(", ")));
+            warnings.push(format!(
+                "記号なしのセル: {}",
+                odd.into_iter().collect::<Vec<_>>().join(", ")
+            ));
         }
         let auto = squeeze(cx.used_auto_names());
         if !auto.is_empty() {
             info.push(format!("自動命名: {}", limited(&auto, LIST_MAX)));
         }
-        let loops = squeeze((0..nl.nodes.len()).filter(|&i| an.looped[i]).map(|i| nl.nodes[i].name.clone()));
+        let loops = squeeze(
+            (0..nl.nodes.len()).filter(|&i| an.looped[i]).map(|i| nl.nodes[i].name.clone()),
+        );
         if !loops.is_empty() {
             info.push(format!("ループ（1段扱い）: {}", limited(&loops, LIST_MAX)));
         }
-        let mems = squeeze(nl.nodes.iter().filter(|n| n.kind == NodeKind::Mem).map(|n| n.name.clone()));
+        let mems =
+            squeeze(nl.nodes.iter().filter(|n| n.kind == NodeKind::Mem).map(|n| n.name.clone()));
         if !mems.is_empty() {
-            info.push(format!("メモリは語単位（語内のビットを区別しない）: {}", limited(&mems, LIST_MAX)));
+            info.push(format!(
+                "メモリは語単位（語内のビットを区別しない）: {}",
+                limited(&mems, LIST_MAX)
+            ));
         }
         if self.rules.document.warn_missing_intent {
             // 節の名前は書かれた順のまま（機能の並びに意味があるので、並べ替えない）
-            let miss: Vec<String> =
-                self.intent.sections.iter().filter(|(_, v)| v.trim() == UNWRITTEN).map(|(k, _)| k.clone()).collect();
+            let miss: Vec<String> = self
+                .intent
+                .sections
+                .iter()
+                .filter(|(_, v)| v.trim() == UNWRITTEN)
+                .map(|(k, _)| k.clone())
+                .collect();
             if !miss.is_empty() {
                 warnings.push(format!("意図未記入（{intent_path}）: {}", limited(&miss, LIST_MAX)));
             }
@@ -547,13 +599,8 @@ impl Builder<'_, '_> {
                     .to_string(),
             );
         }
-        let stray: Vec<&str> = self
-            .intent
-            .sections
-            .keys()
-            .filter(|k| !keys.contains(k))
-            .map(String::as_str)
-            .collect();
+        let stray: Vec<&str> =
+            self.intent.sections.keys().filter(|k| !keys.contains(k)).map(String::as_str).collect();
         if !stray.is_empty() {
             warnings.push(format!("意図があるが機能が無い（{intent_path}）: {}", stray.join(", ")));
         }
@@ -592,11 +639,7 @@ impl Builder<'_, '_> {
         } else {
             format!(
                 "{} ／ ",
-                files
-                    .iter()
-                    .map(|f| esc(&file_label(f)))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                files.iter().map(|f| esc(&file_label(f))).collect::<Vec<_>>().join(", ")
             )
         };
         let head = format!(
@@ -609,7 +652,11 @@ impl Builder<'_, '_> {
         );
         let chapters = &self.rules.document.chapters;
         let toc = chapters.iter().map(|c| c.title()).collect::<Vec<_>>().join(" ／ ");
-        let body = chapters.iter().filter_map(|c| ch.get(c).map(String::as_str)).collect::<Vec<_>>().join("\n");
+        let body = chapters
+            .iter()
+            .filter_map(|c| ch.get(c).map(String::as_str))
+            .collect::<Vec<_>>()
+            .join("\n");
         format!("{head}{toc}\n\n{body}")
     }
 
@@ -618,8 +665,9 @@ impl Builder<'_, '_> {
     fn interface(&self) -> String {
         let cx = self.cx;
         let nl = cx.nl;
-        let ports: Vec<NodeId> =
-            (0..nl.nodes.len()).filter(|&i| matches!(nl.nodes[i].kind, NodeKind::In | NodeKind::Out)).collect();
+        let ports: Vec<NodeId> = (0..nl.nodes.len())
+            .filter(|&i| matches!(nl.nodes[i].kind, NodeKind::In | NodeKind::Out))
+            .collect();
         // 束：同じ接頭辞（最初の `_` まで）のポート。接頭辞の昇順
         let mut groups: Vec<(String, Vec<NodeId>)> = Vec::new();
         if self.rules.interface.bundle_by_prefix {
@@ -630,7 +678,8 @@ impl Builder<'_, '_> {
                 pref.entry(p.to_string()).or_default().push(id);
             }
             for (p, ns) in pref {
-                if ns.len() >= self.rules.interface.min_bundle && nl.nodes[ns[0]].name.contains('_') {
+                if ns.len() >= self.rules.interface.min_bundle && nl.nodes[ns[0]].name.contains('_')
+                {
                     groups.push((format!("{}_*", esc(&p)), ns));
                 } else {
                     for id in ns {
@@ -681,8 +730,9 @@ impl Builder<'_, '_> {
         let nl = cx.nl;
         let mut rows: Vec<Vec<String>> = Vec::new();
         for (i, l) in cx.lanes.iter().enumerate() {
-            let ffs: Vec<NodeId> =
-                (0..nl.nodes.len()).filter(|&id| cx.lane_of[id] == Some(i) && nl.nodes[id].kind.is_state()).collect();
+            let ffs: Vec<NodeId> = (0..nl.nodes.len())
+                .filter(|&id| cx.lane_of[id] == Some(i) && nl.nodes[id].kind.is_state())
+                .collect();
             let ss: Vec<u32> = ffs.iter().map(|&id| cx.an.stage[id]).collect();
             let mut kinds: Vec<&str> = Vec::new();
             if ffs.iter().any(|&id| nl.nodes[id].kind == NodeKind::Fsm) {
@@ -691,7 +741,11 @@ impl Builder<'_, '_> {
             if ffs.iter().any(|&id| nl.nodes[id].kind == NodeKind::Mem) {
                 kinds.push("RAM");
             }
-            let bits: usize = ffs.iter().filter(|&&id| nl.nodes[id].kind != NodeKind::Fsm).map(|&id| self.width_of(id)).sum();
+            let bits: usize = ffs
+                .iter()
+                .filter(|&&id| nl.nodes[id].kind != NodeKind::Fsm)
+                .map(|&id| self.width_of(id))
+                .sum();
             rows.push(vec![
                 esc(l),
                 ffs.len().to_string(),
@@ -715,7 +769,8 @@ impl Builder<'_, '_> {
     fn crossings(&self) -> Vec<Crossing> {
         let cx = self.cx;
         let nl = cx.nl;
-        let mut crossing: Vec<Crossing> = (0..cx.lanes.len()).map(|_| Crossing::default()).collect();
+        let mut crossing: Vec<Crossing> =
+            (0..cx.lanes.len()).map(|_| Crossing::default()).collect();
         let ext = cx.lanes.len() + 1; // 「外部出力」の並び
         for (id, n) in nl.nodes.iter().enumerate() {
             let Some(l) = cx.lane_of[id] else { continue };
@@ -724,11 +779,15 @@ impl Builder<'_, '_> {
             }
             for f in cx.trace(id, None, Stop::Named { lane: Some(l), cross_only: true }) {
                 let sl = self.sender(f.node);
-                if sl == Sender::Lane(l) || (cx.node(f.node).kind == NodeKind::In && n.kind == NodeKind::Out) {
+                if sl == Sender::Lane(l)
+                    || (cx.node(f.node).kind == NodeKind::In && n.kind == NodeKind::Out)
+                {
                     continue;
                 }
                 let nm = cx.name(&f);
-                let add = |m: &mut BTreeMap<(usize, String), (bool, bool, String)>, rank: usize, other: String| {
+                let add = |m: &mut BTreeMap<(usize, String), (bool, bool, String)>,
+                           rank: usize,
+                           other: String| {
                     let e = m.entry((rank, nm.clone())).or_insert((false, false, other));
                     if f.data {
                         e.0 = true;
@@ -742,7 +801,11 @@ impl Builder<'_, '_> {
                 }
             }
             if n.kind == NodeKind::Out {
-                let e = crossing[l].outs.entry((ext, n.name.clone())).or_insert((false, false, "外部出力".to_string()));
+                let e = crossing[l].outs.entry((ext, n.name.clone())).or_insert((
+                    false,
+                    false,
+                    "外部出力".to_string(),
+                ));
                 e.0 = true;
             }
         }
@@ -788,7 +851,9 @@ impl Builder<'_, '_> {
     fn kind_text(&self, id: NodeId) -> String {
         let n = self.cx.node(id);
         match n.kind {
-            NodeKind::Fsm => format!("FSM（{}状態）", n.fsm_info.as_ref().map_or(0, |f| f.states.len())),
+            NodeKind::Fsm => {
+                format!("FSM（{}状態）", n.fsm_info.as_ref().map_or(0, |f| f.states.len()))
+            }
             NodeKind::Mem => {
                 let m = n.mem.as_ref();
                 format!(
@@ -825,7 +890,9 @@ impl Builder<'_, '_> {
                     }
                     .to_string(),
                     p.width.to_string(),
-                    inst.connections.get(&p.name).map_or_else(|| "（未接続）".to_string(), |c| esc(c)),
+                    inst.connections
+                        .get(&p.name)
+                        .map_or_else(|| "（未接続）".to_string(), |c| esc(c)),
                     esc(cm.and_then(|c| c.get(&p.name)).map_or("", String::as_str)),
                 ]
             })
@@ -834,7 +901,10 @@ impl Builder<'_, '_> {
             Some(url) => format!("[{}]({url})", esc(&module.base_name)),
             None => esc(&module.base_name),
         };
-        format!("**ポート**（module {name}）\n\n{}\n", md_table(&["ポート", "向き", "幅", "接続", "説明"], &rows))
+        format!(
+            "**ポート**（module {name}）\n\n{}\n",
+            md_table(&["ポート", "向き", "幅", "接続", "説明"], &rows)
+        )
     }
 
     fn functions(&self) -> String {
@@ -845,9 +915,12 @@ impl Builder<'_, '_> {
         for (i, l) in cx.lanes.iter().enumerate() {
             // この章の表の名前は、この章の図と同じ（図の旗・FF の上の名前と同じ決め方）
             let names = &self.lane_names[i];
-            let mut ffs: Vec<NodeId> =
-                (0..nl.nodes.len()).filter(|&id| cx.lane_of[id] == Some(i) && nl.nodes[id].kind.is_state()).collect();
-            ffs.sort_by(|&a, &b| (cx.an.stage[a], &nl.nodes[a].name).cmp(&(cx.an.stage[b], &nl.nodes[b].name)));
+            let mut ffs: Vec<NodeId> = (0..nl.nodes.len())
+                .filter(|&id| cx.lane_of[id] == Some(i) && nl.nodes[id].kind.is_state())
+                .collect();
+            ffs.sort_by(|&a, &b| {
+                (cx.an.stage[a], &nl.nodes[a].name).cmp(&(cx.an.stage[b], &nl.nodes[b].name))
+            });
             let frows: Vec<Vec<String>> = ffs
                 .iter()
                 .map(|&id| {
@@ -858,17 +931,24 @@ impl Builder<'_, '_> {
                         self.width_of(id).to_string(),
                         cx.an.stage[id].to_string(),
                         self.reset_text(id),
-                        if n.kind == NodeKind::Fsm { "-".to_string() } else { self.ce_text(id, names) },
+                        if n.kind == NodeKind::Fsm {
+                            "-".to_string()
+                        } else {
+                            self.ce_text(id, names)
+                        },
                         if cx.an.looped[id] { "⟲" } else { "" }.to_string(),
                     ]
                 })
                 .collect();
             let c = &crossing[i];
-            let cross_rows = |m: &BTreeMap<(usize, String), (bool, bool, String)>| -> Vec<Vec<String>> {
-                m.iter()
-                    .map(|((_, nm), (d, k, other))| vec![esc(&names.apply(nm)), esc(other), kinds_text(*d, *k)])
-                    .collect()
-            };
+            let cross_rows =
+                |m: &BTreeMap<(usize, String), (bool, bool, String)>| -> Vec<Vec<String>> {
+                    m.iter()
+                        .map(|((_, nm), (d, k, other))| {
+                            vec![esc(&names.apply(nm)), esc(other), kinds_text(*d, *k)]
+                        })
+                        .collect()
+                };
             let (in_rows, out_rows) = (cross_rows(&c.ins), cross_rows(&c.outs));
             let fig = match &self.lane_fig[i] {
                 Some(p) => format!("![{} の回路図]({p})\n\n", esc(l)),
@@ -929,7 +1009,8 @@ impl Builder<'_, '_> {
         };
         let ff_src: Vec<Vec<NodeId>> = ffs.iter().map(|&f| data_src(f)).collect();
         let out_src: Vec<Vec<NodeId>> = outs.iter().map(|&o| data_src(o)).collect();
-        let inc: Vec<i32> = ffs.iter().map(|&f| if nl.nodes[f].sync_read() { 2 } else { 1 }).collect();
+        let inc: Vec<i32> =
+            ffs.iter().map(|&f| if nl.nodes[f].sync_read() { 2 } else { 1 }).collect();
         let mut rows: Vec<(String, String, i64)> = Vec::new();
         for c0 in (0..ins.len()).step_by(CHUNK) {
             let w = CHUNK.min(ins.len() - c0);
@@ -972,20 +1053,33 @@ impl Builder<'_, '_> {
                 }
                 for (j, &b) in best.iter().enumerate() {
                     if b >= 0 {
-                        rows.push((nl.nodes[ins[c0 + j]].name.clone(), nl.nodes[o].name.clone(), i64::from(b)));
+                        rows.push((
+                            nl.nodes[ins[c0 + j]].name.clone(),
+                            nl.nodes[o].name.clone(),
+                            i64::from(b),
+                        ));
                     }
                 }
             }
         }
         rows.sort_by(|a, b| (&a.1, &a.0).cmp(&(&b.1, &b.0)));
         let reached: BTreeSet<&str> = rows.iter().map(|r| r.1.as_str()).collect();
-        let no_path: Vec<String> =
-            squeeze(outs.iter().map(|&o| nl.nodes[o].name.as_str()).filter(|o| !reached.contains(o)).map(str::to_string));
-        let trows: Vec<Vec<String>> = rows.iter().map(|(a, b, c)| vec![esc(a), esc(b), c.to_string()]).collect();
+        let no_path: Vec<String> = squeeze(
+            outs.iter()
+                .map(|&o| nl.nodes[o].name.as_str())
+                .filter(|o| !reached.contains(o))
+                .map(str::to_string),
+        );
+        let trows: Vec<Vec<String>> =
+            rows.iter().map(|(a, b, c)| vec![esc(a), esc(b), c.to_string()]).collect();
         format!(
             "## レイテンシ\n\n{}{}",
             md_table(&["入力", "出力", "サイクル"], &trows),
-            if no_path.is_empty() { String::new() } else { format!("\nデータ経路なし: {}\n", esc(&limited(&no_path, LIST_MAX))) }
+            if no_path.is_empty() {
+                String::new()
+            } else {
+                format!("\nデータ経路なし: {}\n", esc(&limited(&no_path, LIST_MAX)))
+            }
         )
     }
 
@@ -993,7 +1087,8 @@ impl Builder<'_, '_> {
 
     fn fsm(&self) -> String {
         let cx = self.cx;
-        let fsms: Vec<NodeId> = (0..cx.nl.nodes.len()).filter(|&i| cx.node(i).fsm_info.is_some()).collect();
+        let fsms: Vec<NodeId> =
+            (0..cx.nl.nodes.len()).filter(|&i| cx.node(i).fsm_info.is_some()).collect();
         if fsms.is_empty() {
             return "## 状態遷移\n\nなし\n".to_string();
         }
@@ -1037,8 +1132,11 @@ impl Builder<'_, '_> {
                 continue;
             }
             for pin in &n.ins {
-                let found: Vec<Found> =
-                    cx.trace(id, Some(&[pin.name.as_str()]), Stop::Named { lane: Some(l), cross_only: true });
+                let found: Vec<Found> = cx.trace(
+                    id,
+                    Some(&[pin.name.as_str()]),
+                    Stop::Named { lane: Some(l), cross_only: true },
+                );
                 for f in found {
                     let sl = self.sender(f.node);
                     if f.data || sl == Sender::Lane(l) {
@@ -1056,7 +1154,9 @@ impl Builder<'_, '_> {
                         format!("{}（MUX選択）", pin.label)
                     };
                     let key: Key = (l, sig.clone(), self.rank(sl), plab.clone());
-                    let e = rows.entry(key).or_insert_with(|| (BTreeSet::new(), u32::MAX, self.sender_name(sl), plab));
+                    let e = rows
+                        .entry(key)
+                        .or_insert_with(|| (BTreeSet::new(), u32::MAX, self.sender_name(sl), plab));
                     e.0.insert(n.name.clone());
                     e.1 = e.1.min(cx.an.stage[id]);
                 }
@@ -1081,7 +1181,10 @@ impl Builder<'_, '_> {
                 ]
             })
             .collect();
-        format!("## 機能をまたぐ制御\n\n{}", md_table(&["信号", "送り元", "受け側", "ピン", "記憶素子"], &trows))
+        format!(
+            "## 機能をまたぐ制御\n\n{}",
+            md_table(&["信号", "送り元", "受け側", "ピン", "記憶素子"], &trows)
+        )
     }
 }
 
@@ -1123,7 +1226,9 @@ fn fsm_rows(f: &fsm::FsmInfo) -> Vec<Vec<String>> {
                 match tri {
                     fsm::Tri::One => Some(esc(&name)),
                     // 式（`a==3'd1` など）の否定は、かっこでくくる（`!a==3'd1` は読み違える）
-                    fsm::Tri::Zero if name.contains(['=', '<', '>', '&', '|']) && !name.starts_with('(') => {
+                    fsm::Tri::Zero
+                        if name.contains(['=', '<', '>', '&', '|']) && !name.starts_with('(') =>
+                    {
                         Some(format!("!({})", esc(&name)))
                     }
                     fsm::Tri::Zero => Some(format!("!{}", esc(&name))),
@@ -1131,7 +1236,11 @@ fn fsm_rows(f: &fsm::FsmInfo) -> Vec<Vec<String>> {
                 }
             })
             .collect();
-        merged.entry((t.from, t.to)).or_default().push(if terms.is_empty() { "常に".to_string() } else { terms.join(" & ") });
+        merged.entry((t.from, t.to)).or_default().push(if terms.is_empty() {
+            "常に".to_string()
+        } else {
+            terms.join(" & ")
+        });
     }
     merged
         .into_iter()

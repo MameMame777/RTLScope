@@ -1462,9 +1462,12 @@ fn common_folder(paths: &[PathBuf]) -> PathBuf {
         let dir = p.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
         common = Some(match common {
             None => dir,
-            Some(c) => {
-                c.components().zip(dir.components()).take_while(|(a, b)| a == b).map(|(a, _)| a).collect()
-            }
+            Some(c) => c
+                .components()
+                .zip(dir.components())
+                .take_while(|(a, b)| a == b)
+                .map(|(a, _)| a)
+                .collect(),
         });
     }
     common.unwrap_or_default()

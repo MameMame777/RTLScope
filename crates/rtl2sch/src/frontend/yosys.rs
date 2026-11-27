@@ -13,8 +13,8 @@ mod pre;
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::Duration;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use super::Frontend;
 use crate::Error;
@@ -114,10 +114,7 @@ fn quote(p: &Path) -> String {
 /// `\名前 ` の形で、名前の中に空白がある）。引用して渡せば通せるが、Yosys の引用の中の `\` の扱いを確かめられていないので、
 /// 安全側に倒して断っている。
 pub fn validate_top(top: &str) -> Result<(), Error> {
-    let bad = |reason: &str| Error::InvalidTop {
-        top: top.to_string(),
-        reason: reason.to_string(),
-    };
+    let bad = |reason: &str| Error::InvalidTop { top: top.to_string(), reason: reason.to_string() };
     if top.is_empty() {
         return Err(bad("空です"));
     }
@@ -165,7 +162,11 @@ pub fn validate_include_dir(p: &Path) -> Result<(), Error> {
             path: p.to_path_buf(),
             reason: format!(
                 "include のフォルダに {} を含む（Yosys の -I は引用符つきの名前を受けないので、空白や `;` `#` `'` を含むフォルダは渡せない）",
-                if c.is_whitespace() { format!("空白（U+{:04X}）", c as u32) } else { format!("`{c}`") }
+                if c.is_whitespace() {
+                    format!("空白（U+{:04X}）", c as u32)
+                } else {
+                    format!("`{c}`")
+                }
             ),
         });
     }
@@ -195,16 +196,16 @@ pub fn locate_or_error(explicit: Option<&Path>) -> Result<PathBuf, Error> {
             path: PathBuf::from(named),
         });
     }
-    find_in_path("yosys")
-        .or_else(|| find_in_path("yowasp-yosys"))
-        .ok_or_else(|| Error::YosysNotFound {
+    find_in_path("yosys").or_else(|| find_in_path("yowasp-yosys")).ok_or_else(|| {
+        Error::YosysNotFound {
             searched: vec![
                 "--yosys（指定なし）".to_string(),
                 "環境変数 RTL2SCH_YOSYS（未設定）".to_string(),
                 "PATH の yosys".to_string(),
                 "PATH の yowasp-yosys".to_string(),
             ],
-        })
+        }
+    })
 }
 
 /// Yosys を起動して JSON を作り、ネットリストにするフロントエンド。
@@ -246,9 +247,7 @@ impl YosysFrontend {
             None => f.to_path_buf(),
         };
         if let Some(missing) = files.iter().find(|f| !from_work(f).is_file()) {
-            return Err(Error::InputNotFound {
-                path: missing.clone(),
-            });
+            return Err(Error::InputNotFound { path: missing.clone() });
         }
         // スクリプトに入る文字列は、起動の前に全部確かめる（`;` や改行を含む名前から、別のコマンドが走るのを防ぐ）
         validate_top(top)?;
@@ -264,10 +263,8 @@ impl YosysFrontend {
         validate_path(json)?;
         let tool = locate_or_error(self.yosys.as_deref())?;
         if let Some(dir) = json.parent().filter(|d| !d.as_os_str().is_empty()) {
-            std::fs::create_dir_all(dir).map_err(|source| Error::Io {
-                path: dir.to_path_buf(),
-                source,
-            })?;
+            std::fs::create_dir_all(dir)
+                .map_err(|source| Error::Io { path: dir.to_path_buf(), source })?;
         }
         // `package` を宣言するファイルを先に読ませる（`import` のあるファイルが先だと Yosys が落ちる）
         let files = &packages_first(files, self.work_dir.as_deref());
@@ -278,13 +275,10 @@ impl YosysFrontend {
         }
         cmd.arg("-q").arg("-p").arg(&script).stdin(Stdio::null());
         let output = output_with_timeout(&mut cmd, self.timeout).map_err(|e| match e {
-            RunError::Spawn(source) => Error::YosysSpawn {
-                tool: tool.clone(),
-                source,
-            },
-            RunError::Timeout => Error::YosysTimeout {
-                secs: self.timeout.map_or(0, |t| t.as_secs()),
-            },
+            RunError::Spawn(source) => Error::YosysSpawn { tool: tool.clone(), source },
+            RunError::Timeout => {
+                Error::YosysTimeout { secs: self.timeout.map_or(0, |t| t.as_secs()) }
+            }
         })?;
         if !output.status.success() {
             let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -298,11 +292,7 @@ impl YosysFrontend {
                     found: module_names(&tool, files, json, self)?,
                 });
             }
-            return Err(Error::YosysFailed {
-                status: output.status.to_string(),
-                stdout,
-                stderr,
-            });
+            return Err(Error::YosysFailed { status: output.status.to_string(), stdout, stderr });
         }
         Ok(())
     }
@@ -313,7 +303,11 @@ impl Frontend for YosysFrontend {
         self.netlist_with_design(files, top).map(|(nl, _)| nl)
     }
 
-    fn netlist_with_design(&self, files: &[PathBuf], top: &str) -> Result<(Netlist, DesignInfo), Error> {
+    fn netlist_with_design(
+        &self,
+        files: &[PathBuf],
+        top: &str,
+    ) -> Result<(Netlist, DesignInfo), Error> {
         match &self.json_path {
             Some(json) => {
                 self.run(files, top, json)?;
@@ -340,7 +334,12 @@ impl Frontend for YosysFrontend {
 /// `--top` が無かったときの候補：Yosys に入力を読ませて（階層の解決の前で止める）、JSON のモジュール名を返す。
 /// 2 回目の Yosys が失敗したら、候補は空。
 /// 期限を過ぎたときだけ `Err`（`YosysTimeout`）。
-fn module_names(tool: &Path, files: &[PathBuf], json: &Path, fe: &YosysFrontend) -> Result<Vec<String>, Error> {
+fn module_names(
+    tool: &Path,
+    files: &[PathBuf],
+    json: &Path,
+    fe: &YosysFrontend,
+) -> Result<Vec<String>, Error> {
     let mut tmp = json.as_os_str().to_owned();
     tmp.push(".modules.json");
     let tmp = PathBuf::from(tmp);
@@ -355,9 +354,7 @@ fn module_names(tool: &Path, files: &[PathBuf], json: &Path, fe: &YosysFrontend)
     let ok = match output_with_timeout(&mut cmd, fe.timeout) {
         Ok(o) => o.status.success(),
         Err(RunError::Timeout) => {
-            return Err(Error::YosysTimeout {
-                secs: fe.timeout.map_or(0, |t| t.as_secs()),
-            });
+            return Err(Error::YosysTimeout { secs: fe.timeout.map_or(0, |t| t.as_secs()) });
         }
         Err(RunError::Spawn(_)) => false,
     };
@@ -365,12 +362,7 @@ fn module_names(tool: &Path, files: &[PathBuf], json: &Path, fe: &YosysFrontend)
         std::fs::read_to_string(&tmp)
             .ok()
             .and_then(|t| serde_json::from_str::<json::YosysJson>(&t).ok())
-            .map(|j| {
-                j.modules
-                    .keys()
-                    .map(|k| k.trim_start_matches('\\').to_string())
-                    .collect()
-            })
+            .map(|j| j.modules.keys().map(|k| k.trim_start_matches('\\').to_string()).collect())
             .unwrap_or_default()
     } else {
         Vec::new()
@@ -385,14 +377,14 @@ pub fn netlist_from_files(json: &Path, top: &str) -> Result<Netlist, Error> {
 }
 
 /// `netlist_from_files` に、flatten 前の設計の情報を添えたもの。
-pub fn netlist_and_design_from_files(json: &Path, top: &str) -> Result<(Netlist, DesignInfo), Error> {
+pub fn netlist_and_design_from_files(
+    json: &Path,
+    top: &str,
+) -> Result<(Netlist, DesignInfo), Error> {
     let mut pre_path = json.as_os_str().to_owned();
     pre_path.push(".pre");
     let read = |p: &Path| {
-        std::fs::read_to_string(p).map_err(|source| Error::Io {
-            path: p.to_path_buf(),
-            source,
-        })
+        std::fs::read_to_string(p).map_err(|source| Error::Io { path: p.to_path_buf(), source })
     };
     let main = read(json)?;
     let pre = read(Path::new(&pre_path))?;

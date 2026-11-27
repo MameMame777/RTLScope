@@ -11,19 +11,27 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rtl2sch::{Frontend, Options, Schematic, Selection, YosysFrontend, from_netlist, netlist_from_json};
+use rtl2sch::{
+    Frontend, Options, Schematic, Selection, YosysFrontend, from_netlist, netlist_from_json,
+};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
 fn read(rel: &str) -> String {
-    std::fs::read_to_string(fixtures().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}")).replace("\r\n", "\n")
+    std::fs::read_to_string(fixtures().join(rel))
+        .unwrap_or_else(|e| panic!("{rel}: {e}"))
+        .replace("\r\n", "\n")
 }
 
 fn from_json(name: &str, top: &str) -> Schematic {
-    let nl = netlist_from_json(&read(&format!("{name}.netlist.json")), &read(&format!("{name}.netlist.json.pre")), top)
-        .expect("fixture netlist");
+    let nl = netlist_from_json(
+        &read(&format!("{name}.netlist.json")),
+        &read(&format!("{name}.netlist.json.pre")),
+        top,
+    )
+    .expect("fixture netlist");
     from_netlist(nl, Options { top: top.to_string(), ..Options::default() })
 }
 
@@ -33,11 +41,22 @@ fn from_yosys(files: &[&str], top: &str) -> Option<Schematic> {
         return None;
     }
     let fe = YosysFrontend {
-        json_path: Some(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("rtl2sch-wrap").join(format!("{top}.netlist.json"))),
+        json_path: Some(
+            PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+                .join("rtl2sch-wrap")
+                .join(format!("{top}.netlist.json")),
+        ),
         ..Default::default()
     };
     let files: Vec<PathBuf> = files.iter().map(|f| fixtures().join(f)).collect();
-    Some(rtl2sch::build(&fe as &dyn Frontend, &files, Options { top: top.to_string(), ..Options::default() }).expect("yosys run"))
+    Some(
+        rtl2sch::build(
+            &fe as &dyn Frontend,
+            &files,
+            Options { top: top.to_string(), ..Options::default() },
+        )
+        .expect("yosys run"),
+    )
 }
 
 /// FF の名前 → (レーン, 段数)
@@ -52,7 +71,9 @@ fn assert_prefixed(orig: &Schematic, wrapped: &Schematic, prefix: &str, rest: us
     assert!(!o.is_empty());
     assert_eq!(w.len(), o.len() + rest, "FF の数が違う: {:?}", w.keys().collect::<Vec<_>>());
     for (name, (lane, stage)) in &o {
-        let (wl, ws) = w.get(&format!("{prefix}{name}")).unwrap_or_else(|| panic!("{prefix}{name} が無い: {:?}", w.keys().collect::<Vec<_>>()));
+        let (wl, ws) = w
+            .get(&format!("{prefix}{name}"))
+            .unwrap_or_else(|| panic!("{prefix}{name} が無い: {:?}", w.keys().collect::<Vec<_>>()));
         let want = if lane == "top" { "top".to_string() } else { format!("{prefix}{lane}") };
         assert_eq!(*wl, want, "{name} のレーン");
         assert_eq!(ws, stage, "{name} の段数");
@@ -167,7 +188,12 @@ fn yosys_wrapped_designs_follow_the_same_relation() {
     // w4 は包みに FF があるので下りない
     let w4 = from_yosys(&["axis_proc.sv", "wrap/w4.sv"], "w4").unwrap();
     assert_eq!(table(&w4)["m_tdata"].0, "top");
-    assert!(table(&w4).iter().filter(|(n, _)| n.starts_with("u_wrap.")).all(|(_, (l, _))| l == "u_wrap"));
+    assert!(
+        table(&w4)
+            .iter()
+            .filter(|(n, _)| n.starts_with("u_wrap."))
+            .all(|(_, (l, _))| l == "u_wrap")
+    );
     let flat = from_yosys(&["wrap/flat.sv"], "flat").unwrap();
     let w5 = from_yosys(&["wrap/flat.sv", "wrap/w5.sv"], "w5").unwrap();
     assert_prefixed(&flat, &w5, "u_wrap.", 0);

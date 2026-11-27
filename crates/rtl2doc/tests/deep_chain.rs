@@ -29,7 +29,11 @@ fn synthetic(chain: usize, ffs: usize) -> Netlist {
         let mut ff = Node::new(format!("$dff${f}"), NodeKind::Ff, format!("r{f}"));
         ff.ins.push(pin_in("D", vec![tail], PinKind::Data, "D"));
         ff.ins.push(pin_in("EN", vec![tail], PinKind::Control, "CE"));
-        ff.outs.push(OutPin { name: "Q".into(), bits: vec![Bit::Net(10_000_000 + f as u64)], label: None });
+        ff.outs.push(OutPin {
+            name: "Q".into(),
+            bits: vec![Bit::Net(10_000_000 + f as u64)],
+            label: None,
+        });
         nodes.push(ff);
         let mut out = Node::new(format!("out:o{f}"), NodeKind::Out, format!("o{f}"));
         out.ins.push(pin_in("A", vec![Bit::Net(10_000_000 + f as u64)], PinKind::Data, ""));
@@ -41,9 +45,14 @@ fn synthetic(chain: usize, ffs: usize) -> Netlist {
 #[test]
 fn deep_shared_chain_is_not_quadratic() {
     let (chain, ffs) = (4000, 1500);
-    let sch = from_netlist(synthetic(chain, ffs), Options { top: "deep".into(), ..Default::default() });
+    let sch =
+        from_netlist(synthetic(chain, ffs), Options { top: "deep".into(), ..Default::default() });
     let t = Instant::now();
-    let doc = build_document(&sch, &Rules::default(), &DocOptions { dot: DotMode::Off, ..Default::default() });
+    let doc = build_document(
+        &sch,
+        &Rules::default(),
+        &DocOptions { dot: DotMode::Off, ..Default::default() },
+    );
     let el = t.elapsed();
     assert!(doc.index_md.contains("## レイテンシ"));
     // 1500 × 4000 = 600 万回の訪問を数回するだけで済むこと（目安は 5 秒。デバッグビルドでも通る余裕を見てある）
@@ -106,16 +115,28 @@ fn prefix_dependent(ffs: usize, ins: usize, outs: usize) -> Netlist {
 fn prefix_dependence_with_many_inputs_is_fast_and_the_latency_is_right() {
     // 入力が 256 を超える（レイテンシの計算は入力ポートを 256 個ずつの組に分ける）
     let (ffs, ins, outs) = (150, 300, 3);
-    let sch = from_netlist(prefix_dependent(ffs, ins, outs), Options { top: "pref".into(), ..Default::default() });
+    let sch = from_netlist(
+        prefix_dependent(ffs, ins, outs),
+        Options { top: "pref".into(), ..Default::default() },
+    );
     let t = Instant::now();
-    let doc = build_document(&sch, &Rules::default(), &DocOptions { dot: DotMode::Off, ..Default::default() });
+    let doc = build_document(
+        &sch,
+        &Rules::default(),
+        &DocOptions { dot: DotMode::Off, ..Default::default() },
+    );
     let el = t.elapsed();
     assert!(el.as_secs_f64() < 20.0, "遅すぎる: {el:?}");
     eprintln!("prefix (FF {ffs}, 入力 {ins}): {el:?}");
     // どの入力から出力へも、通る FF は ffs 個（k 番目の FF は、前の FF の出力を通って 1 つずつ遅れる）
-    let latency = doc.index_md.split("## レイテンシ").nth(1).unwrap().split("\n## ").next().unwrap();
+    let latency =
+        doc.index_md.split("## レイテンシ").nth(1).unwrap().split("\n## ").next().unwrap();
     let rows: Vec<&str> = latency.lines().filter(|l| l.starts_with("| a")).collect();
     assert_eq!(rows.len(), ins * outs, "入力 × 出力の行");
-    assert!(rows.iter().all(|r| r.ends_with(&format!("| {ffs} |"))), "{:?}", rows.iter().find(|r| !r.ends_with(&format!("| {ffs} |"))));
+    assert!(
+        rows.iter().all(|r| r.ends_with(&format!("| {ffs} |"))),
+        "{:?}",
+        rows.iter().find(|r| !r.ends_with(&format!("| {ffs} |")))
+    );
     assert!(rows.contains(&"| a299 | o2 | 150 |"));
 }

@@ -75,7 +75,9 @@ impl Places {
 pub fn check_top(top: &str) -> anyhow::Result<()> {
     let bad = top.is_empty()
         || top.contains("..")
-        || top.chars().any(|c| matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control())
+        || top.chars().any(|c| {
+            matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control()
+        })
         || top.ends_with('.')
         || top.ends_with(' ')
         || top.starts_with(' ');
@@ -87,7 +89,9 @@ pub fn check_top(top: &str) -> anyhow::Result<()> {
 
 /// 読んだ設計の top の名前（特化される前の名前）
 pub fn top_of(read: &Read) -> anyhow::Result<String> {
-    let design = read.design.as_ref().ok_or_else(|| anyhow::anyhow!("設計を読めていない（top を選ぶか、読めなかった所を直す）"))?;
+    let design = read.design.as_ref().ok_or_else(|| {
+        anyhow::anyhow!("設計を読めていない（top を選ぶか、読めなかった所を直す）")
+    })?;
     let top = design.top_module().base_name.clone();
     check_top(&top)?;
     Ok(top)
@@ -140,16 +144,33 @@ impl Written {
 ///
 /// `dump`（波形）を添えると、仕様書の FSM を波形と突き合わせる。`built` に回路図があれば、Yosys を回し直さずにそれを使う。
 /// 設計が読めていない・top の名前が使えないときだけ `Err`
-pub fn write_both(project: &Project, tools: &Tools, dump: Option<&Path>, built: Option<&Built>) -> anyhow::Result<Written> {
+pub fn write_both(
+    project: &Project,
+    tools: &Tools,
+    dump: Option<&Path>,
+    built: Option<&Built>,
+) -> anyhow::Result<Written> {
     let top = top_of(project.read)?;
     let design = project.read.design.as_ref().expect("top_of で確かめた");
     let root = project.root;
     let places = Places::of(&top);
 
     // 1. 仕様書（書けなくても、設計書は作る）
-    let (spec, spec_problem) = match spec::write(design, root, &root.join(&places.spec_dir), Some(&root.join(&places.timing_dir)), dump) {
+    let (spec, spec_problem) = match spec::write(
+        design,
+        root,
+        &root.join(&places.spec_dir),
+        Some(&root.join(&places.timing_dir)),
+        dump,
+    ) {
         Ok(s) => (Some(s), None),
-        Err(e) => (None, Some(Problem::new(ProblemKind::Write, paths::scrub_root(&format!("仕様書を書けなかった（{e:#}）"), root)))),
+        Err(e) => (
+            None,
+            Some(Problem::new(
+                ProblemKind::Write,
+                paths::scrub_root(&format!("仕様書を書けなかった（{e:#}）"), root),
+            )),
+        ),
     };
 
     // 2. 回路図（無ければ Yosys を回す）
@@ -165,7 +186,8 @@ pub fn write_both(project: &Project, tools: &Tools, dump: Option<&Path>, built: 
             Err(f) => {
                 if let Some(log) = &f.yosys_log {
                     let at = format!("{}/{top}.yosys.log", places.design_dir);
-                    let put = std::fs::create_dir_all(root.join(&places.design_dir)).and_then(|_| std::fs::write(root.join(&at), log));
+                    let put = std::fs::create_dir_all(root.join(&places.design_dir))
+                        .and_then(|_| std::fs::write(root.join(&at), log));
                     if put.is_ok() {
                         yosys_log = Some(at);
                     }
@@ -176,9 +198,10 @@ pub fn write_both(project: &Project, tools: &Tools, dump: Option<&Path>, built: 
     };
 
     // 3. 設計書
-    let (output, problem) = match built.and_then(|b| design::write(design, b, root, &places, spec.as_ref())) {
-        Ok(o) => (Some(o), None),
-        Err(p) => (None, Some(p)),
-    };
+    let (output, problem) =
+        match built.and_then(|b| design::write(design, b, root, &places, spec.as_ref())) {
+            Ok(o) => (Some(o), None),
+            Err(p) => (None, Some(p)),
+        };
     Ok(Written { places, output, problem, yosys_log, spec, spec_problem })
 }

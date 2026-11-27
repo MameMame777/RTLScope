@@ -34,9 +34,12 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 pub use comments::{PortComments, read_sources};
-pub use doc::{Document, DocOptions, DotMode, OutFile, build_document};
+pub use doc::{DocOptions, Document, DotMode, OutFile, build_document};
 pub use intent::{Intent, UNWRITTEN, updated as updated_intent};
-pub use rules::{Chapter, DocumentRules, InterfaceRules, LaneRules, Rules, RulesError, SchematicRules, rules_template};
+pub use rules::{
+    Chapter, DocumentRules, InterfaceRules, LaneRules, Rules, RulesError, SchematicRules,
+    rules_template,
+};
 pub use write::{WriteReport, write_document};
 
 /// 失敗の種類。
@@ -61,7 +64,9 @@ pub enum Error {
         valid_up_to: usize,
     },
     /// top の名前がファイル名に使えない（`..`・`/`・`\`・`:` などを含む。出力フォルダの外に書かないため）。
-    #[error("top の名前 {top:?} は、ファイル名に使えない（空・`..`・`/`・`\\`・`:` を含む）。出力フォルダの外に書かないように断った")]
+    #[error(
+        "top の名前 {top:?} は、ファイル名に使えない（空・`..`・`/`・`\\`・`:` を含む）。出力フォルダの外に書かないように断った"
+    )]
     UnsafeTop {
         /// 渡された top
         top: String,
@@ -96,7 +101,10 @@ pub struct GenerateInput {
 /// top の名前が、出力フォルダの中のファイル名（`<top>.intent.md`・`<top>.yosys.log`）に使えるか確かめる。
 /// 空・`..`・`/`・`\`・`:`・制御文字を含むものは `Error::UnsafeTop`。
 pub fn check_top(top: &str) -> Result<(), Error> {
-    let bad = top.is_empty() || top.contains("..") || top.contains(['/', '\\', ':']) || top.chars().any(char::is_control);
+    let bad = top.is_empty()
+        || top.contains("..")
+        || top.contains(['/', '\\', ':'])
+        || top.chars().any(char::is_control);
     if bad { Err(Error::UnsafeTop { top: top.to_string() }) } else { Ok(()) }
 }
 
@@ -106,7 +114,10 @@ pub fn read_intent(path: &Path) -> Result<Option<String>, Error> {
     match std::fs::read(path) {
         Ok(bytes) => match String::from_utf8(bytes) {
             Ok(text) => Ok(Some(text)),
-            Err(e) => Err(Error::IntentNotUtf8 { path: path.to_path_buf(), valid_up_to: e.utf8_error().valid_up_to() }),
+            Err(e) => Err(Error::IntentNotUtf8 {
+                path: path.to_path_buf(),
+                valid_up_to: e.utf8_error().valid_up_to(),
+            }),
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(source) => Err(Error::Io { path: path.to_path_buf(), source }),
@@ -131,7 +142,11 @@ pub fn generate(input: &GenerateInput) -> Result<(Document, WriteReport), Error>
     let sch = rtl2sch::build(
         &frontend,
         &input.files,
-        rtl2sch::Options { top: input.top.clone(), order: input.rules.lanes.order.clone(), ..Default::default() },
+        rtl2sch::Options {
+            top: input.top.clone(),
+            order: input.rules.lanes.order.clone(),
+            ..Default::default()
+        },
     )?;
     let doc = build_document(
         &sch,
@@ -156,7 +171,12 @@ fn common_parent(files: &[PathBuf]) -> Option<PathBuf> {
         let dir = abs.parent()?.to_path_buf();
         common = Some(match common {
             None => dir,
-            Some(c) => c.components().zip(dir.components()).take_while(|(a, b)| a == b).map(|(a, _)| a).collect(),
+            Some(c) => c
+                .components()
+                .zip(dir.components())
+                .take_while(|(a, b)| a == b)
+                .map(|(a, _)| a)
+                .collect(),
         });
     }
     common
@@ -167,7 +187,8 @@ pub fn load_rules(path: Option<&Path>) -> Result<Rules, Error> {
     match path {
         None => Ok(Rules::default()),
         Some(p) => {
-            let text = std::fs::read_to_string(p).map_err(|source| Error::Io { path: p.to_path_buf(), source })?;
+            let text = std::fs::read_to_string(p)
+                .map_err(|source| Error::Io { path: p.to_path_buf(), source })?;
             Ok(Rules::from_toml(&text)?)
         }
     }

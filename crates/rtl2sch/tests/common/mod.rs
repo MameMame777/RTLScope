@@ -10,7 +10,8 @@ pub fn check_xml(s: &str) -> Result<(), String> {
     let mut roots = 0;
     while i < b.len() {
         if b[i] == '<' {
-            let close = b[i + 1..].iter().position(|c| *c == '>').ok_or("unterminated tag")? + i + 1;
+            let close =
+                b[i + 1..].iter().position(|c| *c == '>').ok_or("unterminated tag")? + i + 1;
             // 属性の値の中の > を数えないよう、引用符の外で閉じる位置を探し直す
             let mut j = i + 1;
             let mut q: Option<char> = None;
@@ -48,9 +49,12 @@ pub fn check_xml(s: &str) -> Result<(), String> {
                 let ent: String = b[i..i + end + 1].iter().collect();
                 // Graphviz は `-` を `&#45;` と書く（数値文字参照）
                 let numeric = ent.strip_prefix("&#").is_some_and(|r| {
-                    r.strip_suffix(';').is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()))
+                    r.strip_suffix(';')
+                        .is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()))
                 });
-                if !numeric && !["&amp;", "&lt;", "&gt;", "&quot;", "&apos;"].contains(&ent.as_str()) {
+                if !numeric
+                    && !["&amp;", "&lt;", "&gt;", "&quot;", "&apos;"].contains(&ent.as_str())
+                {
                     return Err(format!("unknown entity {ent}"));
                 }
             }

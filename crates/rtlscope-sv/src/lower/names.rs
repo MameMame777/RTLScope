@@ -87,7 +87,10 @@ pub(super) fn identifiers_of(node: RefNode<'_>) -> Vec<sv::Locate> {
 }
 
 /// The direction an argument of a task or function was declared with.
-pub(super) fn tf_port_direction(tree: &SyntaxTree, direction: &sv::TfPortDirection) -> Option<PortDir> {
+pub(super) fn tf_port_direction(
+    tree: &SyntaxTree,
+    direction: &sv::TfPortDirection,
+) -> Option<PortDir> {
     let sv::TfPortDirection::PortDirection(direction) = direction else { return None };
     port_direction(tree, RefNode::PortDirection(direction))
 }

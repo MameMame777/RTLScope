@@ -16,7 +16,10 @@ const MID: f64 = 13.0;
 const SLANT: f64 = 2.5;
 const INK: &str = "#2b4e6e";
 const FAINT: &str = "#8797a5";
-const FILLS: [&str; 10] = ["#ffffff", "#ffffff", "#fff3c4", "#ffd9c4", "#d7ecff", "#d8f5dc", "#ecdcff", "#ffd6e7", "#e6e6e6", "#f5e9c8"];
+const FILLS: [&str; 10] = [
+    "#ffffff", "#ffffff", "#fff3c4", "#ffd9c4", "#d7ecff", "#d8f5dc", "#ecdcff", "#ffd6e7",
+    "#e6e6e6", "#f5e9c8",
+];
 
 struct Frame {
     left: f64,
@@ -47,7 +50,11 @@ fn moment(chart: &Chart, u: f64) -> String {
         Axis::Cycles => r(u),
         Axis::Time { ns_per_unit: Some(k) } => {
             let ns = u * k;
-            if ns.abs() >= 10_000.0 { format!("{} µs", r(ns / 1000.0)) } else { format!("{} ns", r(ns)) }
+            if ns.abs() >= 10_000.0 {
+                format!("{} µs", r(ns / 1000.0))
+            } else {
+                format!("{} ns", r(ns))
+            }
         }
         Axis::Time { ns_per_unit: None } => r(u),
     }
@@ -63,9 +70,15 @@ fn ruler_step(span: f64) -> f64 {
 pub fn render(chart: &Chart) -> String {
     let head = if chart.head.is_some() { 22.0 } else { 0.0 };
     let ruler = if matches!(chart.axis, Axis::Time { .. }) { 18.0 } else { 0.0 };
-    let f = Frame { left: left_of(chart), top: 8.0 + head + ruler, start: chart.start, unit: chart.unit_px };
+    let f = Frame {
+        left: left_of(chart),
+        top: 8.0 + head + ruler,
+        start: chart.start,
+        unit: chart.unit_px,
+    };
     let width = f.x(chart.end) + 16.0;
-    let height = f.top + chart.rows.len() as f64 * PITCH + if chart.foot.is_some() { 26.0 } else { 8.0 };
+    let height =
+        f.top + chart.rows.len() as f64 * PITCH + if chart.foot.is_some() { 26.0 } else { 8.0 };
 
     let mut o = String::new();
     let _ = writeln!(
@@ -80,7 +93,12 @@ pub fn render(chart: &Chart) -> String {
     );
     let _ = writeln!(o, r##"<rect width="100%" height="100%" fill="#fbfcfd"/>"##);
     if let Some(text) = &chart.head {
-        let _ = writeln!(o, r##"<text x="{}" y="18" text-anchor="middle" font-weight="600" font-size="13" fill="#14181d">{}</text>"##, r(width / 2.0), esc(text));
+        let _ = writeln!(
+            o,
+            r##"<text x="{}" y="18" text-anchor="middle" font-weight="600" font-size="13" fill="#14181d">{}</text>"##,
+            r(width / 2.0),
+            esc(text)
+        );
     }
 
     // 目盛り：書いた図は周期ごとの薄い線、波形の図は上に定規
@@ -89,7 +107,13 @@ pub fn render(chart: &Chart) -> String {
         Axis::Cycles => {
             let mut u = chart.start.ceil();
             while u <= chart.end + 1e-9 {
-                let _ = writeln!(o, r##"<line x1="{x}" y1="{}" x2="{x}" y2="{}" stroke="#e8ecef"/>"##, r(f.top), r(bottom), x = r(f.x(u)));
+                let _ = writeln!(
+                    o,
+                    r##"<line x1="{x}" y1="{}" x2="{x}" y2="{}" stroke="#e8ecef"/>"##,
+                    r(f.top),
+                    r(bottom),
+                    x = r(f.x(u))
+                );
                 u += 1.0;
             }
         }
@@ -98,8 +122,18 @@ pub fn render(chart: &Chart) -> String {
             let mut u = (chart.start / step).ceil() * step;
             while u <= chart.end + 1e-9 {
                 let x = r(f.x(u));
-                let _ = writeln!(o, r##"<line x1="{x}" y1="{}" x2="{x}" y2="{}" stroke="#e8ecef"/>"##, r(f.top - 4.0), r(bottom));
-                let _ = writeln!(o, r##"<text x="{x}" y="{}" text-anchor="middle" font-size="9" fill="{FAINT}">{}</text>"##, r(f.top - 7.0), esc(&moment(chart, u)));
+                let _ = writeln!(
+                    o,
+                    r##"<line x1="{x}" y1="{}" x2="{x}" y2="{}" stroke="#e8ecef"/>"##,
+                    r(f.top - 4.0),
+                    r(bottom)
+                );
+                let _ = writeln!(
+                    o,
+                    r##"<text x="{x}" y="{}" text-anchor="middle" font-size="9" fill="{FAINT}">{}</text>"##,
+                    r(f.top - 7.0),
+                    esc(&moment(chart, u))
+                );
                 u += step;
             }
         }
@@ -109,11 +143,22 @@ pub fn render(chart: &Chart) -> String {
         let y = f.top + i as f64 * PITCH;
         match row {
             Row::Group(name, depth) => {
-                let _ = writeln!(o, r##"<text x="{}" y="{}" font-weight="600" fill="#14181d">{}</text>"##, r(8.0 + *depth as f64 * 12.0), r(y + MID + 4.0), esc(name));
+                let _ = writeln!(
+                    o,
+                    r##"<text x="{}" y="{}" font-weight="600" fill="#14181d">{}</text>"##,
+                    r(8.0 + *depth as f64 * 12.0),
+                    r(y + MID + 4.0),
+                    esc(name)
+                );
             }
             Row::Space => {}
             Row::Lane(lane) => {
-                let _ = writeln!(o, r##"<text x="8" y="{}" fill="#14181d">{}</text>"##, r(y + MID + 4.0), esc(&lane.name));
+                let _ = writeln!(
+                    o,
+                    r##"<text x="8" y="{}" fill="#14181d">{}</text>"##,
+                    r(y + MID + 4.0),
+                    esc(&lane.name)
+                );
                 write_lane(&mut o, chart, &f, y, lane);
             }
         }
@@ -121,14 +166,25 @@ pub fn render(chart: &Chart) -> String {
 
     write_arrows(&mut o, chart, &f);
     if let Some(text) = &chart.foot {
-        let _ = writeln!(o, r##"<text x="{}" y="{}" text-anchor="middle" font-size="10" fill="{FAINT}">{}</text>"##, r(width / 2.0), r(height - 9.0), esc(text));
+        let _ = writeln!(
+            o,
+            r##"<text x="{}" y="{}" text-anchor="middle" font-size="10" fill="{FAINT}">{}</text>"##,
+            r(width / 2.0),
+            r(height - 9.0),
+            esc(text)
+        );
     }
     let _ = writeln!(o, "</svg>");
     o
 }
 
 fn title(chart: &Chart, run: &crate::Run, what: &str) -> String {
-    format!("<title>{} — {} … {}</title>", esc(what), esc(&moment(chart, run.from)), esc(&moment(chart, run.to)))
+    format!(
+        "<title>{} — {} … {}</title>",
+        esc(what),
+        esc(&moment(chart, run.from)),
+        esc(&moment(chart, run.to))
+    )
 }
 
 fn level(val: &Val) -> Option<f64> {
@@ -163,23 +219,47 @@ fn write_lane(o: &mut String, chart: &Chart, f: &Frame, y: f64, lane: &Lane) {
                     if *arrow {
                         let tip = if *rise_first { y + HIGH + 3.0 } else { y + LOW - 3.0 };
                         let dir = if *rise_first { 4.0 } else { -4.0 };
-                        let _ = writeln!(o, r#"<path d="M{} {} l-3 {} h6 z" fill="{INK}"/>"#, r(xa), r(tip), r(dir));
+                        let _ = writeln!(
+                            o,
+                            r#"<path d="M{} {} l-3 {} h6 z" fill="{INK}"/>"#,
+                            r(xa),
+                            r(tip),
+                            r(dir)
+                        );
                     }
                     u += period;
                 }
-                let _ = writeln!(o, r#"<polyline points="{}" fill="none" stroke="{INK}" stroke-width="1.2">{}</polyline>"#, pts.join(" "), title(chart, run, "clock"));
+                let _ = writeln!(
+                    o,
+                    r#"<polyline points="{}" fill="none" stroke="{INK}" stroke-width="1.2">{}</polyline>"#,
+                    pts.join(" "),
+                    title(chart, run, "clock")
+                );
             }
             (Val::X, _) => {
                 let (top, bot) = (y + HIGH, y + LOW);
                 let _ = writeln!(
                     o,
                     r#"<polygon points="{},{} {},{} {},{} {},{} {},{} {},{}" fill="url(#hatch)" stroke="{FAINT}">{}</polygon>"#,
-                    r(x0), r(y + MID), r(x0 + s), r(top), r(x1 - s), r(top), r(x1), r(y + MID), r(x1 - s), r(bot), r(x0 + s), r(bot),
+                    r(x0),
+                    r(y + MID),
+                    r(x0 + s),
+                    r(top),
+                    r(x1 - s),
+                    r(top),
+                    r(x1),
+                    r(y + MID),
+                    r(x1 - s),
+                    r(bot),
+                    r(x0 + s),
+                    r(bot),
                     title(chart, run, "x")
                 );
             }
             // 帯：バスの値。バスの中の 0・1 も帯にする（線と帯が混ざると読みにくい）
-            (Val::Data { .. } | Val::Low | Val::High, b) if b || matches!(run.val, Val::Data { .. }) => {
+            (Val::Data { .. } | Val::Low | Val::High, b)
+                if b || matches!(run.val, Val::Data { .. }) =>
+            {
                 let text = match &run.val {
                     Val::Data { .. } => text_of(&run.val),
                     Val::High => "1".into(),
@@ -190,13 +270,34 @@ fn write_lane(o: &mut String, chart: &Chart, f: &Frame, y: f64, lane: &Lane) {
                 let _ = writeln!(
                     o,
                     r#"<polygon points="{},{} {},{} {},{} {},{} {},{} {},{}" fill="{fill}" stroke="{INK}" stroke-width="1.1">{}</polygon>"#,
-                    r(x0), r(y + MID), r(x0 + s), r(top), r(x1 - s), r(top), r(x1), r(y + MID), r(x1 - s), r(bot), r(x0 + s), r(bot),
+                    r(x0),
+                    r(y + MID),
+                    r(x0 + s),
+                    r(top),
+                    r(x1 - s),
+                    r(top),
+                    r(x1),
+                    r(y + MID),
+                    r(x1 - s),
+                    r(bot),
+                    r(x0 + s),
+                    r(bot),
                     title(chart, run, &text)
                 );
                 let room = ((x1 - x0 - 2.0 * s - 4.0) / 6.6).floor() as usize;
                 if room >= 1 {
-                    let shown: String = if text.chars().count() <= room { text.clone() } else { text.chars().take(room.saturating_sub(1)).chain(['…']).collect() };
-                    let _ = writeln!(o, r##"<text x="{}" y="{}" text-anchor="middle" fill="#14181d">{}</text>"##, r((x0 + x1) / 2.0), r(y + MID + 4.0), esc(&shown));
+                    let shown: String = if text.chars().count() <= room {
+                        text.clone()
+                    } else {
+                        text.chars().take(room.saturating_sub(1)).chain(['…']).collect()
+                    };
+                    let _ = writeln!(
+                        o,
+                        r##"<text x="{}" y="{}" text-anchor="middle" fill="#14181d">{}</text>"##,
+                        r((x0 + x1) / 2.0),
+                        r(y + MID + 4.0),
+                        esc(&shown)
+                    );
                 }
             }
             (val, _) => {
@@ -210,8 +311,19 @@ fn write_lane(o: &mut String, chart: &Chart, f: &Frame, y: f64, lane: &Lane) {
                 let _ = writeln!(
                     o,
                     r#"<polyline points="{start}{},{} {},{}" fill="none" stroke="{stroke}" stroke-width="1.2">{}</polyline>"#,
-                    r(x0 + lean), r(y + ly), r(x1 - if run.to < chart.end { s } else { 0.0 }), r(y + ly),
-                    title(chart, run, match val { Val::High => "1", Val::Low => "0", _ => "z" })
+                    r(x0 + lean),
+                    r(y + ly),
+                    r(x1 - if run.to < chart.end { s } else { 0.0 }),
+                    r(y + ly),
+                    title(
+                        chart,
+                        run,
+                        match val {
+                            Val::High => "1",
+                            Val::Low => "0",
+                            _ => "z",
+                        }
+                    )
                 );
             }
         }
@@ -222,8 +334,18 @@ fn write_lane(o: &mut String, chart: &Chart, f: &Frame, y: f64, lane: &Lane) {
         let _ = writeln!(
             o,
             r##"<path d="M{} {} l4 {} M{} {} l4 {}" stroke="#fbfcfd" stroke-width="3"/><path d="M{} {} l4 {} M{} {} l4 {}" stroke="{FAINT}" stroke-width="1"/>"##,
-            r(x - 4.0), r(y + LOW + 2.0), r(-(LOW - HIGH + 4.0)), r(x), r(y + LOW + 2.0), r(-(LOW - HIGH + 4.0)),
-            r(x - 4.0), r(y + LOW + 2.0), r(-(LOW - HIGH + 4.0)), r(x), r(y + LOW + 2.0), r(-(LOW - HIGH + 4.0))
+            r(x - 4.0),
+            r(y + LOW + 2.0),
+            r(-(LOW - HIGH + 4.0)),
+            r(x),
+            r(y + LOW + 2.0),
+            r(-(LOW - HIGH + 4.0)),
+            r(x - 4.0),
+            r(y + LOW + 2.0),
+            r(-(LOW - HIGH + 4.0)),
+            r(x),
+            r(y + LOW + 2.0),
+            r(-(LOW - HIGH + 4.0))
         );
     }
 }
@@ -256,18 +378,36 @@ fn write_arrows(o: &mut String, chart: &Chart, f: &Frame) {
         let start = if a.both { r#" marker-start="url(#tarrow)""# } else { "" };
         let d = if a.curved {
             let cx = (x0 + x1) / 2.0;
-            format!("M{} {} C{} {} {} {} {} {}", r(x0), r(y0), r(cx), r(y0), r(cx), r(y1), r(x1), r(y1))
+            format!(
+                "M{} {} C{} {} {} {} {} {}",
+                r(x0),
+                r(y0),
+                r(cx),
+                r(y0),
+                r(cx),
+                r(y1),
+                r(x1),
+                r(y1)
+            )
         } else {
             format!("M{} {} L{} {}", r(x0), r(y0), r(x1), r(y1))
         };
-        let _ = writeln!(o, r##"<path d="{d}" fill="none" stroke="#0e7490" stroke-width="1.2" marker-end="url(#tarrow)"{start}/>"##);
+        let _ = writeln!(
+            o,
+            r##"<path d="{d}" fill="none" stroke="#0e7490" stroke-width="1.2" marker-end="url(#tarrow)"{start}/>"##
+        );
         if !a.label.is_empty() {
             let (mx, my) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
             let w = a.label.chars().count() as f64 * 6.6 + 6.0;
             let _ = writeln!(
                 o,
                 r##"<rect x="{}" y="{}" width="{}" height="13" fill="#fbfcfd"/><text x="{}" y="{}" text-anchor="middle" font-size="10" fill="#0e7490">{}</text>"##,
-                r(mx - w / 2.0), r(my - 9.0), r(w), r(mx), r(my + 1.0), esc(&a.label)
+                r(mx - w / 2.0),
+                r(my - 9.0),
+                r(w),
+                r(mx),
+                r(my + 1.0),
+                esc(&a.label)
             );
         }
     }
@@ -286,14 +426,19 @@ mod tests {
         .unwrap();
         let svg = render(&chart);
         assert!(svg.starts_with("<svg"));
-        for part in ["clk", "req", "0xA5", "url(#hatch)", "Write", "fig. 1", "marker-end", "#0e7490"] {
+        for part in
+            ["clk", "req", "0xA5", "url(#hatch)", "Write", "fig. 1", "marker-end", "#0e7490"]
+        {
             assert!(svg.contains(part), "{part} is drawn: {svg}");
         }
     }
 
     #[test]
     fn a_value_too_long_for_its_band_is_cut_and_kept_whole_in_the_title() {
-        let (chart, _) = crate::wavedrom::parse(r#"{"signal": [{"name": "d", "wave": "=", "data": ["a_very_long_value"]}]}"#).unwrap();
+        let (chart, _) = crate::wavedrom::parse(
+            r#"{"signal": [{"name": "d", "wave": "=", "data": ["a_very_long_value"]}]}"#,
+        )
+        .unwrap();
         let svg = render(&chart);
         assert!(svg.contains('…'), "{svg}");
         assert!(svg.contains("<title>a_very_long_value"), "{svg}");
@@ -302,7 +447,11 @@ mod tests {
     #[test]
     fn a_ruler_counts_nanoseconds_when_the_dump_says_its_timescale() {
         let chart = Chart {
-            rows: vec![Row::Lane(Lane { name: "a".into(), runs: vec![crate::Run { from: 0.0, to: 100.0, val: Val::High }], ..Default::default() })],
+            rows: vec![Row::Lane(Lane {
+                name: "a".into(),
+                runs: vec![crate::Run { from: 0.0, to: 100.0, val: Val::High }],
+                ..Default::default()
+            })],
             start: 0.0,
             end: 100.0,
             axis: Axis::Time { ns_per_unit: Some(1.0) },

@@ -51,7 +51,9 @@ fn inline_svgs(html: &str, figures: &[OutFile]) -> String {
             let from = i + 5;
             tag[from..].find('"').map(|j| &tag[from..from + j])
         });
-        match src.and_then(|s| figures.iter().find(|f| f.path == unescape_attr(s) && f.path.ends_with(".svg"))) {
+        match src.and_then(|s| {
+            figures.iter().find(|f| f.path == unescape_attr(s) && f.path.ends_with(".svg"))
+        }) {
             Some(fig) => {
                 out.push_str("<div class=\"fig\">");
                 out.push_str(&strip_prolog(&fig.content));
@@ -76,7 +78,10 @@ mod tests {
 
     #[test]
     fn images_without_a_figure_are_left_and_known_ones_are_embedded() {
-        let figs = vec![OutFile { path: "img/a.svg".into(), content: "<?xml version=\"1.0\"?>\n<svg>A</svg>".into() }];
+        let figs = vec![OutFile {
+            path: "img/a.svg".into(),
+            content: "<?xml version=\"1.0\"?>\n<svg>A</svg>".into(),
+        }];
         let html = to_html("t", "![a](img/a.svg)\n\n![無い](img/none.svg)\n", &figs);
         assert!(html.contains("<div class=\"fig\"><svg>A</svg></div>"), "{html}");
         // 図が無いものは、壊れたリンクのまま `<img>` を残す（黙って消さない）

@@ -157,7 +157,10 @@ mod tests {
         // コードの囲いの中の見出しは節にしない（閉じない囲いは最後まで続く）
         let fenced = "## 全体\n```\n## 見出しではない\n```\n## 次\n~~~\n## x\n~~~\n## 戻る\n```\n## 閉じない囲いの中\n";
         let it = Intent::parse(fenced);
-        assert_eq!(it.sections.keys().map(String::as_str).collect::<Vec<_>>(), ["全体", "次", "戻る"]);
+        assert_eq!(
+            it.sections.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["全体", "次", "戻る"]
+        );
         assert!(it.get("全体").contains("## 見出しではない") && it.get("次").contains("## x"));
         assert!(it.get("戻る").contains("## 閉じない囲いの中"));
         // 囲いは同じ種類の記号で閉じる

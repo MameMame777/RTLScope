@@ -630,8 +630,10 @@ impl<'a> Elaborator<'a> {
     /// The signals of an interface, sized with the given parameters: its own
     /// ports first, then what its body declares.
     fn interface_signals(&mut self, iface: &UInterface, params: &[(String, i64)]) -> Vec<Signal> {
-        let given: Vec<(String, super::Override)> =
-            params.iter().map(|(name, value)| (name.clone(), super::Override::Value(*value))).collect();
+        let given: Vec<(String, super::Override)> = params
+            .iter()
+            .map(|(name, value)| (name.clone(), super::Override::Value(*value)))
+            .collect();
         let evaluated = self.evaluate_param_list(
             &iface.params,
             &iface.imports,

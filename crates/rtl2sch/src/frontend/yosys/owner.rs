@@ -16,7 +16,7 @@ use std::collections::{HashSet, VecDeque};
 use super::build::written_in;
 use super::json::YModule;
 use super::pre::PreInfo;
-use crate::netlist::{Netlist, NetName, NodeId, NodeKind, OwnerBasis, TOP_OWNER};
+use crate::netlist::{NetName, Netlist, NodeId, NodeKind, OwnerBasis, TOP_OWNER};
 
 /// `name`（`u_a.u_b.x[3]`）の、最も長いインスタンスの接頭辞（`u_a.u_b`）。
 pub(super) fn instance_prefix(name: &str, insts: &HashSet<&str>) -> Option<String> {
@@ -49,7 +49,9 @@ fn owner_by_name(n: &crate::netlist::Node, insts: &HashSet<&str>) -> Option<Stri
             if n.id.starts_with("$auto$") {
                 // 最適化が作ったセル。FF はレジスタ名の階層が手がかり。名前がセル名のままなら手がかりが無い
                 if n.kind == NodeKind::Ff && !n.name.starts_with('$') {
-                    return Some(instance_prefix(&n.name, insts).unwrap_or_else(|| TOP_OWNER.to_string()));
+                    return Some(
+                        instance_prefix(&n.name, insts).unwrap_or_else(|| TOP_OWNER.to_string()),
+                    );
                 }
                 return None;
             }
@@ -71,7 +73,8 @@ pub(super) fn assign_owners(nl: &mut Netlist) {
     let insts: HashSet<String> = nl.instances.iter().map(|i| i.path.clone()).collect();
     let inst_refs: HashSet<&str> = insts.iter().map(String::as_str).collect();
     let n = nl.nodes.len();
-    let mut owner: Vec<Option<String>> = nl.nodes.iter().map(|nd| owner_by_name(nd, &inst_refs)).collect();
+    let mut owner: Vec<Option<String>> =
+        nl.nodes.iter().map(|nd| owner_by_name(nd, &inst_refs)).collect();
     let mut basis = vec![OwnerBasis::Name; n];
 
     if owner.iter().any(Option::is_none) {
@@ -110,7 +113,8 @@ pub(super) fn assign_owners(nl: &mut Netlist) {
                 if owner[x].is_some() {
                     continue;
                 }
-                let found = vote(&owner, &succ[x]).or_else(|| if use_preds { vote(&owner, &pred[x]) } else { None });
+                let found = vote(&owner, &succ[x])
+                    .or_else(|| if use_preds { vote(&owner, &pred[x]) } else { None });
                 if let Some(o) = found {
                     owner[x] = Some(o);
                     basis[x] = OwnerBasis::Neighbors;
@@ -147,12 +151,7 @@ pub(super) fn net_names(m: &YModule, pre: &PreInfo) -> Vec<NetName> {
         }
         let owner = instance_prefix(name, &insts).unwrap_or_else(|| TOP_OWNER.to_string());
         let instance_port = owner != TOP_OWNER && pre.port_nets.contains(name);
-        out.push(NetName {
-            name: name.clone(),
-            bits: nn.bits.clone(),
-            owner,
-            instance_port,
-        });
+        out.push(NetName { name: name.clone(), bits: nn.bits.clone(), owner, instance_port });
     }
     out
 }

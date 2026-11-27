@@ -242,7 +242,11 @@ impl Lowerer {
 
     /// `import defs::*;` or `import defs::WIDTH, defs::mode_t;`, wherever it
     /// sits: each item is kept for the module or package being lowered.
-    pub(super) fn package_import(&mut self, tree: &SyntaxTree, import: &sv::PackageImportDeclaration) {
+    pub(super) fn package_import(
+        &mut self,
+        tree: &SyntaxTree,
+        import: &sv::PackageImportDeclaration,
+    ) {
         let (_keyword, list, _semi) = &import.nodes;
         for item in list.contents() {
             let span = self.span(tree, RefNode::PackageImportItem(item));

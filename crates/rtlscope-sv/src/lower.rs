@@ -634,7 +634,11 @@ impl Lowerer {
     /// A struct or union has no dimensions of this kind that are the declaration's own:
     /// the walk would also collect the members' (`struct packed {logic [3:0] a; ...}`),
     /// so it returns none, and a `'1` for such a parameter stays an error.
-    fn packed_ranges(&mut self, tree: &SyntaxTree, node: RefNode<'_>) -> (Option<URange>, Vec<URange>) {
+    fn packed_ranges(
+        &mut self,
+        tree: &SyntaxTree,
+        node: RefNode<'_>,
+    ) -> (Option<URange>, Vec<URange>) {
         if node.clone().into_iter().any(|n| matches!(n, RefNode::DataTypeStructUnion(_))) {
             return (None, Vec::new());
         }

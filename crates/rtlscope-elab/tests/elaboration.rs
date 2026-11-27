@@ -1084,8 +1084,11 @@ fn a_fill_literal_takes_its_width_from_the_localparam_it_initialises() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/fill_localparam.sv");
     let (design, diags) = elaborate_paths(&[path], None);
 
-    let errors: Vec<&str> =
-        diags.iter().filter(|d| d.severity == rtlscope_ir::Severity::Error).map(|d| d.message.as_str()).collect();
+    let errors: Vec<&str> = diags
+        .iter()
+        .filter(|d| d.severity == rtlscope_ir::Severity::Error)
+        .map(|d| d.message.as_str())
+        .collect();
     assert!(errors.is_empty(), "`'0` / `'1` with a declared width are constants: {errors:?}");
 
     let m = module(&design, "fill_localparam");
@@ -1108,7 +1111,11 @@ fn param_value(design: &Design, module: &str, name: &str) -> Option<i64> {
 }
 
 fn errors_of(diags: &[(rtlscope_ir::Severity, String)]) -> Vec<&str> {
-    diags.iter().filter(|(s, _)| *s == rtlscope_ir::Severity::Error).map(|(_, m)| m.as_str()).collect()
+    diags
+        .iter()
+        .filter(|(s, _)| *s == rtlscope_ir::Severity::Error)
+        .map(|(_, m)| m.as_str())
+        .collect()
 }
 
 #[test]
@@ -1140,7 +1147,10 @@ fn a_fill_literal_wider_than_64_bits_stays_an_error() {
 fn a_fill_literal_given_at_the_instantiation_takes_the_childs_declared_width() {
     let (design, diags) = data_design("fill_override.sv");
     assert!(errors_of(&diags).is_empty(), "{diags:?}");
-    assert!(!diags.iter().any(|(_, m)| m.contains("not an integer")), "the override is not dropped: {diags:?}");
+    assert!(
+        !diags.iter().any(|(_, m)| m.contains("not an integer")),
+        "the override is not dropped: {diags:?}"
+    );
     assert_eq!(param_value(&design, "fill_sub", "P"), Some(15), "'1 over the default 0");
     assert_eq!(param_value(&design, "fill_sub", "Q"), Some(0), "'0 over the default 3");
     assert_eq!(param_value(&design, "fill_sub", "M"), Some(255), "[3:0][1:0]");
@@ -1152,7 +1162,11 @@ fn a_fill_literal_the_child_cannot_size_is_an_error_not_the_default() {
     let errors = errors_of(&diags);
     assert_eq!(errors.len(), 1, "{diags:?}");
     assert!(errors[0].contains("`P`") && errors[0].contains("'1"), "{}", errors[0]);
-    assert_ne!(param_value(&design, "fill_unsized", "P"), Some(5), "the default is not quietly used");
+    assert_ne!(
+        param_value(&design, "fill_unsized", "P"),
+        Some(5),
+        "the default is not quietly used"
+    );
 }
 
 #[test]

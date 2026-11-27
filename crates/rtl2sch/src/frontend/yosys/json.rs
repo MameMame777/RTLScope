@@ -4,8 +4,8 @@
 //! 並びは名前の候補の同点やノードを回る順に効くので、`HashMap` にしない。
 
 use indexmap::IndexMap;
-use serde::de::{self, Deserializer, Visitor};
 use serde::Deserialize;
+use serde::de::{self, Deserializer, Visitor};
 
 use crate::netlist::Bit;
 
@@ -133,9 +133,7 @@ impl<'de> Deserialize<'de> for Bit {
                 Ok(Bit::Net(v))
             }
             fn visit_i64<E: de::Error>(self, v: i64) -> Result<Bit, E> {
-                u64::try_from(v)
-                    .map(Bit::Net)
-                    .map_err(|_| E::custom("negative net number"))
+                u64::try_from(v).map(Bit::Net).map_err(|_| E::custom("negative net number"))
             }
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Bit, E> {
                 Ok(match v {

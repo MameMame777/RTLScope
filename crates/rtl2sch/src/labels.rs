@@ -218,7 +218,10 @@ pub fn flag_text(name: &str, width: usize) -> String {
 
 /// 受け側のピンのビット列の中で、駆動元のビットがある位置（`(最上位の位置, 数)`）。連結の並び（上位ビットから）と幅の合計に使う。
 pub fn pin_position(pin_bits: &[Bit], driver_bits: &[Bit]) -> (Option<usize>, usize) {
-    let ids: HashSet<u64> = driver_bits.iter().filter_map(|b| if let Bit::Net(i) = b { Some(*i) } else { None }).collect();
+    let ids: HashSet<u64> = driver_bits
+        .iter()
+        .filter_map(|b| if let Bit::Net(i) = b { Some(*i) } else { None })
+        .collect();
     let mut hi = None;
     let mut used = 0;
     for (p, b) in pin_bits.iter().enumerate() {
@@ -272,7 +275,9 @@ pub fn merged_flag_full(parts: &[FlagPart]) -> (String, usize, Option<String>) {
                 m.hi = m.hi.max(p.hi);
                 m.used += bits;
             }
-            None => merged.push(FlagPart { name: p.name.clone(), width: p.width, hi: p.hi, used: bits }),
+            None => {
+                merged.push(FlagPart { name: p.name.clone(), width: p.width, hi: p.hi, used: bits })
+            }
         }
     }
     let parts = &merged[..];
@@ -352,7 +357,10 @@ impl Shortener {
             return Shortener::default();
         }
         let strip = |f: &str| -> Option<String> {
-            f.strip_prefix(prefix).and_then(|r| r.strip_prefix('.')).filter(|r| !r.is_empty()).map(str::to_string)
+            f.strip_prefix(prefix)
+                .and_then(|r| r.strip_prefix('.'))
+                .filter(|r| !r.is_empty())
+                .map(str::to_string)
         };
         let uniq: Vec<String> = {
             let mut seen = HashSet::new();
@@ -405,7 +413,15 @@ mod tests {
 
     #[test]
     fn shortener_strips_the_scope_and_keeps_clashes_full() {
-        let sh = Shortener::new("u_dp", ["u_dp.full".to_string(), "full".to_string(), "u_dp.a".to_string(), "u_x.b".to_string()]);
+        let sh = Shortener::new(
+            "u_dp",
+            [
+                "u_dp.full".to_string(),
+                "full".to_string(),
+                "u_dp.a".to_string(),
+                "u_x.b".to_string(),
+            ],
+        );
         assert_eq!(sh.apply("u_dp.a"), "a");
         assert_eq!(sh.apply("u_dp.full"), "u_dp.full");
         assert_eq!(sh.apply("full"), "full");
@@ -415,26 +431,32 @@ mod tests {
 
     #[test]
     fn merged_flag_lists_the_top_bits_first() {
-        let p = |n: &str, hi, used| FlagPart { name: n.to_string(), width: used, hi: Some(hi), used };
+        let p =
+            |n: &str, hi, used| FlagPart { name: n.to_string(), width: used, hi: Some(hi), used };
         assert_eq!(merged_flag(&[p("lo", 3, 4), p("hi", 16, 1)]), ("{hi, lo} [5]".to_string(), 5));
         assert_eq!(merged_flag(&[p("a", 15, 16)]), ("a [16]".to_string(), 16));
     }
 
     #[test]
     fn single_bit_registers_are_squeezed_into_a_range() {
-        let p = |n: &str, hi: usize| FlagPart { name: n.to_string(), width: 1, hi: Some(hi), used: 1 };
+        let p =
+            |n: &str, hi: usize| FlagPart { name: n.to_string(), width: 1, hi: Some(hi), used: 1 };
         let parts = [p("r[3]", 9), p("r[2]", 8), p("r[1]", 7), p("x", 6), p("r[0]", 5)];
         assert_eq!(merged_flag(&parts).0, "{r[3:1], x, r[0]} [5]");
     }
 
     #[test]
     fn long_concatenations_are_shortened_and_keep_the_full_text() {
-        let p = |n: &str, hi: usize| FlagPart { name: n.to_string(), width: 1, hi: Some(hi), used: 1 };
+        let p =
+            |n: &str, hi: usize| FlagPart { name: n.to_string(), width: 1, hi: Some(hi), used: 1 };
         let parts: Vec<FlagPart> = (0..16).map(|i| p(&format!("s{i}"), 15 - i)).collect();
         let (text, width, full) = merged_flag_full(&parts);
         assert_eq!(text, "{s0, s1, s2, …+13} [16]");
         assert_eq!(width, 16);
-        assert!(full.as_deref().is_some_and(|f| f.starts_with("{s0, s1, s2, s3, ") && f.ends_with("s15} [16]")));
+        assert!(
+            full.as_deref()
+                .is_some_and(|f| f.starts_with("{s0, s1, s2, s3, ") && f.ends_with("s15} [16]"))
+        );
         // 3 個までは縮めない
         let three: Vec<FlagPart> = (0..3).map(|i| p(&format!("s{i}"), 2 - i)).collect();
         assert_eq!(merged_flag_full(&three), ("{s0, s1, s2} [3]".to_string(), 3, None));

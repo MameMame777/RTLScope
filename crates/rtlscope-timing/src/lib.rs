@@ -36,11 +36,18 @@ pub enum Val {
     Z,
     /// A bus value, with the text to write in it and which of the fill colours
     /// it takes (WaveDrom's `=` is 0, `2`..`9` are 2..9).
-    Data { text: String, color: u8 },
+    Data {
+        text: String,
+        color: u8,
+    },
     /// A clock running for the whole run, one period per `period` units.
     /// `rise_first` is WaveDrom's `p` (a rising edge at the start of each
     /// period), otherwise `n`. `arrow` marks the edge, as `P` and `N` do.
-    Clock { rise_first: bool, arrow: bool, period: f64 },
+    Clock {
+        rise_first: bool,
+        arrow: bool,
+        period: f64,
+    },
 }
 
 impl Val {

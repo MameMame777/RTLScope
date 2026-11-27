@@ -32,10 +32,15 @@ pub(super) fn run_design(
 }
 
 fn print_text(w: &Written, root: &Path) {
-    let at = |rel: &str| rel.split('/').fold(root.to_path_buf(), |p, part| p.join(part)).display().to_string();
+    let at = |rel: &str| {
+        rel.split('/').fold(root.to_path_buf(), |p, part| p.join(part)).display().to_string()
+    };
     match (&w.spec, &w.spec_problem) {
         (Some(s), _) => {
-            println!("specification: {} page(s), {} diagram(s), {} timing chart(s), {} state machine(s) played against the dump", s.pages, s.diagrams, s.timing, s.recorded);
+            println!(
+                "specification: {} page(s), {} diagram(s), {} timing chart(s), {} state machine(s) played against the dump",
+                s.pages, s.diagrams, s.timing, s.recorded
+            );
             println!("  start at {}", at(&s.index));
             for line in s.skipped.iter().chain(&s.warnings) {
                 eprintln!("warning: {line}");

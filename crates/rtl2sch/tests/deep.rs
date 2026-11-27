@@ -37,14 +37,24 @@ fn analyse(main: &str, pre: &str) -> rtl2sch::Schematic {
 /// FF の間に `$not` が n 個。セルは「行き先側が先」の並び（逆順）か、順に並べる。
 fn not_chain(n: usize, reversed: bool) -> (String, String) {
     let nets = |k: usize| 4 + k; // nets(0) = ffa の Q、nets(k + 1) = k 番目の not の出力
-    let mut cells = vec![("ffa".to_string(), cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![3]), ("Q", vec![nets(0)])]))];
+    let mut cells = vec![(
+        "ffa".to_string(),
+        cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![3]), ("Q", vec![nets(0)])]),
+    )];
     for k in 0..n {
         cells.push((
             format!("n{k}"),
-            cell("$not", &[("A", "input"), ("Y", "output")], vec![("A", vec![nets(k)]), ("Y", vec![nets(k + 1)])]),
+            cell(
+                "$not",
+                &[("A", "input"), ("Y", "output")],
+                vec![("A", vec![nets(k)]), ("Y", vec![nets(k + 1)])],
+            ),
         ));
     }
-    cells.push(("ffb".to_string(), cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![nets(n)]), ("Q", vec![nets(n + 1)])])));
+    cells.push((
+        "ffb".to_string(),
+        cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![nets(n)]), ("Q", vec![nets(n + 1)])]),
+    ));
     if reversed {
         cells.reverse();
     }
@@ -76,7 +86,10 @@ fn a_long_chain_of_flip_flops_does_not_overflow_the_stack() {
     let mut cells = Vec::new();
     let mut prev = 3;
     for k in 0..n {
-        cells.push((format!("f{k}"), cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![prev]), ("Q", vec![q(k)])])));
+        cells.push((
+            format!("f{k}"),
+            cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![prev]), ("Q", vec![q(k)])]),
+        ));
         prev = q(k);
     }
     cells.reverse();
@@ -95,13 +108,26 @@ fn a_random_netlist_with_many_backward_edges_does_not_overflow_the_stack() {
         ((state >> 33) as usize) % m
     };
     let y = |k: usize| 100 + k;
-    let mut cells = vec![("ff".to_string(), cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![y(n - 1)]), ("Q", vec![4])]))];
+    let mut cells = vec![(
+        "ff".to_string(),
+        cell("$dff", &DFF, vec![("CLK", vec![2]), ("D", vec![y(n - 1)]), ("Q", vec![4])]),
+    )];
     for k in 0..n {
         // 半分は後ろのセル（後ろ向きの辺）を指す。直前のセルを指す辺で、長い連なりもできる
-        let a = if k + 1 < n && next(2) == 0 { y(k + 1 + next((n - k - 1).min(50))) } else if k > 0 { y(k - 1) } else { 4 };
+        let a = if k + 1 < n && next(2) == 0 {
+            y(k + 1 + next((n - k - 1).min(50)))
+        } else if k > 0 {
+            y(k - 1)
+        } else {
+            4
+        };
         cells.push((
             format!("c{k}"),
-            cell("$not", &[("A", "input"), ("Y", "output")], vec![("A", vec![a]), ("Y", vec![y(k)])]),
+            cell(
+                "$not",
+                &[("A", "input"), ("Y", "output")],
+                vec![("A", vec![a]), ("Y", vec![y(k)])],
+            ),
         ));
     }
     let (m, p) = module(cells, 4);

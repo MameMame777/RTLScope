@@ -30,8 +30,12 @@ pub fn parse(text: &str) -> Result<(Chart, Vec<String>), String> {
             _ => None,
         })
         .fold(0.0, f64::max);
-    let text_of = |key: &str| value.pointer(&format!("/{key}/text")).and_then(Value::as_str).map(str::to_string);
-    if value.pointer("/head/text").is_some_and(|t| !t.is_string()) || value.pointer("/foot/text").is_some_and(|t| !t.is_string()) {
+    let text_of = |key: &str| {
+        value.pointer(&format!("/{key}/text")).and_then(Value::as_str).map(str::to_string)
+    };
+    if value.pointer("/head/text").is_some_and(|t| !t.is_string())
+        || value.pointer("/foot/text").is_some_and(|t| !t.is_string())
+    {
         warnings.push("head・foot の text は文字列だけ描く（飾りの書式は描かない）".to_string());
     }
     let mut arrows = Vec::new();
@@ -42,7 +46,16 @@ pub fn parse(text: &str) -> Result<(Chart, Vec<String>), String> {
         }
     }
     Ok((
-        Chart { rows, start: 0.0, end, axis: Axis::Cycles, unit_px: PERIOD_PX * hscale, head: text_of("head"), foot: text_of("foot"), arrows },
+        Chart {
+            rows,
+            start: 0.0,
+            end,
+            axis: Axis::Cycles,
+            unit_px: PERIOD_PX * hscale,
+            head: text_of("head"),
+            foot: text_of("foot"),
+            arrows,
+        },
         warnings,
     ))
 }
@@ -68,7 +81,10 @@ fn row(item: &Value, depth: usize, rows: &mut Vec<Row>, warnings: &mut Vec<Strin
             let name = o.get("name").and_then(Value::as_str).unwrap_or("").to_string();
             let wave = o.get("wave").and_then(Value::as_str).unwrap_or("");
             let data: Vec<String> = match o.get("data") {
-                Some(Value::Array(a)) => a.iter().map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).collect(),
+                Some(Value::Array(a)) => a
+                    .iter()
+                    .map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))
+                    .collect(),
                 Some(Value::String(s)) => s.split_whitespace().map(str::to_string).collect(),
                 _ => Vec::new(),
             };
@@ -78,7 +94,12 @@ fn row(item: &Value, depth: usize, rows: &mut Vec<Row>, warnings: &mut Vec<Strin
             }
             let mut lane = lane(&name, wave, &data, period, warnings);
             if let Some(node) = o.get("node").and_then(Value::as_str) {
-                lane.nodes = node.chars().enumerate().filter(|(_, c)| *c != '.').map(|(i, c)| (c, i as f64 * period)).collect();
+                lane.nodes = node
+                    .chars()
+                    .enumerate()
+                    .filter(|(_, c)| *c != '.')
+                    .map(|(i, c)| (c, i as f64 * period))
+                    .collect();
             }
             rows.push(Row::Lane(lane));
         }
@@ -87,7 +108,13 @@ fn row(item: &Value, depth: usize, rows: &mut Vec<Row>, warnings: &mut Vec<Strin
 }
 
 /// One lane from its wave string.
-pub fn lane(name: &str, wave: &str, data: &[String], period: f64, warnings: &mut Vec<String>) -> Lane {
+pub fn lane(
+    name: &str,
+    wave: &str,
+    data: &[String],
+    period: f64,
+    warnings: &mut Vec<String>,
+) -> Lane {
     let mut lane = Lane { name: name.to_string(), ..Default::default() };
     let mut data = data.iter();
     for (i, c) in wave.chars().enumerate() {
@@ -109,11 +136,17 @@ pub fn lane(name: &str, wave: &str, data: &[String], period: f64, warnings: &mut
             '1' | 'h' | 'H' | 'u' => Val::High,
             'x' => Val::X,
             'z' => Val::Z,
-            '=' | '2'..='9' => Val::Data { text: data.next().cloned().unwrap_or_default(), color: c.to_digit(10).unwrap_or(0) as u8 },
+            '=' | '2'..='9' => Val::Data {
+                text: data.next().cloned().unwrap_or_default(),
+                color: c.to_digit(10).unwrap_or(0) as u8,
+            },
             'p' | 'P' => Val::Clock { rise_first: true, arrow: c == 'P', period },
             'n' | 'N' => Val::Clock { rise_first: false, arrow: c == 'N', period },
             other => {
-                warnings.push(format!("{name}：wave の {other:?}（{} 文字目）は描かない（x として描く）", i + 1));
+                warnings.push(format!(
+                    "{name}：wave の {other:?}（{} 文字目）は描かない（x として描く）",
+                    i + 1
+                ));
                 Val::X
             }
         };
@@ -205,7 +238,9 @@ pub fn relax(text: &str) -> String {
             }
             c if c.is_alphabetic() || c == '_' || c == '$' => {
                 let start = i;
-                while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '$') {
+                while i < chars.len()
+                    && (chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '$')
+                {
                     i += 1;
                 }
                 let word: String = chars[start..i].iter().collect();
@@ -276,7 +311,10 @@ mod tests {
         let a = lane_of(&chart, "a");
         assert_eq!(a.gaps, vec![2.5]);
         assert_eq!(a.nodes, vec![('x', 1.0), ('y', 3.0)]);
-        assert_eq!(chart.arrows[0], Arrow { from: 'x', to: 'y', label: "3 cycles".into(), curved: true, both: false });
+        assert_eq!(
+            chart.arrows[0],
+            Arrow { from: 'x', to: 'y', label: "3 cycles".into(), curved: true, both: false }
+        );
         assert!(!chart.arrows[1].curved);
         assert_eq!(chart.head.as_deref(), Some("Read"));
     }
@@ -290,7 +328,8 @@ mod tests {
 
     #[test]
     fn json5_relaxes_into_json() {
-        let v: Value = serde_json::from_str(&relax("{a: 'it\"s', b: [1, 2,], /* c */ d: true,}")).unwrap();
+        let v: Value =
+            serde_json::from_str(&relax("{a: 'it\"s', b: [1, 2,], /* c */ d: true,}")).unwrap();
         assert_eq!(v["a"], "it\"s");
         assert_eq!(v["b"], serde_json::json!([1, 2]));
         assert_eq!(v["d"], true);

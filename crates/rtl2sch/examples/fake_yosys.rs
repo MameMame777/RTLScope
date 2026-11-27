@@ -25,11 +25,8 @@ fn main() {
     if script.contains("sleepy") {
         std::thread::sleep(std::time::Duration::from_secs(5));
     }
-    let path = script
-        .rsplit("write_json \"")
-        .next()
-        .and_then(|r| r.split('"').next())
-        .unwrap_or("");
+    let path =
+        script.rsplit("write_json \"").next().and_then(|r| r.split('"').next()).unwrap_or("");
     if path.is_empty() {
         eprintln!("fake yosys: no write_json in the script");
         std::process::exit(2);

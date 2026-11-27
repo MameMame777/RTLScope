@@ -183,7 +183,8 @@ fn write_box(
 
     match links {
         true => {
-            let module = module.map_or(String::new(), |m| format!(r#" data-module="{}""#, escape(m)));
+            let module =
+                module.map_or(String::new(), |m| format!(r#" data-module="{}""#, escape(m)));
             // インスタンスの箱は data-inst、プロセス・段の箱は data-proc（このモジュールに直接書かれた論理）
             let who = if !inst_names.is_empty() {
                 format!(r#" data-inst="{}""#, escape(inst_names))

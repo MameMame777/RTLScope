@@ -1,5 +1,5 @@
-use super::*;
 use super::interface::IfaceInst;
+use super::*;
 
 /// The nets and names of one module under construction.
 pub(super) struct Body {
@@ -131,7 +131,12 @@ impl Body {
         (1..).map(|n| format!("{name}#{n}")).find(|c| self.lookup(c).is_none()).unwrap_or_default()
     }
 
-    pub(super) fn lookup_or_create(&mut self, name: &str, span: Span, diags: &mut Diagnostics) -> NetId {
+    pub(super) fn lookup_or_create(
+        &mut self,
+        name: &str,
+        span: Span,
+        diags: &mut Diagnostics,
+    ) -> NetId {
         if let Some(id) = self.lookup(name) {
             return id;
         }

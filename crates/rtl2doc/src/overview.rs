@@ -11,7 +11,8 @@ const COLW: f64 = 120.0;
 const X0: f64 = 200.0;
 const ROWG: f64 = 36.0;
 /// 帯の色（Python 版の `PALETTE`）
-const PALETTE: [&str; 7] = ["#eaf2fb", "#ebf6ed", "#fdf4e3", "#f6ebf5", "#e8f4f4", "#f9eeea", "#f0f0f8"];
+const PALETTE: [&str; 7] =
+    ["#eaf2fb", "#ebf6ed", "#fdf4e3", "#f6ebf5", "#e8f4f4", "#f9eeea", "#f0f0f8"];
 
 /// 座標・長さの文字列。小数 1 桁に丸め、整数なら小数点を付けない。
 fn n(x: f64) -> String {
@@ -85,7 +86,10 @@ pub(crate) fn overview_svg(cx: &Ctx<'_>, title: &str) -> String {
             .to_string(),
     );
     out.push("<rect width=\"100%\" height=\"100%\" fill=\"white\"/>".to_string());
-    out.push(format!("<text x=\"12\" y=\"22\" font-size=\"15\" font-weight=\"bold\">{}</text>", escape(title)));
+    out.push(format!(
+        "<text x=\"12\" y=\"22\" font-size=\"15\" font-weight=\"bold\">{}</text>",
+        escape(title)
+    ));
     out.push(
         "<line x1=\"14\" y1=\"37\" x2=\"44\" y2=\"37\" stroke=\"#222\" stroke-width=\"1.6\"/><text x=\"50\" y=\"41\" fill=\"#333\">データ</text><line x1=\"100\" y1=\"37\" x2=\"130\" y2=\"37\" stroke=\"#c0392b\" stroke-width=\"1.6\" stroke-dasharray=\"5,4\"/><text x=\"136\" y=\"41\" fill=\"#333\">制御</text>"
             .to_string(),
@@ -116,7 +120,10 @@ pub(crate) fn overview_svg(cx: &Ctx<'_>, title: &str) -> String {
     let mut bar: Vec<Option<(f64, f64, f64, f64)>> = vec![None; lanes.len()];
     for (i, lane) in lanes.iter().enumerate() {
         let mem: Vec<usize> = (0..nl.nodes.len())
-            .filter(|&id| cx.lane_of[id] == Some(i) && !matches!(nl.nodes[id].kind, NodeKind::In | NodeKind::Out))
+            .filter(|&id| {
+                cx.lane_of[id] == Some(i)
+                    && !matches!(nl.nodes[id].kind, NodeKind::In | NodeKind::Out)
+            })
             .collect();
         if mem.is_empty() {
             continue;
@@ -129,7 +136,8 @@ pub(crate) fn overview_svg(cx: &Ctx<'_>, title: &str) -> String {
         let y1 = rowy[i] + 8.0;
         let bh = rowh[i] - 16.0;
         bar[i] = Some((x1, y1, x2, y1 + bh));
-        let ffs: Vec<usize> = mem.iter().copied().filter(|&id| nl.nodes[id].kind.is_state()).collect();
+        let ffs: Vec<usize> =
+            mem.iter().copied().filter(|&id| nl.nodes[id].kind.is_state()).collect();
         let st: Vec<u32> = ffs.iter().map(|&id| an.stage[id]).collect();
         let mut badges: Vec<&str> = Vec::new();
         if ffs.iter().any(|&id| nl.nodes[id].kind == NodeKind::Fsm) {
@@ -199,7 +207,13 @@ pub(crate) fn overview_svg(cx: &Ctx<'_>, title: &str) -> String {
                 n(yy - 4.0)
             ));
             let width = node.ins.first().map_or(1, |p| p.bits.len());
-            out.push(format!("<text x=\"{}\" y=\"{}\">{} [{}]</text>", n(ox + 6.0), n(yy), escape(&node.name), width));
+            out.push(format!(
+                "<text x=\"{}\" y=\"{}\">{} [{}]</text>",
+                n(ox + 6.0),
+                n(yy),
+                escape(&node.name),
+                width
+            ));
         }
     }
 
@@ -234,7 +248,8 @@ pub(crate) fn overview_svg(cx: &Ctx<'_>, title: &str) -> String {
         }
     }
     // 並び：(送り元の機能の位置, 送り元の領域)。同じなら見つけた順
-    let mut order: Vec<(usize, usize, bool)> = keys.iter().map(|&(a, b, k)| (a, b, k == PinKind::Data)).collect();
+    let mut order: Vec<(usize, usize, bool)> =
+        keys.iter().map(|&(a, b, k)| (a, b, k == PinKind::Data)).collect();
     order.sort_by_key(|k| (k.0, groups[k].z, first_seen[k]));
 
     // 矢印の配置：縦線どうしが 16px 以内に重ならないよう x をずらし、横線（と文字）は送り元の帯からの順番で段違いにする
@@ -264,7 +279,8 @@ pub(crate) fn overview_svg(cx: &Ctx<'_>, title: &str) -> String {
         let yd = if down { dy1 } else { dy2 };
         let idx = *order_from.entry((ls, down)).and_modify(|v| *v += 1).or_insert(0);
         let ym = ys + if down { 14.0 + 14.0 * idx as f64 } else { -(14.0 + 14.0 * idx as f64) };
-        let (col, dash, mk) = if data { ("#222", "", "ad") } else { ("#c0392b", " stroke-dasharray=\"5,4\"", "ac") };
+        let (col, dash, mk) =
+            if data { ("#222", "", "ad") } else { ("#c0392b", " stroke-dasharray=\"5,4\"", "ac") };
         out.push(format!(
             "<path d=\"M{},{} L{},{} L{},{} L{},{}\" fill=\"none\" stroke=\"{col}\" stroke-width=\"1.6\"{dash} marker-end=\"url(#{mk})\"/>",
             n(xs),

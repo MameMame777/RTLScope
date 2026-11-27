@@ -4,8 +4,10 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate::{
+    DrawSettings, Error, LabelMode, NameMode, Options, Selection, YosysFrontend, build, fsm,
+};
 use clap::Parser;
-use crate::{DrawSettings, Error, LabelMode, NameMode, Options, Selection, YosysFrontend, build, fsm};
 
 #[derive(Parser, Debug)]
 #[command(about = "RTL → 回路図（列 = FF 段数、行 = 機能）")]
@@ -56,11 +58,13 @@ struct Cli {
 }
 
 fn parse_names(s: &str) -> Result<NameMode, String> {
-    NameMode::parse(s).ok_or_else(|| format!("{s} は使えない。short・full のどちらかを指定してください"))
+    NameMode::parse(s)
+        .ok_or_else(|| format!("{s} は使えない。short・full のどちらかを指定してください"))
 }
 
 fn parse_labels(s: &str) -> Result<LabelMode, String> {
-    LabelMode::parse(s).ok_or_else(|| format!("{s} は使えない。auto・all・none のどれかを指定してください"))
+    LabelMode::parse(s)
+        .ok_or_else(|| format!("{s} は使えない。auto・all・none のどれかを指定してください"))
 }
 
 /// 引数（先頭はプログラムの名前）を読んで動かし、終わりの値を返す。0 = 書けた（`--help` も）、1 = 描けなかった、2 = 引数の誤り
@@ -102,9 +106,7 @@ fn run(cli: Cli) -> Result<(), (Error, Option<PathBuf>)> {
     if cli.list_instances {
         return list_instances(&cli);
     }
-    let out = cli
-        .out
-        .unwrap_or_else(|| PathBuf::from(format!("{}.sch.svg", cli.top)));
+    let out = cli.out.unwrap_or_else(|| PathBuf::from(format!("{}.sch.svg", cli.top)));
     // Python 版と同じ名前：x.sch.svg → x.sch.netlist.json（と .pre）
     let mut json: OsString = out.with_extension("").into_os_string();
     json.push(".netlist.json");
@@ -119,20 +121,11 @@ fn run(cli: Cli) -> Result<(), (Error, Option<PathBuf>)> {
         ..Default::default()
     };
     let only: Option<Vec<String>> = cli.only.as_deref().map(|text| {
-        text.split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .collect()
+        text.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
     });
     let options = Options {
         top: cli.top,
-        order: cli
-            .order
-            .split(',')
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .collect(),
+        order: cli.order.split(',').filter(|s| !s.is_empty()).map(str::to_string).collect(),
         title: cli.title,
         bare: false,
         draw: DrawSettings {
@@ -161,11 +154,19 @@ fn run(cli: Cli) -> Result<(), (Error, Option<PathBuf>)> {
         (None, Some(lanes)) => {
             let diagram = schematic.diagram_of_lanes(lanes, &draw).map_err(|e| (e, None))?;
             let in_lanes = |lane: &str| lanes.iter().any(|l| l == lane);
-            let rows: Vec<_> = schematic.stage_rows().into_iter().filter(|r| in_lanes(&r.lane)).collect();
+            let rows: Vec<_> =
+                schematic.stage_rows().into_iter().filter(|r| in_lanes(&r.lane)).collect();
             let diagrams: Vec<_> = schematic
                 .fsm_diagrams()
                 .into_iter()
-                .filter(|d| schematic.analysis.lane.get(d.node).and_then(|l| l.as_deref()).is_some_and(in_lanes))
+                .filter(|d| {
+                    schematic
+                        .analysis
+                        .lane
+                        .get(d.node)
+                        .and_then(|l| l.as_deref())
+                        .is_some_and(in_lanes)
+                })
                 .collect();
             (
                 crate::render::svg::render(&diagram.scene),
@@ -204,15 +205,7 @@ fn run(cli: Cli) -> Result<(), (Error, Option<PathBuf>)> {
     // 順：回路図の SVG を書けたあとで、段数表を標準出力に出す。書けなかったのに表が出ると、
     // 「失敗したら標準出力は空」が崩れ、表だけ受け取る呼び出し側が成功と取り違える。
     // 状態遷移図は失敗しても続行する（警告だけ）ので、段数表の前後どちらでもよく、表のあとに書く。
-    std::fs::write(&out, svg).map_err(|source| {
-        (
-            Error::Io {
-                path: out.clone(),
-                source,
-            },
-            None,
-        )
-    })?;
+    std::fs::write(&out, svg).map_err(|source| (Error::Io { path: out.clone(), source }, None))?;
     print!("{table}");
     // 標準出力は段数表だけ（そのまま別の道具に渡せるように）。書いたファイルの名前と警告は標準エラーに出す
     eprintln!("→ {}", out.display());
@@ -232,10 +225,7 @@ fn list_instances(cli: &Cli) -> Result<(), (Error, Option<PathBuf>)> {
         timeout: crate::frontend::yosys::timeout_from_env(),
         ..Default::default()
     };
-    let options = Options {
-        top: cli.top.clone(),
-        ..Options::default()
-    };
+    let options = Options { top: cli.top.clone(), ..Options::default() };
     let schematic = build(&frontend, &cli.files, options).map_err(|e| (e, None))?;
     let mut s = String::from("階層名\tモジュール\n");
     for i in schematic.instances() {
@@ -273,10 +263,8 @@ fn prepare_output(out: &Path) -> Result<(), Error> {
     // 前の失敗で残った Yosys の出力の全文は、今回の結果と食い違うので消す
     let _ = std::fs::remove_file(yosys_log_path(out));
     if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir).map_err(|source| Error::Io {
-            path: dir.to_path_buf(),
-            source,
-        })?;
+        std::fs::create_dir_all(dir)
+            .map_err(|source| Error::Io { path: dir.to_path_buf(), source })?;
     }
     Ok(())
 }
@@ -295,18 +283,26 @@ fn write_fsm_diagrams(diagrams: Vec<fsm::FsmDiagram>, out: &Path) {
         let dot_path = PathBuf::from(format!("{}.dot", stem.to_string_lossy()));
         let svg_path = PathBuf::from(format!("{}.svg", stem.to_string_lossy()));
         if let Err(e) = std::fs::write(&dot_path, &d.dot) {
-            eprintln!("警告: {} の状態遷移図を {} に書けなかった（次へ進む）: {e}", d.name, dot_path.display());
+            eprintln!(
+                "警告: {} の状態遷移図を {} に書けなかった（次へ進む）: {e}",
+                d.name,
+                dot_path.display()
+            );
             continue;
         }
         eprintln!("→ {}", dot_path.display());
         let result = fsm::render_svg(&d.dot, timeout).map_err(|e| e.to_string()).and_then(|svg| {
-            std::fs::write(&svg_path, svg).map_err(|e| format!("{} に書けなかった: {e}", svg_path.display()))
+            std::fs::write(&svg_path, svg)
+                .map_err(|e| format!("{} に書けなかった: {e}", svg_path.display()))
         });
         match result {
             Ok(()) => eprintln!("→ {}", svg_path.display()),
             Err(e) => {
                 let _ = std::fs::remove_file(&svg_path);
-                eprintln!("警告: {} の状態遷移図を SVG にできなかった（.dot だけ書いた）: {e}", d.name);
+                eprintln!(
+                    "警告: {} の状態遷移図を SVG にできなかった（.dot だけ書いた）: {e}",
+                    d.name
+                );
             }
         }
     }

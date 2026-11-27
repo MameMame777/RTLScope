@@ -457,21 +457,12 @@ impl Netlist {
     /// ノード列から、ビット単位の接続をピン単位の配線にまとめて作る。
     pub fn new(top: impl Into<String>, nodes: Vec<Node>) -> Self {
         let (edges, consts) = build_edges(&nodes);
-        Netlist {
-            top: top.into(),
-            nodes,
-            edges,
-            consts,
-            instances: Vec::new(),
-            nets: Vec::new(),
-        }
+        Netlist { top: top.into(), nodes, edges, consts, instances: Vec::new(), nets: Vec::new() }
     }
 
     /// FF・FSM・メモリ・組み合わせ回路が 1 つでもあるか。無い（ポートだけ）と、描くものが無い。
     pub fn has_logic(&self) -> bool {
-        self.nodes
-            .iter()
-            .any(|n| !matches!(n.kind, NodeKind::In | NodeKind::Out))
+        self.nodes.iter().any(|n| !matches!(n.kind, NodeKind::In | NodeKind::Out))
     }
 }
 
@@ -534,19 +525,11 @@ pub fn fmt_const(bits: &[Bit]) -> String {
         return "x".to_string();
     }
     if consts.len() != bits.len() {
-        let s: String = bits
-            .iter()
-            .rev()
-            .map(|b| b.const_char().unwrap_or('?'))
-            .collect();
+        let s: String = bits.iter().rev().map(|b| b.const_char().unwrap_or('?')).collect();
         return format!("{{{s}}}");
     }
     let value = decimal_of_bits(bits.iter().map(|b| *b == Bit::One));
-    if bits.len() > 1 {
-        format!("{}'d{}", bits.len(), value)
-    } else {
-        value
-    }
+    if bits.len() > 1 { format!("{}'d{}", bits.len(), value) } else { value }
 }
 
 /// 下位ビットから並んだ真偽を 10 進の文字列にする。幅の上限を置かないために、桁を自前で持つ。

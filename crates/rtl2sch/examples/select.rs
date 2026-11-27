@@ -63,7 +63,12 @@ fn run() -> Result<(), rtl2sch::Error> {
             for l in &view.ext {
                 let owners: Vec<&str> = l.peers.iter().map(|p| p.owner.as_str()).collect();
                 let names: Vec<&str> = l.nets.iter().map(|n| n.name.as_str()).collect();
-                println!("  {} {}\t相手 {}", if l.input { "入力" } else { "出力" }, names.join(" + "), owners.join(","));
+                println!(
+                    "  {} {}\t相手 {}",
+                    if l.input { "入力" } else { "出力" },
+                    names.join(" + "),
+                    owners.join(",")
+                );
             }
         }
         let file = format!("{top}.only_{}.svg", sel.names().join("+"));

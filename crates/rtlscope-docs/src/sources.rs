@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use rtlscope_ir::{UItem, UInstance, UModule};
+use rtlscope_ir::{UInstance, UItem, UModule};
 use rtlscope_read::Read;
 
 use crate::paths::rel;
@@ -55,7 +55,11 @@ pub fn reachable(read: &Read, root: &Path) -> (Vec<PathBuf>, Vec<String>) {
     for p in &read.sources {
         let k = key(p);
         if has_module.contains(&k) && !has_reached.contains(&k) {
-            dropped.push(p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| k.clone()));
+            dropped.push(
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| k.clone()),
+            );
         } else {
             kept.push(p.clone());
         }
@@ -72,7 +76,8 @@ fn follow_unread_modules(read: &Read, mut work: Vec<String>, names: &mut HashSet
     if work.is_empty() {
         return;
     }
-    let readable: HashMap<&str, &UModule> = read.uir.modules.iter().map(|m| (m.name.as_str(), m)).collect();
+    let readable: HashMap<&str, &UModule> =
+        read.uir.modules.iter().map(|m| (m.name.as_str(), m)).collect();
     // ソースごとの（宣言するモジュール名, インスタンスの形で出てくる名前）。読んだら 1 回だけ作る
     let mut scanned: Vec<Option<(Vec<String>, HashSet<String>)>> = vec![None; read.sources.len()];
     while let Some(name) = work.pop() {
@@ -84,15 +89,23 @@ fn follow_unread_modules(read: &Read, mut work: Vec<String>, names: &mut HashSet
         } else {
             for (i, path) in read.sources.iter().enumerate() {
                 let (declared, words) = scanned[i].get_or_insert_with(|| {
-                    let text = std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+                    let text = std::fs::read(path)
+                        .map(|b| String::from_utf8_lossy(&b).into_owned())
+                        .unwrap_or_default();
                     let toks = words_of(&text);
-                    let declared = toks.windows(2).filter(|w| w[0] == "module" || w[0] == "macromodule").map(|w| w[1].clone()).collect();
+                    let declared = toks
+                        .windows(2)
+                        .filter(|w| w[0] == "module" || w[0] == "macromodule")
+                        .map(|w| w[1].clone())
+                        .collect();
                     (declared, instantiated_names(&toks))
                 });
                 if !declared.contains(&name) {
                     continue;
                 }
-                let known = |w: &String| *w != name && (readable.contains_key(w.as_str()) || declared.contains(w));
+                let known = |w: &String| {
+                    *w != name && (readable.contains_key(w.as_str()) || declared.contains(w))
+                };
                 found.extend(words.iter().filter(|w| known(w)).cloned());
             }
         }
@@ -122,7 +135,8 @@ fn instances_in<'a>(items: &'a [UItem], out: &mut Vec<&'a UInstance>) {
 /// インスタンスの形で出てくる名前：識別子の次のトークンが `#` か識別子のもの。
 /// `module 名前` の宣言と `endmodule : 名前` の名前は数えない。
 fn instantiated_names(toks: &[String]) -> HashSet<String> {
-    let starts_ident = |t: &str| t.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+    let starts_ident =
+        |t: &str| t.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
     let mut out = HashSet::new();
     for (k, t) in toks.iter().enumerate() {
         if !starts_ident(t) {
@@ -189,7 +203,9 @@ mod tests {
 
     #[test]
     fn instance_shapes_are_found_and_declarations_are_not() {
-        let toks = words_of("module top; /* fifo x(); */ fifo #(4) u_f (.a(a)); ctrl u_c(); wire w; endmodule : top");
+        let toks = words_of(
+            "module top; /* fifo x(); */ fifo #(4) u_f (.a(a)); ctrl u_c(); wire w; endmodule : top",
+        );
         let names = instantiated_names(&toks);
         assert!(names.contains("fifo") && names.contains("ctrl"), "{names:?}");
         assert!(!names.contains("top"), "{names:?}");

@@ -4,24 +4,20 @@
 //! ここに 1 つだけ置く。
 
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
 use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 /// 拡張子を順に試して、`name` という道具を PATH から探す。
 /// `CreateProcess` は PATHEXT を見ないので、拡張子は自分で補う。
 pub(crate) fn find_in_path(name: &str) -> Option<PathBuf> {
-    let dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
+    let dirs: Vec<PathBuf> =
+        std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     for dir in dirs {
         for ext in ["exe", "cmd", "bat", ""] {
-            let candidate = if ext.is_empty() {
-                dir.join(name)
-            } else {
-                dir.join(format!("{name}.{ext}"))
-            };
+            let candidate =
+                if ext.is_empty() { dir.join(name) } else { dir.join(format!("{name}.{ext}")) };
             if candidate.is_file() {
                 return Some(candidate);
             }
@@ -78,15 +74,15 @@ pub(crate) enum RunError {
 /// 期限を過ぎたら kill して終わりを待ち（孤児を残さない）、`Timeout` を返す。
 /// 標準出力・標準エラーは別のスレッドで読む（大きな出力で詰まらないように。dot の時間切れ `fsm::render_svg_with` と同じ作り）。
 /// `.bat` / `.cmd` は `cmd.exe` 経由なので kill が届くのは `cmd` だけで、その先の子は残りうる。
-pub(crate) fn output_with_timeout(cmd: &mut Command, timeout: Option<Duration>) -> Result<Output, RunError> {
+pub(crate) fn output_with_timeout(
+    cmd: &mut Command,
+    timeout: Option<Duration>,
+) -> Result<Output, RunError> {
     let Some(timeout) = timeout else {
         return cmd.output().map_err(RunError::Spawn);
     };
-    let mut child = cmd
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(RunError::Spawn)?;
+    let mut child =
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(RunError::Spawn)?;
     fn collect(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
         std::thread::spawn(move || {
             let mut buf = Vec::new();

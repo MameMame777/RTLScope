@@ -44,7 +44,11 @@ pub trait Frontend {
 
     /// `netlist` に、flatten 前の設計の情報（ポート・パラメータ・インスタンスの接続先）を添えたもの。
     /// 既定は情報なし（`DesignInfo::default()`）。Yosys のフロントエンドは持たせる。
-    fn netlist_with_design(&self, files: &[PathBuf], top: &str) -> Result<(Netlist, DesignInfo), Error> {
+    fn netlist_with_design(
+        &self,
+        files: &[PathBuf],
+        top: &str,
+    ) -> Result<(Netlist, DesignInfo), Error> {
         Ok((self.netlist(files, top)?, DesignInfo::default()))
     }
 }

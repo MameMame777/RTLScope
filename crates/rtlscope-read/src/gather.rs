@@ -47,7 +47,8 @@ pub fn gather(root: &Path) -> Gathered {
         here.sort();
         for path in here {
             if path.is_dir() {
-                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name =
+                    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 match skip_this(&name) {
                     true => found.skipped.push(name),
                     false => stack.push(path),
@@ -79,7 +80,8 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rtlscope-gather-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("rtlscope-gather-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

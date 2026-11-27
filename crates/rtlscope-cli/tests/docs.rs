@@ -18,7 +18,11 @@ fn axis_proc() -> PathBuf {
 }
 
 fn rtlscope(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_rtlscope")).current_dir(dir).args(args).output().expect("rtlscope runs")
+    Command::new(env!("CARGO_BIN_EXE_rtlscope"))
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .expect("rtlscope runs")
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -52,7 +56,10 @@ fn sch_lists_the_instances_and_draws() {
     for inst in ["u_ctrl", "u_dp", "u_fifo", "u_slice"] {
         assert!(text.contains(inst), "{text}");
     }
-    let draw = rtlscope(&d, &["sch", "rtl/axis_proc.sv", "--top", "axis_proc", "--only", "u_dp", "-o", "dp.svg"]);
+    let draw = rtlscope(
+        &d,
+        &["sch", "rtl/axis_proc.sv", "--top", "axis_proc", "--only", "u_dp", "-o", "dp.svg"],
+    );
     assert!(draw.status.success(), "{draw:?}");
     let svg = std::fs::read_to_string(d.join("dp.svg")).unwrap();
     assert!(svg.starts_with("<svg") || svg.contains("<svg"), "not an SVG");
@@ -70,7 +77,12 @@ fn design_writes_the_spec_and_the_design_document() {
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON on stdout");
     assert_eq!(json["html"], "docs/design/axis_proc/index.html");
     assert!(json["problem"].is_null() && json["spec_problem"].is_null(), "{json}");
-    for file in ["docs/spec/index.md", "docs/design/axis_proc/index.md", "docs/design/axis_proc/index.html", "docs/design/rules.toml"] {
+    for file in [
+        "docs/spec/index.md",
+        "docs/design/axis_proc/index.md",
+        "docs/design/axis_proc/index.html",
+        "docs/design/rules.toml",
+    ] {
         assert!(d.join(file).is_file(), "{file} was not written");
     }
     let md = std::fs::read_to_string(d.join("docs/design/axis_proc/index.md")).unwrap();
@@ -81,7 +93,18 @@ fn design_writes_the_spec_and_the_design_document() {
 #[test]
 fn design_without_a_yosys_still_writes_the_spec_and_exits_1() {
     let d = scratch("noyosys");
-    let out = rtlscope(&d, &["design", "rtl/axis_proc.sv", "--top", "axis_proc", "--yosys", "no/such/yosys.exe", "--json"]);
+    let out = rtlscope(
+        &d,
+        &[
+            "design",
+            "rtl/axis_proc.sv",
+            "--top",
+            "axis_proc",
+            "--yosys",
+            "no/such/yosys.exe",
+            "--json",
+        ],
+    );
     assert_eq!(out.status.code(), Some(1), "{out:?}");
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON on stdout");
     assert_eq!(json["problem"]["kind"], "no_yosys", "{json}");

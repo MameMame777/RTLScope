@@ -40,16 +40,18 @@ where
     // derives for this many commands, and `run`'s one frame for all of them,
     // outgrow the 1 MiB Windows gives the main thread — `--version` alone
     // overflowed it once `design` and `sch` were added.
-    let worker = std::thread::Builder::new().name("rtlscope".into()).stack_size(MAIN_STACK).spawn(move || {
-        let cli = Cli::parse_from(args);
-        match run(cli) {
-            Ok(code) => code,
-            Err(error) => {
-                eprintln!("error: {error:#}");
-                ExitCode::from(2)
+    let worker = std::thread::Builder::new().name("rtlscope".into()).stack_size(MAIN_STACK).spawn(
+        move || {
+            let cli = Cli::parse_from(args);
+            match run(cli) {
+                Ok(code) => code,
+                Err(error) => {
+                    eprintln!("error: {error:#}");
+                    ExitCode::from(2)
+                }
             }
-        }
-    });
+        },
+    );
     match worker.map(|w| w.join()) {
         Ok(Ok(code)) => code,
         Ok(Err(panic)) => std::panic::resume_unwind(panic),
@@ -111,9 +113,23 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 );
             } else {
                 let root = std::env::current_dir()?;
-                let written = rtlscope_docs::spec::write(&design, &root, &out, timing.as_deref(), dump.as_deref())?;
-                println!("wrote {} page(s) and {} diagram(s) to {}", written.pages, written.diagrams, out.display());
-                println!("  {} timing chart(s), {} state machine(s) played against the dump", written.timing, written.recorded);
+                let written = rtlscope_docs::spec::write(
+                    &design,
+                    &root,
+                    &out,
+                    timing.as_deref(),
+                    dump.as_deref(),
+                )?;
+                println!(
+                    "wrote {} page(s) and {} diagram(s) to {}",
+                    written.pages,
+                    written.diagrams,
+                    out.display()
+                );
+                println!(
+                    "  {} timing chart(s), {} state machine(s) played against the dump",
+                    written.timing, written.recorded
+                );
                 for line in written.skipped.iter().chain(&written.warnings) {
                     eprintln!("warning: {line}");
                 }
@@ -127,7 +143,15 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             if read.design.is_none() {
                 return no_design(&read.diags, &read.uir.files, &sources);
             }
-            let code = docs::run_design(&read, &sources.include_paths, &out, dump.as_deref(), yosys, json, pretty)?;
+            let code = docs::run_design(
+                &read,
+                &sources.include_paths,
+                &out,
+                dump.as_deref(),
+                yosys,
+                json,
+                pretty,
+            )?;
             report_diagnostics(&read.diags, &read.uir.files, sources.diag_format)?;
             Ok(code)
         }
@@ -155,13 +179,18 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
 
             // 波形と突き合わせる（FSM ごとに、波形の中の state のレジスタを名前で探す）
             let mut dump = match &wave {
-                Some(path) => Some(rtlscope_wave::Dump::open(path).map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?),
+                Some(path) => Some(
+                    rtlscope_wave::Dump::open(path)
+                        .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?,
+                ),
                 None => None,
             };
             let mut recorded = Vec::new();
             for machine in &fsms {
                 recorded.push(match dump.as_mut() {
-                    Some(dump) => rtlscope_wave::state_machine::record(dump, machine, signal.as_deref())?,
+                    Some(dump) => {
+                        rtlscope_wave::state_machine::record(dump, machine, signal.as_deref())?
+                    }
                     None => None,
                 });
             }
@@ -170,9 +199,17 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 std::fs::create_dir_all(dir)?;
                 for (machine, rec) in fsms.iter().zip(&recorded) {
                     let geom = rtlscope_graph::state_diagram(machine);
-                    let options = rtlscope_graph::StateOptions { links: false, recorded: rec.as_ref().map(|(_, r)| r), at: None };
-                    let path = dir.join(format!("{}.{}.svg", machine.module_name, machine.state_name));
-                    std::fs::write(&path, rtlscope_graph::render_states_with(&geom, &design.files, &options))?;
+                    let options = rtlscope_graph::StateOptions {
+                        links: false,
+                        recorded: rec.as_ref().map(|(_, r)| r),
+                        at: None,
+                    };
+                    let path =
+                        dir.join(format!("{}.{}.svg", machine.module_name, machine.state_name));
+                    std::fs::write(
+                        &path,
+                        rtlscope_graph::render_states_with(&geom, &design.files, &options),
+                    )?;
                     eprintln!("wrote {}", path.display());
                 }
             }
@@ -184,7 +221,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                     .zip(&recorded)
                     .map(|(machine, rec)| {
                         let mut row = serde_json::to_value(machine).unwrap_or_default();
-                        row["concerns"] = serde_json::to_value(rtlscope_analyse::concerns(machine, rec.as_ref().map(|(_, r)| r))).unwrap_or_default();
+                        row["concerns"] = serde_json::to_value(rtlscope_analyse::concerns(
+                            machine,
+                            rec.as_ref().map(|(_, r)| r),
+                        ))
+                        .unwrap_or_default();
                         if let Some((name, r)) = rec {
                             row["signal"] = serde_json::json!(name);
                             row["taken"] = serde_json::json!(r.taken);
@@ -198,14 +239,23 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 for (machine, rec) in fsms.iter().zip(&recorded) {
                     let found = rtlscope_analyse::concerns(machine, rec.as_ref().map(|(_, r)| r));
                     if wave.is_some() && rec.is_none() {
-                        println!("{}.{}: 波形に state のレジスタ（*.{}）が無い", machine.module_name, machine.state_name, machine.state_name);
+                        println!(
+                            "{}.{}: 波形に state のレジスタ（*.{}）が無い",
+                            machine.module_name, machine.state_name, machine.state_name
+                        );
                     }
                     if found.is_empty() {
                         continue;
                     }
                     match rec {
-                        Some((name, _)) => println!("{}.{} の所見（RTL と波形 {name} から）:", machine.module_name, machine.state_name),
-                        None => println!("{}.{} の所見（RTL から）:", machine.module_name, machine.state_name),
+                        Some((name, _)) => println!(
+                            "{}.{} の所見（RTL と波形 {name} から）:",
+                            machine.module_name, machine.state_name
+                        ),
+                        None => println!(
+                            "{}.{} の所見（RTL から）:",
+                            machine.module_name, machine.state_name
+                        ),
                     }
                     for c in found {
                         println!("  - {}", concern_text(&c, &design.files));
@@ -431,7 +481,8 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Command::Wavedrom { input, out } => {
             let text = std::fs::read_to_string(&input)?;
-            let (chart, warnings) = rtlscope_timing::wavedrom::parse(&text).map_err(|e| anyhow::anyhow!("{}: {e}", input.display()))?;
+            let (chart, warnings) = rtlscope_timing::wavedrom::parse(&text)
+                .map_err(|e| anyhow::anyhow!("{}: {e}", input.display()))?;
             for w in &warnings {
                 eprintln!("{}: {w}", input.display());
             }
@@ -454,12 +505,12 @@ fn elaborate_sources(sources: &SourceArgs, top: Option<&str>) -> anyhow::Result<
 }
 
 /// JSON を標準出力に 1 行で書く。`pretty` なら整形して書く。
-pub(super) fn print_json<T: serde::Serialize + ?Sized>(value: &T, pretty: bool) -> anyhow::Result<()> {
-    let json = if pretty {
-        serde_json::to_string_pretty(value)?
-    } else {
-        serde_json::to_string(value)?
-    };
+pub(super) fn print_json<T: serde::Serialize + ?Sized>(
+    value: &T,
+    pretty: bool,
+) -> anyhow::Result<()> {
+    let json =
+        if pretty { serde_json::to_string_pretty(value)? } else { serde_json::to_string(value)? };
     println!("{json}");
     Ok(())
 }

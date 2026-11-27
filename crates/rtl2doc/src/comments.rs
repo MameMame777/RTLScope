@@ -88,7 +88,9 @@ pub fn read_source(text: &str, into: &mut PortComments) {
             let body = strip_brackets(body);
             let names: Vec<String> = identifiers(&body)
                 .into_iter()
-                .filter(|w| !matches!(w.as_str(), "logic" | "wire" | "reg" | "signed" | "unsigned" | "var"))
+                .filter(|w| {
+                    !matches!(w.as_str(), "logic" | "wire" | "reg" | "signed" | "unsigned" | "var")
+                })
                 .collect();
             let text = if cmt.is_empty() { prev.clone() } else { Some(cmt.to_string()) };
             if let Some(text) = text.filter(|t| !t.is_empty()) {

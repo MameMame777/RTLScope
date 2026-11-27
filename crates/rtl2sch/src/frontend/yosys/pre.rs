@@ -7,7 +7,8 @@ use indexmap::{IndexMap, IndexSet};
 
 use super::json::YosysJson;
 use crate::netlist::{
-    Bit, DesignInfo, Instance, InstanceInfo, ModuleInfo, PortDirection, PortInfo, TOP_OWNER, fmt_const,
+    Bit, DesignInfo, Instance, InstanceInfo, ModuleInfo, PortDirection, PortInfo, TOP_OWNER,
+    fmt_const,
 };
 
 /// flatten 前の情報（Python 版の `PORT_NETS` `ENUMS` `FUNCS` をまとめたもの）。
@@ -26,10 +27,7 @@ pub struct PreInfo {
 
 /// 階層を深さ優先で辿る。ネットリストの深さでスタックがあふれないよう、再帰しない。
 pub fn collect_pre(pre: &YosysJson, top: &str) -> PreInfo {
-    let mut info = PreInfo {
-        instances: collect_instances(pre, top),
-        ..PreInfo::default()
-    };
+    let mut info = PreInfo { instances: collect_instances(pre, top), ..PreInfo::default() };
     let mods = &pre.modules;
     let Some(top_mod) = mods.get(top) else {
         return info;
@@ -52,10 +50,7 @@ pub fn collect_pre(pre: &YosysJson, top: &str) -> PreInfo {
                 .iter()
                 .filter_map(|(k, v)| {
                     k.strip_prefix("enum_value_").map(|code| {
-                        (
-                            code.to_string(),
-                            v.attr_text().trim_start_matches('\\').to_string(),
-                        )
+                        (code.to_string(), v.attr_text().trim_start_matches('\\').to_string())
                     })
                 })
                 .collect();
@@ -190,11 +185,8 @@ fn module_info(
             width: p.bits.len(),
         })
         .collect();
-    let parameters = m
-        .parameter_default_values
-        .iter()
-        .map(|(k, v)| (k.clone(), param_text(v)))
-        .collect();
+    let parameters =
+        m.parameter_default_values.iter().map(|(k, v)| (k.clone(), param_text(v))).collect();
     // ネットのビット → 親の側で最初に付いている名前（隠れた名前は除く）。インスタンスがあるときだけ作る
     let mut instances = Vec::new();
     let mut names: Option<std::collections::HashMap<u64, &str>> = None;
@@ -229,12 +221,7 @@ fn module_info(
             connections,
         });
     }
-    ModuleInfo {
-        base_name: base_module_name(mname),
-        ports,
-        parameters,
-        instances,
-    }
+    ModuleInfo { base_name: base_module_name(mname), ports, parameters, instances }
 }
 
 /// インスタンスのポートの接続先を、表に書く文字列にする。

@@ -72,7 +72,10 @@ pub fn write_document(doc: &Document, dir: &Path) -> Result<WriteReport, Error> 
         let mut stale: Vec<String> = Vec::new();
         for entry in rd.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if is_generated_name(&name) && !keep.contains(&name.to_lowercase()) && entry.path().is_file() {
+            if is_generated_name(&name)
+                && !keep.contains(&name.to_lowercase())
+                && entry.path().is_file()
+            {
                 stale.push(name);
             }
         }

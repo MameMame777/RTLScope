@@ -10,7 +10,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::labels::{DrawSettings, ExtLink, FlagPart, LabelMode, flag_text, flag_width, merged_flag_full, pin_position};
+use crate::labels::{
+    DrawSettings, ExtLink, FlagPart, LabelMode, flag_text, flag_width, merged_flag_full,
+    pin_position,
+};
 use crate::layout::{BOTTOM_FLAG_DROP, LANE_PAD, LEFT, Layout, TRACK};
 use crate::netlist::{Bit, Netlist, NodeId, PinKind, Side};
 
@@ -167,7 +170,14 @@ pub fn route(nl: &Netlist, lay: &Layout) -> Routing {
 }
 
 /// この接続を線で描かずに旗にするか（Python 版の `want_label`）。
-fn want_label(d: &DrawSettings, same_lane: bool, ctrl: bool, kind: RouteKind, fanout: usize, span: usize) -> bool {
+fn want_label(
+    d: &DrawSettings,
+    same_lane: bool,
+    ctrl: bool,
+    kind: RouteKind,
+    fanout: usize,
+    span: usize,
+) -> bool {
     match d.labels {
         LabelMode::None => false,
         LabelMode::All => !(kind == RouteKind::A && same_lane),
@@ -239,7 +249,9 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
     let mut ext_pin: Vec<usize> = vec![0; opt.ext.len()];
     let mut ext_net: Vec<usize> = vec![usize::MAX; opt.ext.len()];
     for (li, l) in opt.ext.iter().enumerate() {
-        let Some(&pi) = lay.geoms.get(l.node).and_then(|gn| gn.by_name.get(&l.pin)) else { continue };
+        let Some(&pi) = lay.geoms.get(l.node).and_then(|gn| gn.by_name.get(&l.pin)) else {
+            continue;
+        };
         if lay.col_of.get(l.node).copied().flatten().is_none() {
             continue;
         }
@@ -268,13 +280,24 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
         }
     }
     // 図の外から入るピン（そのピンに来る図の中の辺も、線でなく旗にする）
-    let ext_in_pins: HashSet<(NodeId, usize)> =
-        opt.ext.iter().enumerate().filter(|(li, l)| ext_ok[*li] && l.input).map(|(li, l)| (l.node, ext_pin[li])).collect();
+    let ext_in_pins: HashSet<(NodeId, usize)> = opt
+        .ext
+        .iter()
+        .enumerate()
+        .filter(|(li, l)| ext_ok[*li] && l.input)
+        .map(|(li, l)| (l.node, ext_pin[li]))
+        .collect();
     // 旗に書く文字（バス幅を含む）の元になる幅と名前は、ネットごとに 1 回だけ引く
     let net_width = |ni: usize| -> usize {
         let (sid, sp) = net_keys[ni];
         let pin = &g[sid].pins[sp].name;
-        nl.nodes[sid].outs.iter().filter(|o| &o.name == pin).map(|o| o.bits.len()).max().unwrap_or(0)
+        nl.nodes[sid]
+            .outs
+            .iter()
+            .filter(|o| &o.name == pin)
+            .map(|o| o.bits.len())
+            .max()
+            .unwrap_or(0)
     };
 
     // 2) 経路の種類とトラックの割り当て。y はレーンの原点が決まってから出るので、
@@ -323,9 +346,8 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
                 let dp = lay.edge_pins[ei].map_or(0, |p| p.1);
                 let ct = lay.col_of[e.dst].unwrap_or(0);
                 let dpin = &g[e.dst].pins[dp];
-                let side_b = dpin
-                    .input
-                    .is_some_and(|k| nl.nodes[e.dst].ins[k].side == Side::Bottom);
+                let side_b =
+                    dpin.input.is_some_and(|k| nl.nodes[e.dst].ins[k].side == Side::Bottom);
                 let qy = absy[e.dst] + dpin.dy;
                 let kind = if ct == cs + 1 {
                     RouteKind::A
@@ -344,19 +366,7 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
                     net_edges[ni].len(),
                     ct.abs_diff(cs),
                 );
-                plans.push(Plan {
-                    label,
-                    edge: ei,
-                    net: ni,
-                    kind,
-                    cs,
-                    ct,
-                    py,
-                    qy,
-                    side_b,
-                    sp,
-                    dp,
-                });
+                plans.push(Plan { label, edge: ei, net: ni, kind, cs, ct, py, qy, side_b, sp, dp });
             }
         }
         // 同じ入力ピンに旗にする辺が 1 本でもあれば、そのピンに来る辺を全部旗にする
@@ -491,19 +501,28 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
     // 旗の文字：同じピンに来るネットを、上位ビットから `{a, b}` にまとめる
     for gr in groups.iter_mut() {
         let k = g[gr.node].pins[gr.pin].input;
-        let pin_bits: &[Bit] = k.map_or(&[] as &[Bit], |k| nl.nodes[gr.node].ins[k].bits.as_slice());
+        let pin_bits: &[Bit] =
+            k.map_or(&[] as &[Bit], |k| nl.nodes[gr.node].ins[k].bits.as_slice());
         let mut parts: Vec<FlagPart> = Vec::new();
         for &ni in &gr.nets {
             let (sid, sp) = net_keys[ni];
             let pin = &g[sid].pins[sp].name;
-            let driver_bits: &[Bit] =
-                nl.nodes[sid].outs.iter().find(|o| &o.name == pin).map_or(&[] as &[Bit], |o| o.bits.as_slice());
+            let driver_bits: &[Bit] = nl.nodes[sid]
+                .outs
+                .iter()
+                .find(|o| &o.name == pin)
+                .map_or(&[] as &[Bit], |o| o.bits.as_slice());
             let (hi, used) = pin_position(pin_bits, driver_bits);
             parts.push(FlagPart { name: net_name(ni), width: net_width(ni), hi, used });
         }
         for &li in &gr.exts {
             for net in &opt.ext[li].nets {
-                parts.push(FlagPart { name: shorten(&net.name), width: net.width, hi: net.hi, used: net.used });
+                parts.push(FlagPart {
+                    name: shorten(&net.name),
+                    width: net.width,
+                    hi: net.hi,
+                    used: net.used,
+                });
             }
         }
         let (text, width, title) = merged_flag_full(&parts);
@@ -521,7 +540,9 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
             colw[ci] = w;
         }
     }
-    let chw = |ci: usize| -> f64 { f64::max(chan[ci].len() as f64 * TRACK + 22.0, 30.0) + srcw[ci] + snkw[ci] };
+    let chw = |ci: usize| -> f64 {
+        f64::max(chan[ci].len() as f64 * TRACK + 22.0, 30.0) + srcw[ci] + snkw[ci]
+    };
     let mut xch = Vec::with_capacity(ncols + 1);
     let mut xcol = Vec::with_capacity(ncols);
     let mut x = LEFT;
@@ -610,12 +631,7 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
         for w in pts.windows(2) {
             let (a, b) = (w[0], w[1]);
             if a != b {
-                segs[p.net].push(Seg {
-                    x1: a.0,
-                    y1: a.1,
-                    x2: b.0,
-                    y2: b.1,
-                });
+                segs[p.net].push(Seg { x1: a.0, y1: a.1, x2: b.0, y2: b.1 });
             }
         }
         kinds[p.net].push((p.edge, p.kind));
@@ -633,7 +649,14 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
             let by = ny[d] + g[d].h;
             let fy = by + BOTTOM_FLAG_DROP;
             let tip = nx[d] - 8.0;
-            (tip - gr.t, fy, vec![Seg { x1: pinx, y1: by, x2: pinx, y2: fy }, Seg { x1: pinx, y1: fy, x2: tip, y2: fy }])
+            (
+                tip - gr.t,
+                fy,
+                vec![
+                    Seg { x1: pinx, y1: by, x2: pinx, y2: fy },
+                    Seg { x1: pinx, y1: fy, x2: tip, y2: fy },
+                ],
+            )
         } else {
             (pinx - 8.0 - gr.t, pin_y, vec![Seg { x1: pinx - 8.0, y1: pin_y, x2: pinx, y2: pin_y }])
         };
@@ -647,7 +670,11 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
             title: gr.title.clone(),
             width: gr.width,
             stub,
-            nets: gr.nets.iter().map(|&ni| (net_keys[ni].0, g[net_keys[ni].0].pins[net_keys[ni].1].name.clone())).collect(),
+            nets: gr
+                .nets
+                .iter()
+                .map(|&ni| (net_keys[ni].0, g[net_keys[ni].0].pins[net_keys[ni].1].name.clone()))
+                .collect(),
             ext: gr.exts.first().copied(),
             edges: gr.edges.clone(),
         });
@@ -696,14 +723,8 @@ pub fn route_with(nl: &Netlist, lay: &Layout, opt: &RouteOptions<'_>) -> Routing
         width,
         height: total_h,
         nets,
-        chan_tracks: chan
-            .iter()
-            .map(|ks| ks.iter().map(|&ni| name_of(ni)).collect())
-            .collect(),
-        gap_tracks: gap
-            .iter()
-            .map(|ks| ks.iter().map(|&ni| name_of(ni)).collect())
-            .collect(),
+        chan_tracks: chan.iter().map(|ks| ks.iter().map(|&ni| name_of(ni)).collect()).collect(),
+        gap_tracks: gap.iter().map(|ks| ks.iter().map(|&ni| name_of(ni)).collect()).collect(),
         flags,
     }
 }
@@ -774,14 +795,10 @@ pub fn junctions_with(segs: &[Seg], min_dirs: usize) -> Vec<(f64, f64)> {
     let mut seen: HashSet<(u64, u64)> = HashSet::new();
     for s in segs {
         if s.y1 == s.y2 {
-            hor.entry(key(s.y1))
-                .or_default()
-                .push((s.x1.min(s.x2), s.x1.max(s.x2)));
+            hor.entry(key(s.y1)).or_default().push((s.x1.min(s.x2), s.x1.max(s.x2)));
         }
         if s.x1 == s.x2 {
-            ver.entry(key(s.x1))
-                .or_default()
-                .push((s.y1.min(s.y2), s.y1.max(s.y2)));
+            ver.entry(key(s.x1)).or_default().push((s.y1.min(s.y2), s.y1.max(s.y2)));
         }
         for p in [(s.x1, s.y1), (s.x2, s.y2)] {
             if seen.insert((key(p.0), key(p.1))) {
@@ -850,11 +867,7 @@ mod tests {
     #[test]
     fn a_branch_that_ends_on_another_segments_end_counts_three_directions() {
         // 縦線の端点から、別の 2 本の横線が左右に出る：上 + 左 + 右
-        let t = [
-            seg(5.0, 0.0, 5.0, 4.0),
-            seg(5.0, 4.0, 0.0, 4.0),
-            seg(5.0, 4.0, 9.0, 4.0),
-        ];
+        let t = [seg(5.0, 0.0, 5.0, 4.0), seg(5.0, 4.0, 0.0, 4.0), seg(5.0, 4.0, 9.0, 4.0)];
         assert_eq!(junctions(&t), vec![(5.0, 4.0)]);
         // 2 方向以上にすると、曲がり角も数えてしまう（条件が 3 であることの確かめ）
         let l = [seg(0.0, 0.0, 10.0, 0.0), seg(10.0, 0.0, 10.0, 8.0)];
@@ -863,9 +876,7 @@ mod tests {
 
     #[test]
     fn the_free_check_uses_merged_ranges_correctly() {
-        let rows = Rows {
-            spans: vec![(0.0, 10.0), (20.0, 30.0)],
-        };
+        let rows = Rows { spans: vec![(0.0, 10.0), (20.0, 30.0)] };
         assert!(rows.contains(0.0) && rows.contains(10.0) && rows.contains(25.0));
         assert!(!rows.contains(-0.1) && !rows.contains(15.0) && !rows.contains(30.1));
     }

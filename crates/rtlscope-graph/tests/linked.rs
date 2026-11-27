@@ -90,9 +90,16 @@ fn a_folded_box_lists_every_member_and_a_process_box_has_data_proc() {
     let svg = rtlscope_graph::render_linked(&geom, &design, &SvgOptions::default());
     let values = inst_values(&svg);
     // 番号付きの並び 4 つ（u_lane_0..3）と generate の u_reg（g_pipe[i].u_reg）が、それぞれ 1 つの箱
-    let lanes = values.iter().find(|v| v.contains("u_lane_0")).unwrap_or_else(|| panic!("{values:?}\n{svg}"));
-    assert_eq!(lanes.split(' ').collect::<Vec<_>>(), vec!["u_lane_0", "u_lane_1", "u_lane_2", "u_lane_3"]);
-    let pipe = values.iter().find(|v| v.contains("g_pipe")).unwrap_or_else(|| panic!("{values:?}\n{svg}"));
+    let lanes = values
+        .iter()
+        .find(|v| v.contains("u_lane_0"))
+        .unwrap_or_else(|| panic!("{values:?}\n{svg}"));
+    assert_eq!(
+        lanes.split(' ').collect::<Vec<_>>(),
+        vec!["u_lane_0", "u_lane_1", "u_lane_2", "u_lane_3"]
+    );
+    let pipe =
+        values.iter().find(|v| v.contains("g_pipe")).unwrap_or_else(|| panic!("{values:?}\n{svg}"));
     assert_eq!(pipe.split(' ').count(), 4, "{pipe}");
     for name in values.iter().flat_map(|v| v.split(' ')) {
         assert!(!name.is_empty() && !name.chars().any(char::is_whitespace));

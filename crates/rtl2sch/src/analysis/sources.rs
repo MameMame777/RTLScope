@@ -56,9 +56,7 @@ impl Set {
     fn contains(&self, i: u32) -> bool {
         match self {
             Set::Sparse(v) => v.binary_search(&i).is_ok(),
-            Set::Dense(w) => w
-                .get(i as usize / 64)
-                .is_some_and(|x| (x >> (i % 64)) & 1 == 1),
+            Set::Dense(w) => w.get(i as usize / 64).is_some_and(|x| (x >> (i % 64)) & 1 == 1),
         }
     }
 
@@ -290,11 +288,7 @@ pub(super) fn all(
         let d = maker.union(&data_leaves, &data_parts);
         let mut found: IndexMap<NodeId, PinKind> = IndexMap::new();
         a.for_each(|i| {
-            let kind = if d.contains(i) {
-                PinKind::Data
-            } else {
-                PinKind::Control
-            };
+            let kind = if d.contains(i) { PinKind::Data } else { PinKind::Control };
             found.insert(endpoints[i as usize], kind);
         });
         out[ff] = found;

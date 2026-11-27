@@ -540,7 +540,8 @@ fn axis_proc_copy(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("rtlscope-mcp-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("rtl")).unwrap();
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtl2doc/tests/fixtures/axis_proc.sv");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../rtl2doc/tests/fixtures/axis_proc.sv");
     std::fs::copy(source, dir.join("rtl/axis_proc.sv")).unwrap();
     dir
 }
@@ -561,18 +562,29 @@ fn a_schematic_comes_back_as_svg_with_the_instances_it_can_be_narrowed_to() {
     let dir = axis_proc_copy("sch");
     let file = dir.join("rtl/axis_proc.sv").display().to_string();
     let mut server = Server::start();
-    let whole = server.result("schematic", serde_json::json!({ "files": [file], "top": "axis_proc" }));
+    let whole =
+        server.result("schematic", serde_json::json!({ "files": [file], "top": "axis_proc" }));
     assert!(whole["problem"].is_null(), "{whole}");
     assert!(whole["svg"].as_str().is_some_and(|s| s.contains("<svg")));
-    let paths: Vec<&str> = whole["instances"].as_array().unwrap().iter().filter_map(|i| i["path"].as_str()).collect();
+    let paths: Vec<&str> =
+        whole["instances"].as_array().unwrap().iter().filter_map(|i| i["path"].as_str()).collect();
     assert!(paths.contains(&"u_dp"), "{paths:?}");
 
-    let one = server.result("schematic", serde_json::json!({ "files": [file], "top": "axis_proc", "only": ["u_dp"] }));
+    let one = server.result(
+        "schematic",
+        serde_json::json!({ "files": [file], "top": "axis_proc", "only": ["u_dp"] }),
+    );
     let narrowed = one["svg"].as_str().expect("svg");
     assert!(narrowed.len() < whole["svg"].as_str().unwrap().len(), "narrowing drew no less");
 
-    let none = server.result("schematic", serde_json::json!({ "files": [file], "top": "axis_proc", "only": ["u_nope"] }));
-    assert!(none["svg"].is_null() && none["problem"].as_str().is_some_and(|p| p.contains("u_nope")), "{none}");
+    let none = server.result(
+        "schematic",
+        serde_json::json!({ "files": [file], "top": "axis_proc", "only": ["u_nope"] }),
+    );
+    assert!(
+        none["svg"].is_null() && none["problem"].as_str().is_some_and(|p| p.contains("u_nope")),
+        "{none}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

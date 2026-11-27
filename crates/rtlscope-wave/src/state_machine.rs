@@ -21,8 +21,14 @@ pub fn candidates(dump: &Dump, machine: &Fsm) -> Vec<String> {
 /// What the machine did in the recording, read off `signal` — or off the
 /// first candidate when none is named. `None` when the dump has no such
 /// register.
-pub fn record(dump: &mut Dump, machine: &Fsm, signal: Option<&str>) -> Result<Option<(String, Recorded)>, WaveError> {
-    let Some(name) = signal.map(str::to_string).or_else(|| candidates(dump, machine).into_iter().next()) else {
+pub fn record(
+    dump: &mut Dump,
+    machine: &Fsm,
+    signal: Option<&str>,
+) -> Result<Option<(String, Recorded)>, WaveError> {
+    let Some(name) =
+        signal.map(str::to_string).or_else(|| candidates(dump, machine).into_iter().next())
+    else {
         return Ok(None);
     };
     let Some(var) = dump.find(&name) else { return Ok(None) };
@@ -36,5 +42,9 @@ pub fn state_at(dump: &mut Dump, machine: &Fsm, signal: &str, time: u64) -> Opti
     let var = dump.find(signal)?;
     dump.load(&[var]).ok()?;
     let value = dump.value_at(var, time).ok()??.as_u64()?;
-    machine.states.iter().find(|s| i64::try_from(value).ok() == Some(s.value)).map(|s| s.name.clone())
+    machine
+        .states
+        .iter()
+        .find(|s| i64::try_from(value).ok() == Some(s.value))
+        .map(|s| s.name.clone())
 }

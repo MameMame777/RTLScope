@@ -22,9 +22,17 @@ fn fixture(name: &str) -> String {
 }
 
 fn schematic(name: &str, top: &str) -> Schematic {
-    let (nl, design) = netlist_and_design_from_json(&fixture(&format!("{name}.netlist.json")), &fixture(&format!("{name}.netlist.json.pre")), top)
-        .expect("fixture netlist");
-    from_netlist_with_design(nl, Options { top: top.to_string(), bare: true, ..Options::default() }, design)
+    let (nl, design) = netlist_and_design_from_json(
+        &fixture(&format!("{name}.netlist.json")),
+        &fixture(&format!("{name}.netlist.json.pre")),
+        top,
+    )
+    .expect("fixture netlist");
+    from_netlist_with_design(
+        nl,
+        Options { top: top.to_string(), bare: true, ..Options::default() },
+        design,
+    )
 }
 
 fn sources(name: &str) -> Vec<PathBuf> {
@@ -32,7 +40,11 @@ fn sources(name: &str) -> Vec<PathBuf> {
 }
 
 fn doc_of(sch: &Schematic, files: &[PathBuf], rules: &Rules, intent: Option<&str>) -> Document {
-    build_document(sch, rules, &DocOptions { files, intent, links: None, dot: DotMode::Off, ..Default::default() })
+    build_document(
+        sch,
+        rules,
+        &DocOptions { files, intent, links: None, dot: DotMode::Off, ..Default::default() },
+    )
 }
 
 /// 試験ごとに別の出力フォルダ（`target/tmp` の下）。前の実行の残りは消す。
@@ -51,9 +63,15 @@ fn golden(name: &str, actual: &str) {
         std::fs::write(&path, actual).expect("write golden");
         return;
     }
-    let expected = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}（UPDATE_GOLDEN=1 で作る）", path.display())).replace("\r\n", "\n");
+    let expected = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}（UPDATE_GOLDEN=1 で作る）", path.display()))
+        .replace("\r\n", "\n");
     if expected != actual {
-        let first = expected.lines().zip(actual.lines()).position(|(a, b)| a != b).unwrap_or(expected.lines().count().min(actual.lines().count()));
+        let first = expected
+            .lines()
+            .zip(actual.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or(expected.lines().count().min(actual.lines().count()));
         panic!(
             "{name} が期待値と違う（最初に違う行 {}）\n期待: {:?}\n実際: {:?}",
             first + 1,
@@ -65,9 +83,12 @@ fn golden(name: &str, actual: &str) {
 
 /// 名前を全部の名前にするルール（Python 版と同じ名前の出し方。`*.index.md` の期待値はこれで作る）。
 fn full_names() -> Rules {
-    Rules::from_toml("[schematic]
+    Rules::from_toml(
+        "[schematic]
 names = \"full\"
-").expect("rules")
+",
+    )
+    .expect("rules")
 }
 
 #[test]
@@ -102,14 +123,21 @@ fn symbols_in_names_and_comments_come_out_literally() {
     assert!(md.contains(r"reset \<b>active\</b> low \| a \| b"), "{md}");
     assert!(md.contains(r"data \*in\* \_x\_ \_\_y\_\_ \`code\` [l\](http\://x) \\ $v & \<script>alert(1)\</script> \<enable> \&amp; a\\\|b x\](y) \~\~z\~\~ \~w\~ www\.a.b \[^1]"), "{md}");
     // 名前：語の中の `_` はそのまま、語の端の `_` と記号はエスケープ
-    assert!(md.contains(r"| \_x\_ | FF |") && md.contains(r"| \_\_y\_\_ | FF |") && md.contains(r"| a\|b\<c>\* | FF |"));
+    assert!(
+        md.contains(r"| \_x\_ | FF |")
+            && md.contains(r"| \_\_y\_\_ | FF |")
+            && md.contains(r"| a\|b\<c>\* | FF |")
+    );
     assert!(md.contains("| a-b |") && md.contains("rst_n"), "{md}");
     // HTML にしても、生の `<script>`・`<b>` が通らず、文字が消えず、強調にならない
     let html = &doc.index_html;
     assert!(!html.contains("<script>alert") && !html.contains("<b>active"), "生のタグが通った");
     assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt; &lt;enable&gt; &amp;amp; a\\|b x](y) ~~z~~ ~w~ www.a.b [^1]"), "{html}");
     assert!(html.contains("data *in* _x_ __y__ `code` [l](http://x) \\ $v &amp;"), "{html}");
-    assert!(!html.contains("<code>code") && !html.contains("<em>x") && !html.contains("<em>y"), "強調・コードになった");
+    assert!(
+        !html.contains("<code>code") && !html.contains("<em>x") && !html.contains("<em>y"),
+        "強調・コードになった"
+    );
     assert!(html.contains("a|b&lt;c&gt;*"));
     // 語の中の `_` はエスケープしない（見本と同じ文字のまま）
     assert!(md.contains("| rst_n | 入力 |") && md.contains("| 入力 | 出力 | サイクル |"));
@@ -125,12 +153,18 @@ fn sync_memory_mux_select_and_loops_in_the_latency_and_control_tables() {
     // MUX の選択 sel は制御（データの経路ではない）で、機能をまたぐ制御の表に（MUX選択）で出る
     assert!(md.contains("| sel | 外部入力 | a b | D（MUX選択） | rb |"), "{md}");
     let lane_b = md.split("### 2. a b").nth(1).unwrap().split("### 3.").next().unwrap();
-    assert!(lane_b.contains("| sel | 外部入力 | 制御 |") && lane_b.contains("| ra | a-b | データ |"), "{lane_b}");
+    assert!(
+        lane_b.contains("| sel | 外部入力 | 制御 |") && lane_b.contains("| ra | a-b | データ |"),
+        "{lane_b}"
+    );
     // 同じ段のループ（la ⇄ lb）は、前の段として数えない（lb は la と同じ段なので、lo にはデータ経路が無い。Python 版と同じ）
-    assert!(md.contains("\nデータ経路なし: lo\n") &&!md.contains("| din | lo |"), "{md}");
+    assert!(md.contains("\nデータ経路なし: lo\n") && !md.contains("| din | lo |"), "{md}");
     // 入力ポートがそのまま出力ポートへ：機能の境界の入力には数えない（出力ポートの行はある）
     let top = md.split("### 3. top").nth(1).unwrap().split("## レイテンシ").next().unwrap();
-    assert!(top.contains("| pass_o | 外部出力 | データ |") && !top.contains("| sel | 外部入力"), "{top}");
+    assert!(
+        top.contains("| pass_o | 外部出力 | データ |") && !top.contains("| sel | 外部入力"),
+        "{top}"
+    );
     assert!(md.contains("| sel | pass_o | 0 |"));
 }
 
@@ -141,7 +175,10 @@ fn figure_names_that_clash_after_safe_get_a_number() {
     let figs: Vec<&str> = doc.figures.iter().map(|f| f.path.as_str()).collect();
     // 機能 `a-b` と `a b` はどちらも `a_b`
     assert!(figs.contains(&"img/func_a_b.svg") && figs.contains(&"img/func_a_b_2.svg"), "{figs:?}");
-    assert!(doc.index_md.contains("![a-b の回路図](img/func_a_b.svg)") && doc.index_md.contains("![a b の回路図](img/func_a_b_2.svg)"));
+    assert!(
+        doc.index_md.contains("![a-b の回路図](img/func_a_b.svg)")
+            && doc.index_md.contains("![a b の回路図](img/func_a_b_2.svg)")
+    );
     // 別々の図になっている（同じファイルを 2 つの機能で共有しない）
     let get = |p: &str| &doc.figures.iter().find(|f| f.path == p).unwrap().content;
     assert_ne!(get("img/func_a_b.svg"), get("img/func_a_b_2.svg"));
@@ -172,7 +209,11 @@ fn counts_agree_with_the_analysis() {
     let sch = schematic("axis_proc", "axis_proc");
     let doc = doc_of(&sch, &sources("axis_proc"), &Rules::default(), None);
     // Python 版の見出しの行と同じ数（機能 5・記憶素子 17・最大 5 段）
-    assert!(doc.index_md.contains("axis_proc.sv ／ 機能 5 ／ 記憶素子 17 ／ 最大 5 段 ／ 自動生成"), "{}", &doc.index_md[..200]);
+    assert!(
+        doc.index_md.contains("axis_proc.sv ／ 機能 5 ／ 記憶素子 17 ／ 最大 5 段 ／ 自動生成"),
+        "{}",
+        &doc.index_md[..200]
+    );
     assert_eq!(doc.lanes, sch.lanes());
 }
 
@@ -204,11 +245,19 @@ fn figures_exist_and_are_referenced_from_the_markdown() {
         assert!(paths.contains(&format!("img/func_{l}.svg").as_str()), "{l} の図が無い: {paths:?}");
     }
     for f in &doc.figures {
-        assert!(f.content.trim_start().starts_with("<svg") || f.content.contains("<svg"), "{} が SVG ではない", f.path);
+        assert!(
+            f.content.trim_start().starts_with("<svg") || f.content.contains("<svg"),
+            "{} が SVG ではない",
+            f.path
+        );
         assert!(f.content.len() > 200, "{} が空に近い", f.path);
         assert!(doc.index_md.contains(&f.path), "{} が index.md から参照されていない", f.path);
         // HTML には SVG を埋め込む（`<img>` で外のファイルを参照しない）
-        assert!(!doc.index_html.contains(&format!("src=\"{}\"", f.path)), "{} が埋め込まれていない", f.path);
+        assert!(
+            !doc.index_html.contains(&format!("src=\"{}\"", f.path)),
+            "{} が埋め込まれていない",
+            f.path
+        );
     }
     assert!(doc.index_html.contains("<div class=\"fig\"><svg"));
     assert!(doc.index_html.contains("<table>"));
@@ -223,7 +272,14 @@ fn chapters_can_be_removed_and_reordered() {
     assert!(md.contains("\nレイテンシ ／ インタフェース\n"), "目次");
     let (lat, itf) = (md.find("## レイテンシ").unwrap(), md.find("## インタフェース").unwrap());
     assert!(lat < itf);
-    for gone in ["## 全体図", "## 機能ごとの詳細", "## 状態遷移", "## 機能をまたぐ制御", "## 警告と情報", "## 設計意図（全体）"] {
+    for gone in [
+        "## 全体図",
+        "## 機能ごとの詳細",
+        "## 状態遷移",
+        "## 機能をまたぐ制御",
+        "## 警告と情報",
+        "## 設計意図（全体）",
+    ] {
         assert!(!md.contains(gone), "{gone} が残っている");
     }
     assert_eq!(rules.document.chapters, vec![Chapter::Latency, Chapter::Interface]);
@@ -237,7 +293,11 @@ fn unknown_rule_keys_become_warnings() {
     let sch = schematic("mac_pipe", "mac_pipe");
     let doc = doc_of(&sch, &sources("mac_pipe"), &rules, None);
     for needle in ["orderr", "label", "[nope]", "typo"] {
-        assert!(doc.warnings.iter().any(|w| w.contains(needle)), "{needle} の警告が無い: {:?}", doc.warnings);
+        assert!(
+            doc.warnings.iter().any(|w| w.contains(needle)),
+            "{needle} の警告が無い: {:?}",
+            doc.warnings
+        );
         // `[nope]` のようなふつうの文字は、そのまま出る
         let shown = needle;
         assert!(doc.index_md.contains(shown), "{needle} が警告と情報に出ていない");
@@ -269,7 +329,10 @@ fn lane_order_rule_applies_everywhere() {
     assert_eq!(&doc.lanes[..2], ["u_ctrl", "u_fifo"]);
     // 章の順（機能ごとの詳細の見出し）・機能の一覧の順
     let md = &doc.index_md;
-    let pos = |l: &str| md.find(&format!("### {}. {l}\n", doc.lanes.iter().position(|x| x == l).unwrap() + 1)).unwrap();
+    let pos = |l: &str| {
+        md.find(&format!("### {}. {l}\n", doc.lanes.iter().position(|x| x == l).unwrap() + 1))
+            .unwrap()
+    };
     assert!(pos("u_ctrl") < pos("u_fifo") && pos("u_fifo") < pos(&doc.lanes[2]));
     let table = md.split("### 機能の一覧").nth(1).unwrap();
     assert!(table.find("| u_ctrl |").unwrap() < table.find("| u_fifo |").unwrap());
@@ -280,7 +343,12 @@ fn lane_order_rule_applies_everywhere() {
     assert_eq!(sch.lanes(), default.lanes);
     // 知らない機能名は警告
     let bad = Rules::from_toml("[lanes]\norder = [\"nothing\"]\n").unwrap();
-    assert!(doc_of(&sch, &sources("axis_proc"), &bad, None).warnings.iter().any(|w| w.contains("nothing")));
+    assert!(
+        doc_of(&sch, &sources("axis_proc"), &bad, None)
+            .warnings
+            .iter()
+            .any(|w| w.contains("nothing"))
+    );
 }
 
 #[test]
@@ -301,11 +369,19 @@ fn intent_file_is_created_then_only_missing_sections_are_added() {
     let new = doc.intent.as_ref().expect("足りない節がある").content.clone();
     assert!(new.starts_with(written), "いまの中身を変えてはいけない");
     let added = &new[written.len()..];
-    assert!(added.contains("## u_mul\n\n（未記入）\n\n") && !added.contains("## input") && !added.contains("## 全体"));
+    assert!(
+        added.contains("## u_mul\n\n（未記入）\n\n")
+            && !added.contains("## input")
+            && !added.contains("## 全体")
+    );
     assert!(doc.index_md.contains("全体の説明。"));
     assert!(doc.index_md.contains("入力段の説明"));
     // もう無い機能の節は消さず、警告に出す
-    assert!(doc.warnings.iter().any(|w| w.contains("意図があるが機能が無い") && w.contains("昔の機能")), "{:?}", doc.warnings);
+    assert!(
+        doc.warnings.iter().any(|w| w.contains("意図があるが機能が無い") && w.contains("昔の機能")),
+        "{:?}",
+        doc.warnings
+    );
     // 足りない節が無ければ書かない
     let again = doc_of(&sch, &files, &Rules::default(), Some(&new));
     assert!(again.intent.is_none());
@@ -340,7 +416,11 @@ fn without_dot_no_broken_image_links_are_written() {
     let doc2 = build_document(
         &sch,
         &Rules::default(),
-        &DocOptions { files: &sources("axis_proc"), dot: DotMode::Tool(PathBuf::from("no-such-dir/no-such-dot")), ..Default::default() },
+        &DocOptions {
+            files: &sources("axis_proc"),
+            dot: DotMode::Tool(PathBuf::from("no-such-dir/no-such-dot")),
+            ..Default::default()
+        },
     );
     assert!(!doc2.index_md.contains("img/fsm_"));
     assert!(doc2.warnings.iter().any(|w| w.contains("状態遷移図")), "{:?}", doc2.warnings);
@@ -351,8 +431,16 @@ fn fsm_table_matches_the_python_version() {
     // Python 版（手元の Yosys 0.66）の遷移表と同じ行。axis_proc の u_ctrl.st
     let sch = schematic("axis_proc", "axis_proc");
     let doc = doc_of(&sch, &sources("axis_proc"), &Rules::default(), None);
-    let fsm = doc.index_md.split("## 状態遷移").nth(1).unwrap().split("## 機能をまたぐ制御").next().unwrap();
-    let rows: Vec<&str> = fsm.lines().filter(|l| l.starts_with("| ") && !l.starts_with("| 状態")).collect();
+    let fsm = doc
+        .index_md
+        .split("## 状態遷移")
+        .nth(1)
+        .unwrap()
+        .split("## 機能をまたぐ制御")
+        .next()
+        .unwrap();
+    let rows: Vec<&str> =
+        fsm.lines().filter(|l| l.starts_with("| ") && !l.starts_with("| 状態")).collect();
     assert!(!rows.is_empty());
     assert!(fsm.contains("リセット: "));
     // どの行も、元の状態・符号・遷移先・条件の 5 つの欄
@@ -382,7 +470,11 @@ fn wrapped_top_resolves_port_tables_through_the_hierarchy() {
     assert!(doc.lanes.iter().any(|l| l == "u_wrap.u_dp"), "{:?}", doc.lanes);
     assert!(doc.lanes.iter().any(|l| l == "top"));
     // 階層をたどって引く：module の名前は元のモジュール名
-    let dp = doc.index_md.split("### ").find(|s| s.contains(". u_wrap.u_dp\n")).expect("u_wrap.u_dp の章");
+    let dp = doc
+        .index_md
+        .split("### ")
+        .find(|s| s.contains(". u_wrap.u_dp\n"))
+        .expect("u_wrap.u_dp の章");
     assert!(dp.contains("**ポート**（module datapath）"), "{dp}");
     let slice = doc.index_md.split("### ").find(|s| s.contains(". u_wrap.u_slice\n")).unwrap();
     assert!(slice.contains("（module axis_slice）"));
@@ -392,14 +484,23 @@ fn wrapped_top_resolves_port_tables_through_the_hierarchy() {
     // リンク先の対応があれば、module の名前がリンクになる
     let mut links = BTreeMap::new();
     links.insert("datapath".to_string(), "dp.md".to_string());
-    let doc = build_document(&sch, &Rules::default(), &DocOptions { links: Some(&links), dot: DotMode::Off, ..Default::default() });
+    let doc = build_document(
+        &sch,
+        &Rules::default(),
+        &DocOptions { links: Some(&links), dot: DotMode::Off, ..Default::default() },
+    );
     assert!(doc.index_md.contains("（module [datapath](dp.md)）"));
 }
 
 #[test]
 fn schematic_without_design_info_omits_port_and_parameter_tables() {
     // `from_netlist`（Yosys の JSON を持たない）で作ったもの
-    let (nl, _) = netlist_and_design_from_json(&fixture("axis_proc.netlist.json"), &fixture("axis_proc.netlist.json.pre"), "axis_proc").unwrap();
+    let (nl, _) = netlist_and_design_from_json(
+        &fixture("axis_proc.netlist.json"),
+        &fixture("axis_proc.netlist.json.pre"),
+        "axis_proc",
+    )
+    .unwrap();
     let sch = rtl2sch::from_netlist(nl, Options { top: "axis_proc".into(), ..Options::default() });
     let doc = doc_of(&sch, &[], &Rules::default(), None);
     assert!(!doc.index_md.contains("**ポート**（module"));
@@ -410,9 +511,17 @@ fn schematic_without_design_info_omits_port_and_parameter_tables() {
 fn parameters_and_port_comments_are_read() {
     let sch = schematic("axis_proc", "axis_proc");
     let doc = doc_of(&sch, &sources("axis_proc"), &Rules::default(), None);
-    assert!(doc.index_md.contains("### パラメータ（既定値）\n\n| 名前 | 値 |\n|---|---|\n| W | 16 |\n"));
-    assert!(doc.index_md.contains("| 乗算係数 |") || doc.index_md.contains("乗算係数"), "ポートの行末コメント");
-    assert!(doc.index_md.contains("| m_* | m_tdata | 出力 | 16 | u_fifo | 出力ストリーム データ（飽和済み） |"));
+    assert!(
+        doc.index_md.contains("### パラメータ（既定値）\n\n| 名前 | 値 |\n|---|---|\n| W | 16 |\n")
+    );
+    assert!(
+        doc.index_md.contains("| 乗算係数 |") || doc.index_md.contains("乗算係数"),
+        "ポートの行末コメント"
+    );
+    assert!(
+        doc.index_md
+            .contains("| m_* | m_tdata | 出力 | 16 | u_fifo | 出力ストリーム データ（飽和済み） |")
+    );
 }
 
 #[test]
@@ -440,7 +549,10 @@ fn unchanged_files_are_not_rewritten_and_stale_figures_are_removed() {
     let files = sources("axis_proc");
     let doc = doc_of(&sch, &files, &Rules::default(), None);
     let first = write_all(&doc, &dir);
-    assert!(first.written.contains(&"index.md".to_string()) && first.written.contains(&"axis_proc.intent.md".to_string()));
+    assert!(
+        first.written.contains(&"index.md".to_string())
+            && first.written.contains(&"axis_proc.intent.md".to_string())
+    );
     assert!(first.unchanged.is_empty() && first.removed.is_empty());
     let md = dir.join("index.md");
     let before = std::fs::metadata(&md).unwrap().modified().unwrap();
@@ -461,7 +573,11 @@ fn unchanged_files_are_not_rewritten_and_stale_figures_are_removed() {
     let second = write_all(&doc2, &dir);
     assert!(second.written.is_empty(), "{:?}", second.written);
     assert_eq!(second.removed, ["img/fsm_gone.dot", "img/fsm_gone.svg", "img/func_gone.svg"]);
-    assert_eq!(std::fs::metadata(&md).unwrap().modified().unwrap(), before, "変わらないファイルの更新時刻が変わった");
+    assert_eq!(
+        std::fs::metadata(&md).unwrap().modified().unwrap(),
+        before,
+        "変わらないファイルの更新時刻が変わった"
+    );
     for keep in ["notes.txt", "func_keep.png", "overview.svg.bak", "schematic_x.svg"] {
         assert!(img.join(keep).exists(), "{keep} を消してしまった");
     }
@@ -472,8 +588,17 @@ fn unchanged_files_are_not_rewritten_and_stale_figures_are_removed() {
     // 機能が減ったら、その図は消える
     let rules = Rules::from_toml("[lanes]\norder = [\"u_ctrl\"]\n").unwrap();
     let _ = rules;
-    let (nl, design) = netlist_and_design_from_json(&fixture("mac_pipe.netlist.json"), &fixture("mac_pipe.netlist.json.pre"), "mac_pipe").unwrap();
-    let other = from_netlist_with_design(nl, Options { top: "mac_pipe".into(), ..Options::default() }, design);
+    let (nl, design) = netlist_and_design_from_json(
+        &fixture("mac_pipe.netlist.json"),
+        &fixture("mac_pipe.netlist.json.pre"),
+        "mac_pipe",
+    )
+    .unwrap();
+    let other = from_netlist_with_design(
+        nl,
+        Options { top: "mac_pipe".into(), ..Options::default() },
+        design,
+    );
     let doc3 = doc_of(&other, &sources("mac_pipe"), &Rules::default(), None);
     let third = write_all(&doc3, &dir);
     assert!(third.removed.contains(&"img/func_u_dp.svg".to_string()), "{:?}", third.removed);
@@ -494,7 +619,12 @@ fn files_are_written_as_utf8_lf_without_bom() {
         assert!(String::from_utf8(bytes).is_ok());
     }
     // 2 回作ると 1 バイトも変わらない
-    let again = doc_of(&sch, &sources("mac_pipe"), &Rules::default(), Some(&doc.intent.as_ref().unwrap().content));
+    let again = doc_of(
+        &sch,
+        &sources("mac_pipe"),
+        &Rules::default(),
+        Some(&doc.intent.as_ref().unwrap().content),
+    );
     let report = write_all(&again, &dir);
     assert!(report.written.is_empty(), "{:?}", report.written);
 }

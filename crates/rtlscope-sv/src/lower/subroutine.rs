@@ -113,7 +113,11 @@ impl Lowerer {
     /// A task is a function with nothing coming back: it is called as a
     /// statement, and hands its results over through `output` arguments. The
     /// body is captured the same way, and inlined the same way.
-    pub(super) fn task_declaration(&mut self, tree: &SyntaxTree, task: &sv::TaskDeclaration) -> UItem {
+    pub(super) fn task_declaration(
+        &mut self,
+        tree: &SyntaxTree,
+        task: &sv::TaskDeclaration,
+    ) -> UItem {
         let whole = RefNode::TaskDeclaration(task);
         let span = self.span(tree, whole.clone());
         let (_keyword, _lifetime, body) = &task.nodes;
@@ -303,7 +307,10 @@ impl Lowerer {
 ///
 /// Only a `return` with something after it needs one: the common tail `return`
 /// is an assignment and nothing more.
-pub(super) fn early_return_flag(name: &str, statements: &[sv::FunctionStatementOrNull]) -> Option<String> {
+pub(super) fn early_return_flag(
+    name: &str,
+    statements: &[sv::FunctionStatementOrNull],
+) -> Option<String> {
     let leaves_early = statements.iter().enumerate().any(|(i, s)| {
         let has_return = unwrap_node!(RefNode::FunctionStatementOrNull(s), JumpStatement).is_some();
         has_return && i + 1 < statements.len()

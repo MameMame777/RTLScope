@@ -162,10 +162,7 @@ fn layout_text(s: &Schematic) -> String {
     }
     let mut nets: Vec<_> = rt.nets.iter().collect();
     nets.sort_by(|a, b| {
-        nl.nodes[a.src]
-            .id
-            .cmp(&nl.nodes[b.src].id)
-            .then_with(|| a.spin.cmp(&b.spin))
+        nl.nodes[a.src].id.cmp(&nl.nodes[b.src].id).then_with(|| a.spin.cmp(&b.spin))
     });
     for net in nets {
         let _ = writeln!(o, "net\t{}\t{}\t{}", nl.nodes[net.src].id, net.spin, net.width);
@@ -217,21 +214,13 @@ fn axis_proc_layout_and_routes_match_the_python_values() {
 // ---- メモリの枠の幅 ----
 
 fn mem_title_of(depth: u64, width: u64, sync_read: bool) -> String {
-    rtl2sch::layout::mem_title(Some(&rtl2sch::netlist::MemInfo {
-        depth,
-        width,
-        sync_read,
-    }))
+    rtl2sch::layout::mem_title(Some(&rtl2sch::netlist::MemInfo { depth, width, sync_read }))
 }
 
 #[test]
 fn the_memory_frame_is_wide_enough_for_its_title() {
     use rtl2sch::layout::{MEM_MIN_WIDTH, TITLE_SIDE_MARGIN, mem_frame_width, title_text_width};
-    let cases = [
-        (16, 17, false, 128.0),
-        (1024, 32, true, 130.0),
-        (65536, 128, false, 152.0),
-    ];
+    let cases = [(16, 17, false, 128.0), (1024, 32, true, 130.0), (65536, 128, false, 152.0)];
     for (depth, width, sync, want) in cases {
         let title = mem_title_of(depth, width, sync);
         let frame = mem_frame_width(&title);
@@ -328,8 +317,13 @@ fn case_c3_differs_from_python_only_around_the_latch() {
     };
     assert_eq!(shape_lines(&got), shape_lines(&want), "c3 differs outside the latch");
     // ラッチは Rust では「その他」の矩形
-    assert!(got.contains("dlatch") && got.lines().any(|l| l.starts_with("node\t") && l.contains("\tbox\t") && l.contains("dlatch")),
-        "the latch should be a box");
+    assert!(
+        got.contains("dlatch")
+            && got
+                .lines()
+                .any(|l| l.starts_with("node\t") && l.contains("\tbox\t") && l.contains("dlatch")),
+        "the latch should be a box"
+    );
 }
 
 // ---- --order ----
@@ -360,10 +354,7 @@ fn the_order_option_puts_the_named_lanes_first_and_keeps_the_rest_in_default_ord
 // ---- 性質 ----
 
 fn all_cases() -> Vec<(String, Schematic)> {
-    CASES
-        .iter()
-        .map(|(n, t)| (n.to_string(), schematic(n, t, &[])))
-        .collect()
+    CASES.iter().map(|(n, t)| (n.to_string(), schematic(n, t, &[]))).collect()
 }
 
 #[test]
@@ -372,10 +363,7 @@ fn every_segment_is_horizontal_or_vertical() {
         let d = s.diagram();
         for net in &d.routing.nets {
             for sg in &net.segs {
-                assert!(
-                    sg.x1 == sg.x2 || sg.y1 == sg.y2,
-                    "{name}: diagonal segment {sg:?}"
-                );
+                assert!(sg.x1 == sg.x2 || sg.y1 == sg.y2, "{name}: diagonal segment {sg:?}");
                 assert!(sg.x1 != sg.x2 || sg.y1 != sg.y2, "{name}: empty segment");
             }
         }
@@ -497,7 +485,9 @@ fn every_part_is_inside_its_lane_band() {
             let g = &lay.geoms[i];
             // 帯は lane_y から高さ（部品 + 上下の余白 + 下の横トラック）
             let top = rt.lane_y[l];
-            let bottom = top + rt.lane_body[l] + 2.0 * rtl2sch::layout::LANE_PAD
+            let bottom = top
+                + rt.lane_body[l]
+                + 2.0 * rtl2sch::layout::LANE_PAD
                 + rt.lane_extra[l] as f64 * rtl2sch::layout::TRACK;
             assert!(rt.y[i] - g.label_h >= top, "{name}: {} above its lane", n.id);
             assert!(rt.y[i] + g.h <= bottom, "{name}: {} below its lane", n.id);
@@ -521,12 +511,8 @@ fn columns_run_input_then_zones_then_output() {
         let lay = s.layout();
         assert_eq!(lay.cols[0].kind, ColumnKind::In, "{name}");
         assert_eq!(lay.cols.last().map(|c| c.kind), Some(ColumnKind::Out), "{name}");
-        let ffs: Vec<u32> = lay
-            .cols
-            .iter()
-            .filter(|c| c.kind == ColumnKind::Ff)
-            .map(|c| c.zone)
-            .collect();
+        let ffs: Vec<u32> =
+            lay.cols.iter().filter(|c| c.kind == ColumnKind::Ff).map(|c| c.zone).collect();
         assert_eq!(ffs, (1..=s.analysis.max_stage).collect::<Vec<_>>(), "{name}");
     }
 }
@@ -579,7 +565,10 @@ fn the_svg_is_well_formed_xml_for_every_case() {
         let svg = s.svg();
         check_xml(&svg).unwrap_or_else(|e| panic!("{name}: {e}"));
         // 数値は小数 1 桁まで（`.0` は無い）
-        assert!(!svg.contains(".0\"") && !svg.contains(".0 ") && !svg.contains(".0,"), "{name}: unrounded number");
+        assert!(
+            !svg.contains(".0\"") && !svg.contains(".0 ") && !svg.contains(".0,"),
+            "{name}: unrounded number"
+        );
         for tok in svg.split(|c: char| !(c.is_ascii_digit() || c == '.')) {
             if let Some((_, frac)) = tok.split_once('.') {
                 assert!(frac.len() <= 2, "{name}: too many decimals in {tok}");

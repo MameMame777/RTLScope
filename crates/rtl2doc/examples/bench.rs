@@ -11,8 +11,13 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (json, top) = (&args[1], &args[2]);
     let t = Instant::now();
-    let (nl, design) = rtl2sch::netlist_and_design_from_files(Path::new(json), top).expect("読めない");
-    let sch = rtl2sch::from_netlist_with_design(nl, rtl2sch::Options { top: top.clone(), bare: true, ..Default::default() }, design);
+    let (nl, design) =
+        rtl2sch::netlist_and_design_from_files(Path::new(json), top).expect("読めない");
+    let sch = rtl2sch::from_netlist_with_design(
+        nl,
+        rtl2sch::Options { top: top.clone(), bare: true, ..Default::default() },
+        design,
+    );
     println!("netlist + 解析: {:?}（ノード {}）", t.elapsed(), sch.netlist.nodes.len());
     // 参考：図（rtl2sch）だけの時間
     let draw = rtl2sch::DrawSettings::default();
@@ -26,7 +31,14 @@ fn main() {
     }
     println!("  機能ごとの回路図（全部）{:?}", t.elapsed());
     let t = Instant::now();
-    let doc = build_document(&sch, &Rules::default(), &DocOptions { dot: if std::env::var_os("NODOT").is_some() { DotMode::Off } else { DotMode::Auto }, ..Default::default() });
+    let doc = build_document(
+        &sch,
+        &Rules::default(),
+        &DocOptions {
+            dot: if std::env::var_os("NODOT").is_some() { DotMode::Off } else { DotMode::Auto },
+            ..Default::default()
+        },
+    );
     println!("build_document: {:?}", t.elapsed());
     println!(
         "index.md {} 行 / index.html {} B / 図 {} 枚 / 機能 {} / 警告 {}",
@@ -42,6 +54,12 @@ fn main() {
     if let Some(out) = args.get(3) {
         let t = Instant::now();
         let r = write_document(&doc, Path::new(out)).expect("書けない");
-        println!("write_document: {:?}（書いた {} / 同じ {} / 消した {}）", t.elapsed(), r.written.len(), r.unchanged.len(), r.removed.len());
+        println!(
+            "write_document: {:?}（書いた {} / 同じ {} / 消した {}）",
+            t.elapsed(),
+            r.written.len(),
+            r.unchanged.len(),
+            r.removed.len()
+        );
     }
 }

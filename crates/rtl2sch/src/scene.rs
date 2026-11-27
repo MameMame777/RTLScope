@@ -7,7 +7,7 @@
 
 use crate::analysis::Analysis;
 use crate::labels::ExtLink;
-use crate::layout::{Layout, Symbol, ColumnKind};
+use crate::layout::{ColumnKind, Layout, Symbol};
 use crate::netlist::{CellOp, Netlist, NodeId, NodeKind, Side};
 use crate::route::{Flag, Routing};
 
@@ -25,11 +25,7 @@ pub struct Color {
 impl Color {
     /// `0xRRGGBB` から。
     pub const fn hex(v: u32) -> Color {
-        Color {
-            r: ((v >> 16) & 0xff) as u8,
-            g: ((v >> 8) & 0xff) as u8,
-            b: (v & 0xff) as u8,
-        }
+        Color { r: ((v >> 16) & 0xff) as u8, g: ((v >> 8) & 0xff) as u8, b: (v & 0xff) as u8 }
     }
 
     /// 黒（文字）
@@ -77,39 +73,21 @@ pub struct Style {
 
 impl Default for Style {
     fn default() -> Self {
-        Style {
-            fill: None,
-            stroke: None,
-            stroke_width: 1.0,
-            opacity: 1.0,
-            cap: LineCap::Butt,
-        }
+        Style { fill: None, stroke: None, stroke_width: 1.0, opacity: 1.0, cap: LineCap::Butt }
     }
 }
 
 impl Style {
     fn filled(c: Color) -> Style {
-        Style {
-            fill: Some(c),
-            ..Style::default()
-        }
+        Style { fill: Some(c), ..Style::default() }
     }
 
     fn line(c: Color, w: f64) -> Style {
-        Style {
-            stroke: Some(c),
-            stroke_width: w,
-            ..Style::default()
-        }
+        Style { stroke: Some(c), stroke_width: w, ..Style::default() }
     }
 
     fn shape(fill: Color, stroke: Color, w: f64) -> Style {
-        Style {
-            fill: Some(fill),
-            stroke: Some(stroke),
-            stroke_width: w,
-            ..Style::default()
-        }
+        Style { fill: Some(fill), stroke: Some(stroke), stroke_width: w, ..Style::default() }
     }
 }
 
@@ -327,9 +305,7 @@ pub struct Scene {
     pub items: Vec<Item>,
 }
 
-const PALETTE: [u32; 7] = [
-    0xeaf2fb, 0xebf6ed, 0xfdf4e3, 0xf6ebf5, 0xe8f4f4, 0xf9eeea, 0xf0f0f8,
-];
+const PALETTE: [u32; 7] = [0xeaf2fb, 0xebf6ed, 0xfdf4e3, 0xf6ebf5, 0xe8f4f4, 0xf9eeea, 0xf0f0f8];
 
 /// 凡例（11px）の文字。色の違うところで区切る（旗の見本は旗の枠の色、定数は青）。
 const LEGEND_RUNS: [(&str, u32); 4] = [
@@ -386,10 +362,7 @@ struct Builder {
 
 impl Builder {
     fn push(&mut self, what: &What, shape: Shape) {
-        self.items.push(Item {
-            what: what.clone(),
-            shape,
-        });
+        self.items.push(Item { what: what.clone(), shape });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -404,18 +377,7 @@ impl Builder {
         bold: bool,
         color: Color,
     ) {
-        self.push(
-            what,
-            Shape::Text {
-                x,
-                y,
-                text: text.into(),
-                anchor,
-                size,
-                bold,
-                color,
-            },
-        );
+        self.push(what, Shape::Text { x, y, text: text.into(), anchor, size, bold, color });
     }
 }
 
@@ -425,7 +387,14 @@ pub fn build(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title: &st
 }
 
 /// `build` の、絞った図にも使える形（図形が持つノードの添字を `view` で全体の添字に直す）。
-pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title: &str, view: SceneView<'_>) -> Scene {
+pub fn build_with(
+    nl: &Netlist,
+    an: &Analysis,
+    lay: &Layout,
+    rt: &Routing,
+    title: &str,
+    view: SceneView<'_>,
+) -> Scene {
     let mut b = Builder { items: Vec::new() };
     let legend: String = LEGEND_RUNS.iter().map(|r| r.0).collect();
     // 絞った図は幅が狭くなりやすく、凡例（1 行）が図の右端で切れるので、凡例が収まる幅まで広げる（絞らない図は変えない）
@@ -453,7 +422,9 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
     for (i, name) in lay.lanes.iter().enumerate() {
         let what = What::Lane(name.clone());
         let y0 = rt.lane_y[i];
-        let lh = rt.lane_body[i] + crate::layout::LANE_PAD * 2.0 + rt.lane_extra[i] as f64 * crate::layout::TRACK;
+        let lh = rt.lane_body[i]
+            + crate::layout::LANE_PAD * 2.0
+            + rt.lane_extra[i] as f64 * crate::layout::TRACK;
         b.push(
             &what,
             Shape::Rect {
@@ -462,7 +433,11 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
                 w: w - 16.0,
                 h: lh,
                 rx: 6.0,
-                style: Style::shape(Color::hex(PALETTE[i % PALETTE.len()]), Color::hex(0xcccccc), 1.0),
+                style: Style::shape(
+                    Color::hex(PALETTE[i % PALETTE.len()]),
+                    Color::hex(0xcccccc),
+                    1.0,
+                ),
             },
         );
         b.text(&what, 16.0, y0 + 18.0, name.clone(), Anchor::Start, 13.0, true, Color::BLACK);
@@ -470,10 +445,7 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
 
     // FF の列を帯で示し、見出しを付ける
     for (ci, col) in lay.cols.iter().enumerate() {
-        let what = What::Column {
-            index: ci,
-            zone: col.zone,
-        };
+        let what = What::Column { index: ci, zone: col.zone };
         let cx = rt.xcol[ci] + rt.colw[ci] / 2.0;
         let heading = match col.kind {
             ColumnKind::Ff => {
@@ -485,10 +457,7 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
                         w: rt.colw[ci] + 12.0,
                         h: h - 66.0,
                         rx: 0.0,
-                        style: Style {
-                            opacity: 0.10,
-                            ..Style::filled(Color::hex(0x888888))
-                        },
+                        style: Style { opacity: 0.10, ..Style::filled(Color::hex(0x888888)) },
                     },
                 );
                 format!("FF {}段目", col.zone)
@@ -502,10 +471,7 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
 
     // 配線
     for net in &rt.nets {
-        let what = What::Net {
-            src: view.node(net.src),
-            pin: net.spin.clone(),
-        };
+        let what = What::Net { src: view.node(net.src), pin: net.spin.clone() };
         if net.segs.is_empty() {
             continue;
         }
@@ -519,21 +485,13 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
             &what,
             Shape::Path {
                 cmds,
-                style: Style {
-                    cap: LineCap::Square,
-                    ..Style::line(Color::WIRE, sw)
-                },
+                style: Style { cap: LineCap::Square, ..Style::line(Color::WIRE, sw) },
             },
         );
         for &(x, y) in &net.junctions {
             b.push(
                 &what,
-                Shape::Circle {
-                    cx: x,
-                    cy: y,
-                    r: 3.2,
-                    style: Style::filled(Color::WIRE),
-                },
+                Shape::Circle { cx: x, cy: y, r: 3.2, style: Style::filled(Color::WIRE) },
             );
         }
         // バス幅と、名前付きネットのラベル
@@ -561,7 +519,16 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
             lab.push(name.to_string());
         }
         if !lab.is_empty() {
-            b.text(&what, x1 + 17.0, y1 - 4.0, lab.join(" "), Anchor::Start, 9.0, false, Color::hex(0x333333));
+            b.text(
+                &what,
+                x1 + 17.0,
+                y1 - 4.0,
+                lab.join(" "),
+                Anchor::Start,
+                9.0,
+                false,
+                Color::hex(0x333333),
+            );
         }
     }
 
@@ -577,18 +544,14 @@ pub fn build_with(nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, title
         }
     }
 
-    Scene {
-        width: w,
-        height: h,
-        background: Color::WHITE,
-        items: b.items,
-    }
+    Scene { width: w, height: h, background: Color::WHITE, items: b.items }
 }
 
 /// 旗の図形（ピンからの短い線・五角形・文字）。
 fn draw_flag(b: &mut Builder, f: &Flag, view: SceneView<'_>) {
     // 図の中のネットは配線と同じ鍵。図の外とつながる旗は、境界の情報と、外から入るネットの鍵も `ExtLink` から
-    let mut nets: Vec<(NodeId, String)> = f.nets.iter().map(|(n, p)| (view.node(*n), p.clone())).collect();
+    let mut nets: Vec<(NodeId, String)> =
+        f.nets.iter().map(|(n, p)| (view.node(*n), p.clone())).collect();
     let mut boundary = None;
     if let Some(l) = f.ext.and_then(|i| view.ext.get(i)) {
         for n in &l.nets {
@@ -606,7 +569,9 @@ fn draw_flag(b: &mut Builder, f: &Flag, view: SceneView<'_>) {
     let wire_w = if f.width > 1 { 2.6 } else { 1.2 };
     let style = Style { cap: LineCap::Square, ..Style::line(Color::WIRE, wire_w) };
     match f.stub.as_slice() {
-        [one] => b.push(&what, Shape::Line { x1: one.x1, y1: one.y1, x2: one.x2, y2: one.y2, style }),
+        [one] => {
+            b.push(&what, Shape::Line { x1: one.x1, y1: one.y1, x2: one.x2, y2: one.y2, style })
+        }
         many => {
             // 折れた線（下向きのピン）は 1 本の折れ線にする
             let mut cmds = Vec::with_capacity(many.len() + 1);
@@ -629,7 +594,10 @@ fn draw_flag(b: &mut Builder, f: &Flag, view: SceneView<'_>) {
         PathCmd::LineTo(x, y + 7.0),
         PathCmd::Close,
     ];
-    b.push(&what, Shape::Path { cmds, style: Style::shape(Color::FLAG_FILL, Color::FLAG_EDGE, sw) });
+    b.push(
+        &what,
+        Shape::Path { cmds, style: Style::shape(Color::FLAG_FILL, Color::FLAG_EDGE, sw) },
+    );
     b.text(&what, x + 5.0, y + 3.5, f.text.clone(), Anchor::Start, 10.0, false, Color::FLAG_TEXT);
 }
 
@@ -659,7 +627,15 @@ fn reset_decimal(bits: &str) -> String {
     crate::netlist::decimal_of_bits(bits.chars().rev().map(|c| c == '1'))
 }
 
-fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Routing, id: NodeId, view: SceneView<'_>) {
+fn draw_node(
+    b: &mut Builder,
+    nl: &Netlist,
+    an: &Analysis,
+    lay: &Layout,
+    rt: &Routing,
+    id: NodeId,
+    view: SceneView<'_>,
+) {
     let n = &nl.nodes[id];
     let g = &lay.geoms[id];
     let what = What::Node(view.node(id));
@@ -694,30 +670,14 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
             let fill = Color::hex(if is_fsm { 0xfffbe6 } else { 0xeef6ff });
             b.push(
                 &what,
-                Shape::Rect {
-                    x,
-                    y,
-                    w,
-                    h,
-                    rx: 4.0,
-                    style: Style::shape(fill, Color::INK, 1.8),
-                },
+                Shape::Rect { x, y, w, h, rx: 4.0, style: Style::shape(fill, Color::INK, 1.8) },
             );
             b.push(
                 &what,
-                Shape::Line {
-                    x1: x,
-                    y1: y + 18.0,
-                    x2: x + w,
-                    y2: y + 18.0,
-                    style: ink(1.0),
-                },
+                Shape::Line { x1: x, y1: y + 18.0, x2: x + w, y2: y + 18.0, style: ink(1.0) },
             );
-            let title = if is_fsm {
-                "FSM".to_string()
-            } else {
-                crate::layout::mem_title(n.mem.as_ref())
-            };
+            let title =
+                if is_fsm { "FSM".to_string() } else { crate::layout::mem_title(n.mem.as_ref()) };
             b.text(&what, x + w / 2.0, y + 13.0, title, Anchor::Middle, 10.0, true, Color::BLACK);
             clock_mark(b);
             for pin in &g.pins {
@@ -745,7 +705,16 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
                     ),
                 }
             }
-            b.text(&what, x + w / 2.0, y - 4.0, view.short(&n.name), Anchor::Middle, 11.0, true, Color::BLACK);
+            b.text(
+                &what,
+                x + w / 2.0,
+                y - 4.0,
+                view.short(&n.name),
+                Anchor::Middle,
+                11.0,
+                true,
+                Color::BLACK,
+            );
             if is_fsm && let Some(info) = &n.fsm_info {
                 // 状態の一覧。遷移は別の図（状態遷移図）に出す
                 let names: Vec<&str> = info.states.iter().map(|s| s.name.as_str()).collect();
@@ -762,21 +731,20 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
             }
         }
         Symbol::Ff => {
-            b.push(
-                &what,
-                Shape::Rect {
-                    x,
-                    y,
-                    w,
-                    h,
-                    rx: 0.0,
-                    style: st,
-                },
-            );
+            b.push(&what, Shape::Rect { x, y, w, h, rx: 0.0, style: st });
             clock_mark(b);
             for pin in &g.pins {
                 match pin.input {
-                    None => b.text(&what, x + w - 5.0, pin.dy + y + 4.0, "Q", Anchor::End, 10.0, false, Color::BLACK),
+                    None => b.text(
+                        &what,
+                        x + w - 5.0,
+                        pin.dy + y + 4.0,
+                        "Q",
+                        Anchor::End,
+                        10.0,
+                        false,
+                        Color::BLACK,
+                    ),
                     Some(k) => b.text(
                         &what,
                         x + 5.0,
@@ -805,7 +773,16 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
             if let Some(rv) = n.reset_value.as_deref().filter(|s| !s.is_empty()) {
                 info.push_str(&format!(" rst={}", reset_decimal(rv)));
             }
-            b.text(&what, x + w / 2.0, y + h + 11.0, info, Anchor::Middle, 9.0, false, Color::hex(0x555555));
+            b.text(
+                &what,
+                x + w / 2.0,
+                y + h + 11.0,
+                info,
+                Anchor::Middle,
+                9.0,
+                false,
+                Color::hex(0x555555),
+            );
         }
         Symbol::Mux => {
             b.push(
@@ -840,15 +817,7 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
         }
         Symbol::Arith => {
             let r = w.min(h) / 2.0;
-            b.push(
-                &what,
-                Shape::Circle {
-                    cx: x + w / 2.0,
-                    cy: y + h / 2.0,
-                    r,
-                    style: st,
-                },
-            );
+            b.push(&what, Shape::Circle { cx: x + w / 2.0, cy: y + h / 2.0, r, style: st });
             b.text(
                 &what,
                 x + w / 2.0,
@@ -861,29 +830,24 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
             );
         }
         Symbol::Cmp => {
-            b.push(
-                &what,
-                Shape::Rect {
-                    x,
-                    y,
-                    w,
-                    h,
-                    rx: 4.0,
-                    style: st,
-                },
-            );
+            b.push(&what, Shape::Rect { x, y, w, h, rx: 4.0, style: st });
             // 定数側のピンは描かず、記号に書き込む（B を優先）
-            let c = g
-                .const_in
-                .get("B")
-                .or_else(|| g.const_in.get("A"))
-                .map_or("", String::as_str);
+            let c = g.const_in.get("B").or_else(|| g.const_in.get("A")).map_or("", String::as_str);
             let text = if c.is_empty() {
                 op_symbol(n.op.as_ref()).to_string()
             } else {
                 format!("{} {}", op_symbol(n.op.as_ref()), c)
             };
-            b.text(&what, x + w / 2.0, y + h / 2.0 + 4.0, text, Anchor::Middle, 11.0, false, Color::BLACK);
+            b.text(
+                &what,
+                x + w / 2.0,
+                y + h / 2.0 + 4.0,
+                text,
+                Anchor::Middle,
+                11.0,
+                false,
+                Color::BLACK,
+            );
         }
         Symbol::And | Symbol::Or | Symbol::Xor => {
             let cmds = if g.symbol == Symbol::And {
@@ -905,24 +869,9 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
             } else {
                 vec![
                     PathCmd::MoveTo(x, y),
-                    PathCmd::QuadTo {
-                        cx: x + w * 0.55,
-                        cy: y,
-                        x: x + w,
-                        y: y + h / 2.0,
-                    },
-                    PathCmd::QuadTo {
-                        cx: x + w * 0.55,
-                        cy: y + h,
-                        x,
-                        y: y + h,
-                    },
-                    PathCmd::QuadTo {
-                        cx: x + w * 0.3,
-                        cy: y + h / 2.0,
-                        x,
-                        y,
-                    },
+                    PathCmd::QuadTo { cx: x + w * 0.55, cy: y, x: x + w, y: y + h / 2.0 },
+                    PathCmd::QuadTo { cx: x + w * 0.55, cy: y + h, x, y: y + h },
+                    PathCmd::QuadTo { cx: x + w * 0.3, cy: y + h / 2.0, x, y },
                     PathCmd::Close,
                 ]
             };
@@ -947,19 +896,29 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
             let op = n.op.as_ref();
             if matches!(
                 op,
-                Some(CellOp::ReduceAnd | CellOp::ReduceOr | CellOp::ReduceBool | CellOp::ReduceXor | CellOp::ReduceXnor)
+                Some(
+                    CellOp::ReduceAnd
+                        | CellOp::ReduceOr
+                        | CellOp::ReduceBool
+                        | CellOp::ReduceXor
+                        | CellOp::ReduceXnor
+                )
             ) {
-                b.text(&what, x + w * 0.42, y + h / 2.0 + 4.0, "red", Anchor::Middle, 9.0, false, Color::hex(0x555555));
+                b.text(
+                    &what,
+                    x + w * 0.42,
+                    y + h / 2.0 + 4.0,
+                    "red",
+                    Anchor::Middle,
+                    9.0,
+                    false,
+                    Color::hex(0x555555),
+                );
             }
             if matches!(op, Some(CellOp::Xnor | CellOp::ReduceXnor)) {
                 b.push(
                     &what,
-                    Shape::Circle {
-                        cx: x + w + 4.0,
-                        cy: y + h / 2.0,
-                        r: 4.0,
-                        style: st,
-                    },
+                    Shape::Circle { cx: x + w + 4.0, cy: y + h / 2.0, r: 4.0, style: st },
                 );
             }
         }
@@ -976,15 +935,7 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
                     style: st,
                 },
             );
-            b.push(
-                &what,
-                Shape::Circle {
-                    cx: x + w - 4.0,
-                    cy: y + h / 2.0,
-                    r: 4.0,
-                    style: st,
-                },
-            );
+            b.push(&what, Shape::Circle { cx: x + w - 4.0, cy: y + h / 2.0, r: 4.0, style: st });
         }
         Symbol::Port => {
             let cmds = if n.kind == NodeKind::In {
@@ -1008,25 +959,33 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
             };
             let style = Style::shape(Color::WHITE, Color::INK, 1.3);
             b.push(&what, Shape::Path { cmds, style });
-            b.text(&what, x + w / 2.0, y + h / 2.0 + 4.0, n.name.clone(), Anchor::Middle, 11.0, true, Color::BLACK);
+            b.text(
+                &what,
+                x + w / 2.0,
+                y + h / 2.0 + 4.0,
+                n.name.clone(),
+                Anchor::Middle,
+                11.0,
+                true,
+                Color::BLACK,
+            );
         }
         Symbol::Box => {
-            b.push(
-                &what,
-                Shape::Rect {
-                    x,
-                    y,
-                    w,
-                    h,
-                    rx: 3.0,
-                    style: st,
-                },
-            );
+            b.push(&what, Shape::Rect { x, y, w, h, rx: 3.0, style: st });
             let ty = match &n.op {
                 Some(CellOp::Other(t)) => t.trim_start_matches('$').to_string(),
                 _ => "?".to_string(),
             };
-            b.text(&what, x + w / 2.0, y + h / 2.0 + 4.0, ty, Anchor::Middle, 9.0, false, Color::BLACK);
+            b.text(
+                &what,
+                x + w / 2.0,
+                y + h / 2.0 + 4.0,
+                ty,
+                Anchor::Middle,
+                9.0,
+                false,
+                Color::BLACK,
+            );
         }
     }
 
@@ -1062,7 +1021,16 @@ fn draw_node(b: &mut Builder, nl: &Netlist, an: &Analysis, lay: &Layout, rt: &Ro
                         style: Style::line(Color::CONST, 1.0),
                     },
                 );
-                b.text(&what, ax - 12.0, ay + 3.0, v.clone(), Anchor::End, 9.0, false, Color::CONST);
+                b.text(
+                    &what,
+                    ax - 12.0,
+                    ay + 3.0,
+                    v.clone(),
+                    Anchor::End,
+                    9.0,
+                    false,
+                    Color::CONST,
+                );
             }
         }
     }

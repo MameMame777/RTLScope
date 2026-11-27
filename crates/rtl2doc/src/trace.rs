@@ -64,12 +64,10 @@ impl<'a> Ctx<'a> {
     pub fn new(sch: &'a Schematic, lanes: Vec<String>) -> Ctx<'a> {
         let nl = &sch.netlist;
         let an = &sch.analysis;
-        let index: HashMap<&str, usize> = lanes.iter().enumerate().map(|(i, l)| (l.as_str(), i)).collect();
-        let lane_of = an
-            .lane
-            .iter()
-            .map(|l| l.as_deref().and_then(|l| index.get(l).copied()))
-            .collect();
+        let index: HashMap<&str, usize> =
+            lanes.iter().enumerate().map(|(i, l)| (l.as_str(), i)).collect();
+        let lane_of =
+            an.lane.iter().map(|l| l.as_deref().and_then(|l| index.get(l).copied())).collect();
         let mut out_base = Vec::with_capacity(nl.nodes.len());
         let mut total = 0usize;
         for n in &nl.nodes {

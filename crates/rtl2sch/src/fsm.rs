@@ -134,7 +134,9 @@ fn param_num(raw: &FsmRaw, key: &str, warn: &mut Warnings) -> usize {
         Some(v) => {
             let chars: Vec<char> = v.chars().collect();
             bin_value(&chars).unwrap_or_else(|| {
-                warn.add(format!("パラメータ {key} が 2 進の数として読めない: {v:?}（0 として読む）"));
+                warn.add(format!(
+                    "パラメータ {key} が 2 進の数として読めない: {v:?}（0 として読む）"
+                ));
                 0
             })
         }
@@ -174,11 +176,8 @@ pub fn decode(
     if !raw.params.contains_key("STATE_TABLE") {
         warn.add("パラメータ STATE_TABLE が無い".to_string());
     }
-    let state_table: Vec<char> = raw
-        .params
-        .get("STATE_TABLE")
-        .map(|s| s.chars().collect())
-        .unwrap_or_default();
+    let state_table: Vec<char> =
+        raw.params.get("STATE_TABLE").map(|s| s.chars().collect()).unwrap_or_default();
     let mut states: Vec<FsmState> = Vec::new();
     if state_bits == 0 {
         if state_num > 0 {
@@ -201,11 +200,7 @@ pub fn decode(
             if code.chars().any(|c| c != '0' && c != '1') {
                 warn.add(format!("状態 {i} の符号に 2 進でない文字がある: {code:?}"));
             }
-            let name = raw
-                .enum_names
-                .get(&code)
-                .cloned()
-                .unwrap_or_else(|| format!("S{code}"));
+            let name = raw.enum_names.get(&code).cloned().unwrap_or_else(|| format!("S{code}"));
             states.push(FsmState { name, code });
         }
     }
@@ -214,15 +209,9 @@ pub fn decode(
     if !raw.params.contains_key("TRANS_TABLE") {
         warn.add("パラメータ TRANS_TABLE が無い".to_string());
     }
-    let trans_table: Vec<char> = raw
-        .params
-        .get("TRANS_TABLE")
-        .map(|s| s.chars().collect())
-        .unwrap_or_default();
-    let entry = log2
-        .saturating_add(ctrl_in_w)
-        .saturating_add(log2)
-        .saturating_add(ctrl_out_w);
+    let trans_table: Vec<char> =
+        raw.params.get("TRANS_TABLE").map(|s| s.chars().collect()).unwrap_or_default();
+    let entry = log2.saturating_add(ctrl_in_w).saturating_add(log2).saturating_add(ctrl_out_w);
     let mut transitions: Vec<FsmTransition> = Vec::new();
     if entry == 0 {
         if trans_num > 0 {
@@ -264,18 +253,15 @@ pub fn decode(
                     '0' => Tri::Zero,
                     '-' => Tri::Any,
                     other => {
-                        warn.add(format!("遷移条件に 1・0・- 以外の文字 {other:?} がある（無関係として読む）"));
+                        warn.add(format!(
+                            "遷移条件に 1・0・- 以外の文字 {other:?} がある（無関係として読む）"
+                        ));
                         Tri::Any
                     }
                 })
                 .collect();
             let ctrl_out: Vec<char> = co.iter().rev().copied().collect();
-            transitions.push(FsmTransition {
-                from,
-                to,
-                ctrl_in,
-                ctrl_out,
-            });
+            transitions.push(FsmTransition { from, to, ctrl_in, ctrl_out });
         }
     }
 
@@ -322,10 +308,7 @@ fn output_name(
     trans: &[FsmTransition],
 ) -> FsmOutput {
     if let Some(n) = net {
-        return FsmOutput {
-            label: n.to_string(),
-            form: OutputForm::Net,
-        };
+        return FsmOutput { label: n.to_string(), form: OutputForm::Net };
     }
     // 状態ごとに、その状態から出る遷移が出力 j に出す値の集合
     let mut per: Vec<BTreeSet<char>> = vec![BTreeSet::new(); states.len()];
@@ -337,30 +320,18 @@ fn output_name(
         }
     }
     if per.iter().any(|v| v.len() > 1) {
-        return FsmOutput {
-            label: format!("f({sig},in)"),
-            form: OutputForm::Function,
-        };
+        return FsmOutput { label: format!("f({sig},in)"), form: OutputForm::Function };
     }
     let only = |v: &BTreeSet<char>, c: char| v.len() == 1 && v.contains(&c);
     let on: Vec<usize> = (0..states.len()).filter(|&s| only(&per[s], '1')).collect();
     let off: Vec<usize> = (0..states.len()).filter(|&s| only(&per[s], '0')).collect();
     if let [s] = on.as_slice() {
-        FsmOutput {
-            label: format!("{sig}=={}", states[*s].name),
-            form: OutputForm::Equals(*s),
-        }
+        FsmOutput { label: format!("{sig}=={}", states[*s].name), form: OutputForm::Equals(*s) }
     } else if let [s] = off.as_slice() {
-        FsmOutput {
-            label: format!("{sig}!={}", states[*s].name),
-            form: OutputForm::NotEquals(*s),
-        }
+        FsmOutput { label: format!("{sig}!={}", states[*s].name), form: OutputForm::NotEquals(*s) }
     } else {
         let names: Vec<&str> = on.iter().map(|&s| states[s].name.as_str()).collect();
-        FsmOutput {
-            label: format!("{sig}∈{{{}}}", names.join(",")),
-            form: OutputForm::OneOf(on),
-        }
+        FsmOutput { label: format!("{sig}∈{{{}}}", names.join(",")), form: OutputForm::OneOf(on) }
     }
 }
 
@@ -389,7 +360,8 @@ pub fn dot(info: &FsmInfo) -> String {
     let mut lines: Vec<String> = vec![
         "digraph fsm {".to_string(),
         "rankdir=LR; bgcolor=\"white\";".to_string(),
-        "node [shape=circle, fontname=\"Helvetica\", fontsize=12, width=0.9, fixedsize=true];".to_string(),
+        "node [shape=circle, fontname=\"Helvetica\", fontsize=12, width=0.9, fixedsize=true];"
+            .to_string(),
         "edge [fontname=\"Helvetica\", fontsize=10];".to_string(),
         format!(
             "label=\"{}\"; labelloc=t; fontname=\"Helvetica\"; fontsize=14;",
@@ -398,11 +370,7 @@ pub fn dot(info: &FsmInfo) -> String {
         "rst [shape=point, width=0.12];".to_string(),
     ];
     for (i, s) in info.states.iter().enumerate() {
-        let shape = if info.reset == Some(i) {
-            ", shape=doublecircle"
-        } else {
-            ""
-        };
+        let shape = if info.reset == Some(i) { ", shape=doublecircle" } else { "" };
         lines.push(format!(
             "S{i} [label=\"{}\\n{}\"{shape}];",
             dot_escape(&s.name),
@@ -417,22 +385,14 @@ pub fn dot(info: &FsmInfo) -> String {
     for t in &info.transitions {
         let mut terms: Vec<String> = Vec::new();
         for (k, c) in t.ctrl_in.iter().enumerate() {
-            let name = info
-                .inputs
-                .get(k)
-                .cloned()
-                .unwrap_or_else(|| format!("in{k}"));
+            let name = info.inputs.get(k).cloned().unwrap_or_else(|| format!("in{k}"));
             match c {
                 Tri::One => terms.push(dot_escape(&name)),
                 Tri::Zero => terms.push(format!("!{}", dot_escape(&name))),
                 Tri::Any => {}
             }
         }
-        let cond = if terms.is_empty() {
-            "1".to_string()
-        } else {
-            terms.join(" & ")
-        };
+        let cond = if terms.is_empty() { "1".to_string() } else { terms.join(" & ") };
         merged.entry((t.from, t.to)).or_default().push(cond);
     }
     for ((from, to), conds) in merged {
@@ -502,12 +462,7 @@ pub fn diagrams_of(nl: &Netlist, ids: &[NodeId]) -> Vec<FsmDiagram> {
             k += 1;
         }
         used.insert(stem.to_lowercase());
-        out.push(FsmDiagram {
-            node: id,
-            name: info.name.clone(),
-            file_stem: stem,
-            dot: dot(info),
-        });
+        out.push(FsmDiagram { node: id, name: info.name.clone(), file_stem: stem, dot: dot(info) });
     }
     out
 }
@@ -601,10 +556,7 @@ pub fn render_svg_with(tool: &Path, dot_text: &str, timeout: Duration) -> Result
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|source| DotError::Spawn {
-            tool: tool.to_path_buf(),
-            source,
-        })?;
+        .map_err(|source| DotError::Spawn { tool: tool.to_path_buf(), source })?;
     let stdin = child.stdin.take();
     let input = dot_text.as_bytes().to_vec();
     let _writer = std::thread::spawn(move || {
@@ -640,9 +592,7 @@ pub fn render_svg_with(tool: &Path, dot_text: &str, timeout: Duration) -> Result
             // 終わるのを待つ（待たないと、終了した子が回収されずに残る）。読み取りスレッドは、
             // 孫が管を握っていると終わらないので待たない
             let _ = child.wait();
-            return Err(DotError::Timeout {
-                secs: timeout.as_secs(),
-            });
+            return Err(DotError::Timeout { secs: timeout.as_secs() });
         }
         std::thread::sleep(Duration::from_millis(10));
     };
@@ -682,23 +632,17 @@ mod tests {
         r.params.insert("CTRL_OUT_WIDTH".into(), b(cow));
         r.params.insert("TRANS_NUM".into(), b(trans.len()));
         r.params.insert("STATE_RST".into(), b(rst));
-        r.params
-            .insert("STATE_TABLE".into(), states.iter().rev().copied().collect());
+        r.params.insert("STATE_TABLE".into(), states.iter().rev().copied().collect());
         let entries: Vec<String> = trans
             .iter()
             .map(|(si, ci, so, co)| {
                 let s = |v: usize| {
-                    if log2 == 0 {
-                        String::new()
-                    } else {
-                        format!("{v:0log2$b}")
-                    }
+                    if log2 == 0 { String::new() } else { format!("{v:0log2$b}") }
                 };
                 format!("{}{ci}{}{co}", s(*si), s(*so))
             })
             .collect();
-        r.params
-            .insert("TRANS_TABLE".into(), entries.iter().rev().cloned().collect());
+        r.params.insert("TRANS_TABLE".into(), entries.iter().rev().cloned().collect());
         r
     }
 
@@ -709,15 +653,7 @@ mod tests {
     #[test]
     fn tables_are_cut_from_the_right_end() {
         // 状態 0 = 右端の "00"、状態 1 = "01"、状態 2 = "10"（STATE_TABLE は "100100"）
-        let r = make(
-            2,
-            &["00", "01", "10"],
-            2,
-            1,
-            1,
-            &[(0, "1", 1, "0"), (1, "-", 2, "1")],
-            0,
-        );
+        let r = make(2, &["00", "01", "10"], 2, 1, 1, &[(0, "1", 1, "0"), (1, "-", 2, "1")], 0);
         assert_eq!(r.params["STATE_TABLE"], "100100");
         // エントリ 0（0→1）が右端の 6 文字、エントリ 1（1→2）がその左
         assert_eq!(r.params["TRANS_TABLE"], "01-101001010");
@@ -725,15 +661,7 @@ mod tests {
 
     #[test]
     fn states_and_transitions_are_read_from_the_right() {
-        let r = make(
-            2,
-            &["00", "01", "10"],
-            2,
-            1,
-            1,
-            &[(0, "1", 1, "0"), (1, "-", 2, "1")],
-            0,
-        );
+        let r = make(2, &["00", "01", "10"], 2, 1, 1, &[(0, "1", 1, "0"), (1, "-", 2, "1")], 0);
         let d = decode("top.st", &r, &names(&["go"]), &[None]);
         let codes: Vec<&str> = d.states.iter().map(|s| s.code.as_str()).collect();
         assert_eq!(codes, ["00", "01", "10"]);
@@ -788,8 +716,16 @@ mod tests {
         assert!(g.contains("S0 -> S1 [label=\"!b1 & b2\", penwidth=1.6];"), "{g}");
     }
 
-    fn one_output(states: &[&str], trans: &[(usize, &str, usize, &str)], names_: &[(&str, &str)]) -> FsmInfo {
-        let log2 = if states.len() <= 1 { 0 } else { (usize::BITS - (states.len() - 1).leading_zeros()) as usize };
+    fn one_output(
+        states: &[&str],
+        trans: &[(usize, &str, usize, &str)],
+        names_: &[(&str, &str)],
+    ) -> FsmInfo {
+        let log2 = if states.len() <= 1 {
+            0
+        } else {
+            (usize::BITS - (states.len() - 1).leading_zeros()) as usize
+        };
         let mut r = make(log2.max(1), states, log2, 1, 1, trans, 0);
         for (code, name) in names_ {
             r.enum_names.insert((*code).to_string(), (*name).to_string());
@@ -810,15 +746,27 @@ mod tests {
         assert_eq!(d.outputs[0].label, "st!=C");
         assert_eq!(d.outputs[0].form, OutputForm::NotEquals(2));
         // どちらでもない → st∈{A,B}
-        let d = one_output(&["00", "01", "10", "11"], &[(0, "-", 1, "1"), (1, "-", 2, "1"), (2, "-", 3, "0"), (3, "-", 0, "0")], &enums);
+        let d = one_output(
+            &["00", "01", "10", "11"],
+            &[(0, "-", 1, "1"), (1, "-", 2, "1"), (2, "-", 3, "0"), (3, "-", 0, "0")],
+            &enums,
+        );
         assert_eq!(d.outputs[0].label, "st∈{A,B}");
         assert_eq!(d.outputs[0].form, OutputForm::OneOf(vec![0, 1]));
         // 同じ状態から出る遷移で値が違う（Mealy）→ f(st,in)
-        let d = one_output(&s3, &[(0, "1", 1, "1"), (0, "0", 0, "0"), (1, "-", 2, "0"), (2, "-", 0, "0")], &enums);
+        let d = one_output(
+            &s3,
+            &[(0, "1", 1, "1"), (0, "0", 0, "0"), (1, "-", 2, "0"), (2, "-", 0, "0")],
+            &enums,
+        );
         assert_eq!(d.outputs[0].label, "f(st,in)");
         assert_eq!(d.outputs[0].form, OutputForm::Function);
         // 同じ状態から出る遷移が全部同じ値なら、遷移が複数でも Moore
-        let d = one_output(&s3, &[(0, "1", 1, "1"), (0, "0", 0, "1"), (1, "-", 2, "0"), (2, "-", 0, "0")], &enums);
+        let d = one_output(
+            &s3,
+            &[(0, "1", 1, "1"), (0, "0", 0, "1"), (1, "-", 2, "0"), (2, "-", 0, "0")],
+            &enums,
+        );
         assert_eq!(d.outputs[0].label, "st==A");
         // ネット名があれば、それを使う
         let r = make(2, &s3, 2, 1, 1, &[(0, "-", 1, "1")], 0);
@@ -840,7 +788,12 @@ mod tests {
         );
         let d = decode("st", &r, &names(&["go"]), &[]);
         let g = dot(&d);
-        assert!(g.contains("S0 -> S0 [label=\"go |\\n!go\", color=\"#999999\", fontcolor=\"#777777\"];"), "{g}");
+        assert!(
+            g.contains(
+                "S0 -> S0 [label=\"go |\\n!go\", color=\"#999999\", fontcolor=\"#777777\"];"
+            ),
+            "{g}"
+        );
         assert!(g.contains("S0 -> S1 [label=\"1\", penwidth=1.6];"), "{g}");
         assert!(g.contains("S1 -> S0 [label=\"1\", penwidth=1.6];"), "{g}");
         assert!(g.contains("S0 [label=\"S0\\n0\", shape=doublecircle];"), "{g}");
@@ -914,7 +867,11 @@ mod tests {
             .enumerate()
             .map(|(i, nm)| {
                 let r = make(1, &["0", "1"], 1, 1, 0, &[(0, "1", 1, "")], 0);
-                let mut n = crate::netlist::Node::new(format!("$fsm{i}"), crate::netlist::NodeKind::Fsm, *nm);
+                let mut n = crate::netlist::Node::new(
+                    format!("$fsm{i}"),
+                    crate::netlist::NodeKind::Fsm,
+                    *nm,
+                );
                 n.fsm_info = Some(decode(nm, &r, &names(&["go"]), &[]));
                 n
             })
@@ -933,7 +890,8 @@ mod tests {
         assert_eq!(stems(&["a.b", "a_b"]), ["fsm_a_b", "fsm_a_b_2"]);
         // Windows は大文字小文字を区別しない
         assert_eq!(stems(&["ab", "AB", "Ab"]), ["fsm_ab", "fsm_AB_2", "fsm_Ab_3"]);
-        let lower: BTreeSet<String> = stems(&["ab", "AB", "Ab"]).iter().map(|s| s.to_lowercase()).collect();
+        let lower: BTreeSet<String> =
+            stems(&["ab", "AB", "Ab"]).iter().map(|s| s.to_lowercase()).collect();
         assert_eq!(lower.len(), 3);
     }
 

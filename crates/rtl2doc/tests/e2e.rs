@@ -59,10 +59,23 @@ fn generate_writes_the_documented_files_and_leaves_no_netlist() {
     };
     let (doc, first) = generate(&input).expect("generate");
     let files = tree(&out);
-    for must in ["index.md", "index.html", "axis_proc.intent.md", "img/overview.svg", "img/schematic_all.svg", "img/func_u_dp.svg", "img/fsm_u_ctrl_st.dot"] {
+    for must in [
+        "index.md",
+        "index.html",
+        "axis_proc.intent.md",
+        "img/overview.svg",
+        "img/schematic_all.svg",
+        "img/func_u_dp.svg",
+        "img/fsm_u_ctrl_st.dot",
+    ] {
         assert!(files.contains(&must.to_string()), "{must} が無い: {files:?}");
     }
-    assert!(files.iter().all(|f| !f.contains("netlist") && !f.ends_with(".json") && !f.ends_with(".pre")), "{files:?}");
+    assert!(
+        files
+            .iter()
+            .all(|f| !f.contains("netlist") && !f.ends_with(".json") && !f.ends_with(".pre")),
+        "{files:?}"
+    );
     assert!(!first.written.is_empty());
     // dot があれば状態遷移図が付く（無ければ表だけ）
     let has_dot = rtl2sch::fsm::locate_dot().is_some();
@@ -71,13 +84,19 @@ fn generate_writes_the_documented_files_and_leaves_no_netlist() {
 
     // 設計意図は人が書く。書き換えたあとに作り直しても、消えない
     let intent = out.join("axis_proc.intent.md");
-    let mine = std::fs::read_to_string(&intent).unwrap().replace("## 全体\n\n（未記入）", "## 全体\n\n私が書いた全体の説明");
+    let mine = std::fs::read_to_string(&intent)
+        .unwrap()
+        .replace("## 全体\n\n（未記入）", "## 全体\n\n私が書いた全体の説明");
     std::fs::write(&intent, &mine).unwrap();
     let (doc2, second) = generate(&input).expect("generate again");
     assert_eq!(std::fs::read_to_string(&intent).unwrap(), mine);
     assert!(doc2.index_md.contains("私が書いた全体の説明"));
     // 同じ入力で 2 回作ると、書き直すファイルは 1 つ（設計意図を反映した index.md / index.html）だけ
-    assert!(second.written.iter().all(|f| f == "index.md" || f == "index.html"), "{:?}", second.written);
+    assert!(
+        second.written.iter().all(|f| f == "index.md" || f == "index.html"),
+        "{:?}",
+        second.written
+    );
     let third = generate(&input).expect("generate third").1;
     assert!(third.written.is_empty(), "{:?}", third.written);
 }
@@ -98,7 +117,10 @@ fn cli_prints_the_summary_line_and_reports_errors() {
     assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
     let stdout = String::from_utf8_lossy(&ok.stdout);
     assert!(stdout.starts_with("→ "), "{stdout}");
-    assert!(stdout.contains("/index.md, index.html（機能: input, u_mul, acc, output, ctrl）"), "{stdout}");
+    assert!(
+        stdout.contains("/index.md, index.html（機能: input, u_mul, acc, output, ctrl）"),
+        "{stdout}"
+    );
     assert!(out.join("index.md").exists());
 
     // 知らない top：失敗して、メッセージを出す（出力は作らない）

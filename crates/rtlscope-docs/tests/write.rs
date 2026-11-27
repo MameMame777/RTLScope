@@ -22,8 +22,17 @@ fn axis_proc(root: &Path) -> (Read, Built) {
     let r = read(std::slice::from_ref(&sv));
     assert!(r.design.is_some(), "axis_proc を読めない: {:?}", r.diags);
     let text = |n: &str| std::fs::read_to_string(rtl2doc_fixture(n)).unwrap();
-    let (nl, info) = rtl2sch::netlist_and_design_from_json(&text("axis_proc.netlist.json"), &text("axis_proc.netlist.json.pre"), "axis_proc").unwrap();
-    let schematic = rtl2sch::from_netlist_with_design(nl, rtl2sch::Options { top: "axis_proc".into(), bare: true, ..Default::default() }, info);
+    let (nl, info) = rtl2sch::netlist_and_design_from_json(
+        &text("axis_proc.netlist.json"),
+        &text("axis_proc.netlist.json.pre"),
+        "axis_proc",
+    )
+    .unwrap();
+    let schematic = rtl2sch::from_netlist_with_design(
+        nl,
+        rtl2sch::Options { top: "axis_proc".into(), bare: true, ..Default::default() },
+        info,
+    );
     (r, Built { schematic, files: vec![sv], notes: Vec::new() })
 }
 
@@ -36,12 +45,22 @@ fn the_spec_carries_the_timing_charts_and_what_the_recording_showed() {
     std::fs::copy(rtlscope_fixtures::wave("fsm.vcd"), d.join("sim/fsm.vcd")).unwrap();
     let timing = d.join("docs/timing");
     std::fs::create_dir_all(&timing).unwrap();
-    std::fs::write(timing.join("fsm.start.wavedrom.json"), r#"{signal: [{name: 'start', wave: '010'}]}"#).unwrap();
-    std::fs::write(timing.join("overview.wavedrom.json"), r#"{"signal": [{"name": "a", "wave": "01"}]}"#).unwrap();
+    std::fs::write(
+        timing.join("fsm.start.wavedrom.json"),
+        r#"{signal: [{name: 'start', wave: '010'}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        timing.join("overview.wavedrom.json"),
+        r#"{"signal": [{"name": "a", "wave": "01"}]}"#,
+    )
+    .unwrap();
     std::fs::write(timing.join("broken.wavedrom.json"), "nope").unwrap();
     let r = read(&[d.join("fsm.sv")]);
     let design = r.design.as_ref().unwrap();
-    let w = spec::write(design, &d, &d.join("docs/spec"), Some(&timing), Some(&d.join("sim/fsm.vcd"))).unwrap();
+    let w =
+        spec::write(design, &d, &d.join("docs/spec"), Some(&timing), Some(&d.join("sim/fsm.vcd")))
+            .unwrap();
     assert_eq!(w.index, "docs/spec/index.md");
     assert_eq!(w.timing, 2);
     assert_eq!(w.recorded, 1);
@@ -82,7 +101,8 @@ fn both_are_written_and_the_design_links_to_the_spec() {
     std::fs::write(d.join("docs/design/axis_proc/axis_proc.intent.md"), "# 人が書いた\n").unwrap();
     let again = rtlscope_docs::write_both(&project, &Tools::default(), None, Some(&built)).unwrap();
     assert!(!again.output.unwrap().rules_created);
-    let intent = std::fs::read_to_string(d.join("docs/design/axis_proc/axis_proc.intent.md")).unwrap();
+    let intent =
+        std::fs::read_to_string(d.join("docs/design/axis_proc/axis_proc.intent.md")).unwrap();
     assert!(intent.starts_with("# 人が書いた"), "{intent}");
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -101,6 +121,10 @@ fn an_intent_that_is_not_utf8_stops_the_design_but_not_the_spec() {
     let p = w.problem.expect("設計意図が読めないのに書いた");
     assert_eq!(p.kind, rtlscope_docs::ProblemKind::Intent);
     assert_eq!(p.path.as_deref(), Some("docs/design/axis_proc/axis_proc.intent.md"));
-    assert_eq!(std::fs::read(d.join("docs/design/axis_proc/axis_proc.intent.md")).unwrap(), bad, "上書きした");
+    assert_eq!(
+        std::fs::read(d.join("docs/design/axis_proc/axis_proc.intent.md")).unwrap(),
+        bad,
+        "上書きした"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }

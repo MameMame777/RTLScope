@@ -31,14 +31,7 @@ fn from_fixtures(name: &str, top: &str) -> Schematic {
     let main = read(&format!("fixtures/{name}.netlist.json"));
     let pre = read(&format!("fixtures/{name}.netlist.json.pre"));
     let nl = netlist_from_json(&main, &pre, top).expect("fixture netlist");
-    from_netlist(
-        nl,
-        Options {
-            top: top.to_string(),
-            order: vec![],
-            ..Options::default()
-        },
-    )
+    from_netlist(nl, Options { top: top.to_string(), order: vec![], ..Options::default() })
 }
 
 fn node_index(s: &Schematic, name: &str) -> usize {
@@ -105,11 +98,7 @@ fn end_to_end(name: &str, top: &str, golden: &str) {
     let s = rtl2sch::build(
         &fe as &dyn Frontend,
         &[sv],
-        Options {
-            top: top.to_string(),
-            order: vec![],
-            ..Options::default()
-        },
+        Options { top: top.to_string(), order: vec![], ..Options::default() },
     )
     .expect("yosys run");
     assert_eq!(s.stage_table(), norm(&read(golden)));
@@ -218,13 +207,8 @@ fn the_fsm_nodes_carry_the_decoded_states_with_their_enum_names() {
 #[test]
 fn the_register_called_sat_r_is_not_named_after_a_port_of_the_fifo() {
     let s = from_fixtures("axis_proc", "axis_proc");
-    let names: Vec<&str> = s
-        .netlist
-        .nodes
-        .iter()
-        .filter(|n| n.kind.is_state())
-        .map(|n| n.name.as_str())
-        .collect();
+    let names: Vec<&str> =
+        s.netlist.nodes.iter().filter(|n| n.kind.is_state()).map(|n| n.name.as_str()).collect();
     assert!(names.contains(&"u_dp.sat_r"), "{names:?}");
     assert!(!names.iter().any(|n| n.contains("wr_data")), "{names:?}");
 }
@@ -288,14 +272,13 @@ fn kind_str(k: NodeKind) -> &'static str {
 
 fn node_lines(s: &Schematic) -> String {
     let a = &s.analysis;
-    let mut out = format!("S={} OUTZ={}
-", a.max_stage, a.out_zone);
+    let mut out = format!(
+        "S={} OUTZ={}
+",
+        a.max_stage, a.out_zone
+    );
     for (i, n) in s.netlist.nodes.iter().enumerate() {
-        let depth = if n.kind == NodeKind::Comb {
-            a.depth[i].to_string()
-        } else {
-            "-".to_string()
-        };
+        let depth = if n.kind == NodeKind::Comb { a.depth[i].to_string() } else { "-".to_string() };
         let (stage, looped) = if n.kind.is_state() {
             (a.stage[i].to_string(), u8::from(a.looped[i]).to_string())
         } else {
@@ -400,12 +383,7 @@ fn src_text(sv: &str, src: &str) -> (usize, String) {
 }
 
 fn node_src(s: &Schematic, pred: impl Fn(&rtl2sch::netlist::Node) -> bool) -> String {
-    s.netlist
-        .nodes
-        .iter()
-        .find(|n| pred(n))
-        .and_then(|n| n.src.clone())
-        .expect("node with src")
+    s.netlist.nodes.iter().find(|n| pred(n)).and_then(|n| n.src.clone()).expect("node with src")
 }
 
 #[test]
@@ -418,7 +396,9 @@ fn nodes_point_at_the_right_lines_of_the_source() {
     let prod = node_src(&s, |n| n.name == "u_mul.prod_r");
     assert_eq!(src_text("mac_pipe.sv", &prod), (9, "prod_r".to_string()));
     // 組み合わせセル：`acc_r <= acc_r + prod;` の加算（63 行目）
-    let add = node_src(&s, |n| n.op == Some(CellOp::Add) && n.src.as_deref().is_some_and(|x| x.contains(":63.")));
+    let add = node_src(&s, |n| {
+        n.op == Some(CellOp::Add) && n.src.as_deref().is_some_and(|x| x.contains(":63."))
+    });
     assert_eq!(src_text("mac_pipe.sv", &add), (63, "acc_r + prod".to_string()));
     // 入力ポート：18 行目のポート宣言
     let in_a = node_src(&s, |n| n.kind == NodeKind::In && n.name == "in_a");
@@ -453,9 +433,13 @@ fn concurrent_reads_without_a_json_path_do_not_collide() {
             let sv = dir().join(format!("fixtures/{name}.sv"));
             (0..3)
                 .map(|_| {
-                    rtl2sch::build(&fe, std::slice::from_ref(&sv), Options { top: top.to_string(), order: vec![], ..Options::default() })
-                        .expect("yosys run")
-                        .stage_table()
+                    rtl2sch::build(
+                        &fe,
+                        std::slice::from_ref(&sv),
+                        Options { top: top.to_string(), order: vec![], ..Options::default() },
+                    )
+                    .expect("yosys run")
+                    .stage_table()
                 })
                 .collect::<Vec<_>>()
         })
@@ -472,12 +456,7 @@ fn concurrent_reads_without_a_json_path_do_not_collide() {
 #[test]
 fn a_latch_is_not_a_flip_flop() {
     let s = from_fixtures("c3", "top3");
-    let i = s
-        .netlist
-        .nodes
-        .iter()
-        .position(|n| n.id.contains("dlatch"))
-        .expect("the latch cell");
+    let i = s.netlist.nodes.iter().position(|n| n.id.contains("dlatch")).expect("the latch cell");
     let n = &s.netlist.nodes[i];
     assert_eq!(n.kind, NodeKind::Comb);
     assert!(matches!(&n.op, Some(CellOp::Other(t)) if t.contains("dlatch")), "{:?}", n.op);

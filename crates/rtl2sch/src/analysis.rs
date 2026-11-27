@@ -109,11 +109,7 @@ pub fn analyze(nl: &Netlist) -> Analysis {
             }
         }
         // 同期読み出しのメモリは、アドレスを受けてから 2 クロック後にデータが出る
-        let inc = if sccs[ci].iter().any(|&v| nl.nodes[v].sync_read()) {
-            2
-        } else {
-            1
-        };
+        let inc = if sccs[ci].iter().any(|&v| nl.nodes[v].sync_read()) { 2 } else { 1 };
         comp_stage[ci] = best + inc;
     }
     let mut stage = vec![0u32; n];
@@ -124,9 +120,7 @@ pub fn analyze(nl: &Netlist) -> Analysis {
     let out_zone = max_stage + 1;
 
     // 領域。ASAP/ALAP は互いに独立のメモなので、ノード順に全部求めてよい
-    let comb: Vec<NodeId> = (0..n)
-        .filter(|&i| nl.nodes[i].kind == NodeKind::Comb)
-        .collect();
+    let comb: Vec<NodeId> = (0..n).filter(|&i| nl.nodes[i].kind == NodeKind::Comb).collect();
     let mut memo_a: Vec<Option<u32>> = vec![None; n];
     let mut memo_l: Vec<Option<u32>> = vec![None; n];
     for &c in &comb {
@@ -157,18 +151,7 @@ pub fn analyze(nl: &Netlist) -> Analysis {
 
     let lane = assign_lanes(nl, &preds, &succs, &stage);
 
-    Analysis {
-        stage,
-        looped,
-        zone,
-        depth,
-        max_stage,
-        out_zone,
-        lane,
-        preds,
-        succs,
-        sources,
-    }
+    Analysis { stage, looped, zone, depth, max_stage, out_zone, lane, preds, succs, sources }
 }
 
 /// FF から入力側へ組み合わせ回路をたどり、前段の FF / 入力ポートを求める（元の実装。`sources::all` の答え合わせ用）。
@@ -177,10 +160,8 @@ pub fn analyze(nl: &Netlist) -> Analysis {
 #[cfg(test)]
 fn ff_sources(nl: &Netlist, preds: &[Vec<usize>], ff: NodeId) -> IndexMap<NodeId, PinKind> {
     let mut found: IndexMap<NodeId, PinKind> = IndexMap::new();
-    let mut stack: Vec<(NodeId, PinKind)> = preds[ff]
-        .iter()
-        .map(|&ei| (nl.edges[ei].src, nl.edges[ei].dkind))
-        .collect();
+    let mut stack: Vec<(NodeId, PinKind)> =
+        preds[ff].iter().map(|&ei| (nl.edges[ei].src, nl.edges[ei].dkind)).collect();
     // 先へ進むかどうかは src と経路の種類だけで決まる（出力ピンの名前は関係ない）
     let mut seen: HashSet<(NodeId, PinKind)> = HashSet::new();
     while let Some((src, k)) = stack.pop() {
@@ -196,11 +177,7 @@ fn ff_sources(nl: &Netlist, preds: &[Vec<usize>], ff: NodeId) -> IndexMap<NodeId
         }
         for &ei in &preds[src] {
             let e = &nl.edges[ei];
-            let k2 = if e.dkind == PinKind::Control {
-                PinKind::Control
-            } else {
-                k
-            };
+            let k2 = if e.dkind == PinKind::Control { PinKind::Control } else { k };
             stack.push((e.src, k2));
         }
     }
@@ -214,16 +191,18 @@ struct Frame {
 }
 
 /// 入力側の最大値。ループは先に仮の値 0 を入れて切る。訪問の順は Python 版の再帰と同じ。
-fn asap(nl: &Netlist, preds: &[Vec<usize>], stage: &[u32], memo: &mut [Option<u32>], start: NodeId) {
+fn asap(
+    nl: &Netlist,
+    preds: &[Vec<usize>],
+    stage: &[u32],
+    memo: &mut [Option<u32>],
+    start: NodeId,
+) {
     if memo[start].is_some() {
         return;
     }
     memo[start] = Some(0);
-    let mut stack = vec![Frame {
-        node: start,
-        next: 0,
-        best: 0,
-    }];
+    let mut stack = vec![Frame { node: start, next: 0, best: 0 }];
     while let Some(top) = stack.last_mut() {
         if let Some(&ei) = preds[top.node].get(top.next) {
             top.next += 1;
@@ -237,11 +216,7 @@ fn asap(nl: &Netlist, preds: &[Vec<usize>], stage: &[u32], memo: &mut [Option<u3
                 top.best = top.best.max(v);
             } else {
                 memo[src] = Some(0);
-                stack.push(Frame {
-                    node: src,
-                    next: 0,
-                    best: 0,
-                });
+                stack.push(Frame { node: src, next: 0, best: 0 });
             }
         } else {
             let done = stack.pop().expect("loop condition guarantees a frame");
@@ -266,11 +241,7 @@ fn alap(
         return;
     }
     memo[start] = Some(out_zone);
-    let mut stack = vec![Frame {
-        node: start,
-        next: 0,
-        best: out_zone,
-    }];
+    let mut stack = vec![Frame { node: start, next: 0, best: out_zone }];
     while let Some(top) = stack.last_mut() {
         if let Some(&ei) = succs[top.node].get(top.next) {
             top.next += 1;
@@ -284,11 +255,7 @@ fn alap(
                 top.best = top.best.min(v);
             } else {
                 memo[dst] = Some(out_zone);
-                stack.push(Frame {
-                    node: dst,
-                    next: 0,
-                    best: out_zone,
-                });
+                stack.push(Frame { node: dst, next: 0, best: out_zone });
             }
         } else {
             let done = stack.pop().expect("loop condition guarantees a frame");
@@ -301,16 +268,18 @@ fn alap(
 }
 
 /// 同じ領域の中での、FF 側から数えた論理段の深さ。ループは先に仮の値 1 を入れて切る。
-fn depth_of(nl: &Netlist, succs: &[Vec<usize>], zone: &[u32], memo: &mut [Option<u32>], start: NodeId) {
+fn depth_of(
+    nl: &Netlist,
+    succs: &[Vec<usize>],
+    zone: &[u32],
+    memo: &mut [Option<u32>],
+    start: NodeId,
+) {
     if memo[start].is_some() {
         return;
     }
     memo[start] = Some(1);
-    let mut stack = vec![Frame {
-        node: start,
-        next: 0,
-        best: 1,
-    }];
+    let mut stack = vec![Frame { node: start, next: 0, best: 1 }];
     while let Some(top) = stack.last_mut() {
         if let Some(&ei) = succs[top.node].get(top.next) {
             top.next += 1;
@@ -320,11 +289,7 @@ fn depth_of(nl: &Netlist, succs: &[Vec<usize>], zone: &[u32], memo: &mut [Option
                     top.best = top.best.max(v + 1);
                 } else {
                     memo[dst] = Some(1);
-                    stack.push(Frame {
-                        node: dst,
-                        next: 0,
-                        best: 1,
-                    });
+                    stack.push(Frame { node: dst, next: 0, best: 1 });
                 }
             }
         } else {
@@ -338,7 +303,10 @@ fn depth_of(nl: &Netlist, succs: &[Vec<usize>], zone: &[u32], memo: &mut [Option
 }
 
 /// 同点なら先に見たものを返す最大（`max_by_key` は同点で最後を返す）。
-fn first_max_by_key<T, K: Ord>(items: impl IntoIterator<Item = T>, key: impl Fn(&T) -> K) -> Option<T> {
+fn first_max_by_key<T, K: Ord>(
+    items: impl IntoIterator<Item = T>,
+    key: impl Fn(&T) -> K,
+) -> Option<T> {
     let mut best: Option<(K, T)> = None;
     for item in items {
         let k = key(&item);
@@ -351,7 +319,10 @@ fn first_max_by_key<T, K: Ord>(items: impl IntoIterator<Item = T>, key: impl Fn(
 }
 
 /// 同点なら先に見たものを返す最小。
-fn first_min_by_key<T, K: Ord>(items: impl IntoIterator<Item = T>, key: impl Fn(&T) -> K) -> Option<T> {
+fn first_min_by_key<T, K: Ord>(
+    items: impl IntoIterator<Item = T>,
+    key: impl Fn(&T) -> K,
+) -> Option<T> {
     let mut best: Option<(K, T)> = None;
     for item in items {
         let k = key(&item);
@@ -394,7 +365,9 @@ pub(crate) fn lane_root(nl: &Netlist) -> String {
                     direct_state = true;
                 }
                 continue;
-            } else if let Some(r) = owner.strip_prefix(root.as_str()).and_then(|r| r.strip_prefix('.')) {
+            } else if let Some(r) =
+                owner.strip_prefix(root.as_str()).and_then(|r| r.strip_prefix('.'))
+            {
                 r
             } else {
                 // 根より上（包み）に直接書かれたもの。根の直下の論理と同じ扱い
@@ -411,7 +384,11 @@ pub(crate) fn lane_root(nl: &Netlist) -> String {
         if direct_state || children.len() != 1 {
             return root;
         }
-        root = if root.is_empty() { children[0].to_string() } else { format!("{root}.{}", children[0]) };
+        root = if root.is_empty() {
+            children[0].to_string()
+        } else {
+            format!("{root}.{}", children[0])
+        };
     }
 }
 
@@ -428,7 +405,12 @@ fn owner_lane(owner: &str, root: &str) -> Option<String> {
     Some(format!("{root}.{}", rest.split('.').next().unwrap_or(rest)))
 }
 
-fn assign_lanes(nl: &Netlist, preds: &[Vec<usize>], succs: &[Vec<usize>], stage: &[u32]) -> Vec<Option<String>> {
+fn assign_lanes(
+    nl: &Netlist,
+    preds: &[Vec<usize>],
+    succs: &[Vec<usize>],
+    stage: &[u32],
+) -> Vec<Option<String>> {
     let n = nl.nodes.len();
     let mut lane: Vec<Option<String>> = vec![None; n];
     let root = lane_root(nl);
@@ -520,10 +502,7 @@ fn assign_lanes(nl: &Netlist, preds: &[Vec<usize>], succs: &[Vec<usize>], stage:
     // 出力ポートは最初の駆動元のレーン（この時点で入力ポートにはまだ機能が無いので、入力ポート直結は top になる）
     for i in 0..n {
         if nl.nodes[i].kind == NodeKind::Out {
-            let first = preds[i]
-                .iter()
-                .map(|&ei| nl.edges[ei].src)
-                .find(|&s| lane[s].is_some());
+            let first = preds[i].iter().map(|&ei| nl.edges[ei].src).find(|&s| lane[s].is_some());
             lane[i] = Some(match first {
                 Some(s) => lane[s].clone().unwrap_or_else(|| "top".to_string()),
                 None => "top".to_string(),
@@ -761,10 +740,7 @@ mod tests {
     struct Lcg(u64);
     impl Lcg {
         fn next(&mut self, n: usize) -> usize {
-            self.0 = self
-                .0
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             ((self.0 >> 33) as usize) % n.max(1)
         }
     }
@@ -812,15 +788,9 @@ mod tests {
         let mut ports = serde_json::Map::new();
         ports.insert("clk".into(), json!({"direction":"input","bits":[clk]}));
         for k in 0..n_in {
-            ports.insert(
-                format!("i{k}"),
-                json!({"direction":"input","bits":[in0 + k]}),
-            );
+            ports.insert(format!("i{k}"), json!({"direction":"input","bits":[in0 + k]}));
         }
-        ports.insert(
-            "o".into(),
-            json!({"direction":"output","bits":[any_net(&mut r)]}),
-        );
+        ports.insert("o".into(), json!({"direction":"output","bits":[any_net(&mut r)]}));
         let main = json!({"modules":{"top":{"ports":ports,"cells":cells,"netnames":{}}}});
         let pre = json!({"modules":{"top":{"ports":ports,"cells":{},"netnames":{}}}});
         crate::netlist_from_json(&main.to_string(), &pre.to_string(), "top")
@@ -861,9 +831,6 @@ mod tests {
             };
             control += check_same_as_the_original(&random_netlist(seed, i, f, c));
         }
-        assert!(
-            control > 100,
-            "control の経路も十分に試した（{control} 件）"
-        );
+        assert!(control > 100, "control の経路も十分に試した（{control} 件）");
     }
 }

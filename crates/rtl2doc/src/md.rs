@@ -36,16 +36,25 @@ pub(crate) fn esc(s: &str) -> String {
             ']' => matches!(at(i + 1), Some('(' | '[' | ':')),
             '&' => {
                 // `&` ＋ 英数字か `#` の並び ＋ `;`
-                let run = chars[i + 1..].iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '#').count();
+                let run = chars[i + 1..]
+                    .iter()
+                    .take_while(|c| c.is_ascii_alphanumeric() || **c == '#')
+                    .count();
                 run > 0 && at(i + 1 + run) == Some(';')
             }
-            '<' => at(i + 1).is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')),
+            '<' => {
+                at(i + 1).is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?'))
+            }
             ':' => {
-                let head: String = chars[..i].iter().rev().take(5).rev().collect::<String>().to_ascii_lowercase();
-                (head.ends_with("http") || head.ends_with("https")) && at(i + 1) == Some('/') && at(i + 2) == Some('/')
+                let head: String =
+                    chars[..i].iter().rev().take(5).rev().collect::<String>().to_ascii_lowercase();
+                (head.ends_with("http") || head.ends_with("https"))
+                    && at(i + 1) == Some('/')
+                    && at(i + 2) == Some('/')
             }
             '.' => {
-                let head: String = chars[..i].iter().rev().take(3).rev().collect::<String>().to_ascii_lowercase();
+                let head: String =
+                    chars[..i].iter().rev().take(3).rev().collect::<String>().to_ascii_lowercase();
                 head == "www" && !(i > 3 && word(at(i - 4)))
             }
             _ => false,
@@ -144,7 +153,21 @@ mod tests {
     #[test]
     fn only_what_markdown_could_read_is_escaped() {
         // ふつうの名前・式はそのまま
-        for plain in ["u_dp.l_r[0]", "q[3:0]", "u_dp.mul_r", "a&b", "v2 & !(cnt==3'd3)", "cnt<3'd3", "a < b", "x > y", "a[1]", "日本_語", "rst_n", "A->B", "a=b"] {
+        for plain in [
+            "u_dp.l_r[0]",
+            "q[3:0]",
+            "u_dp.mul_r",
+            "a&b",
+            "v2 & !(cnt==3'd3)",
+            "cnt<3'd3",
+            "a < b",
+            "x > y",
+            "a[1]",
+            "日本_語",
+            "rst_n",
+            "A->B",
+            "a=b",
+        ] {
             assert_eq!(esc(plain), plain, "{plain}");
         }
         // 常に
@@ -156,12 +179,18 @@ mod tests {
         assert_eq!(esc("_x_ __y__"), "\\_x\\_ \\_\\_y\\_\\_");
         assert_eq!(esc("a__b"), "a\\_\\_b");
         // タグ・実体参照・リンク・参照・脚注
-        assert_eq!(esc("<script>alert(1)</script> <b> <enable> </x> <!-- <?x"), "\\<script>alert(1)\\</script> \\<b> \\<enable> \\</x> \\<!-- \\<?x");
+        assert_eq!(
+            esc("<script>alert(1)</script> <b> <enable> </x> <!-- <?x"),
+            "\\<script>alert(1)\\</script> \\<b> \\<enable> \\</x> \\<!-- \\<?x"
+        );
         assert_eq!(esc("&amp; &#35; &lt;"), "\\&amp; \\&#35; \\&lt;");
         assert_eq!(esc("x](y) [a](b) x][r] [a]: d"), "x\\](y) [a\\](b) x\\][r] [a\\]: d");
         assert_eq!(esc("[^1]"), "\\[^1]");
         // 自動リンク
-        assert_eq!(esc("http://x https://y HTTP://z www.a.b awww.c"), "http\\://x https\\://y HTTP\\://z www\\.a.b awww.c");
+        assert_eq!(
+            esc("http://x https://y HTTP://z www.a.b awww.c"),
+            "http\\://x https\\://y HTTP\\://z www\\.a.b awww.c"
+        );
         assert_eq!(esc("a\nb"), "a b");
     }
 
@@ -177,7 +206,10 @@ mod tests {
     fn single_bits_are_squeezed_when_consecutive() {
         let v = |a: &[&str]| squeeze(a.iter().map(|s| s.to_string()));
         assert_eq!(v(&["ecur_q[3]", "ecur_q[0]", "ecur_q[2]", "ecur_q[1]"]), ["ecur_q[3:0]"]);
-        assert_eq!(v(&["r[0]", "r[1]", "r[3]", "x", "r[10]", "r[11]"]), ["r[1:0]", "r[3]", "r[11:10]", "x"]);
+        assert_eq!(
+            v(&["r[0]", "r[1]", "r[3]", "x", "r[10]", "r[11]"]),
+            ["r[1:0]", "r[3]", "r[11:10]", "x"]
+        );
         assert_eq!(v(&["a", "a", "b[1]"]), ["a", "b[1]"]);
         assert_eq!(v(&["u_x.r[1:0]", "u_x.r[2]"]), ["u_x.r[2]", "u_x.r[1:0]"]);
     }
@@ -185,7 +217,10 @@ mod tests {
     #[test]
     fn long_lists_are_cut() {
         let items: Vec<String> = (0..15).map(|i| format!("n{i}")).collect();
-        assert_eq!(limited(&items, 12), "n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11 ほか 3 個");
+        assert_eq!(
+            limited(&items, 12),
+            "n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11 ほか 3 個"
+        );
         assert_eq!(limited(&items[..12], 12), items[..12].join(", "));
     }
 }

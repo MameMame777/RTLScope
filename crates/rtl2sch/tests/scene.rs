@@ -39,13 +39,7 @@ fn schematic(name: &str, top: &str) -> Schematic {
     let main = read(&format!("fixtures/{name}.netlist.json"));
     let pre = read(&format!("fixtures/{name}.netlist.json.pre"));
     let nl = netlist_from_json(&main, &pre, top).expect("fixture netlist");
-    from_netlist(
-        nl,
-        Options {
-            top: top.to_string(),
-            ..Options::default()
-        },
-    )
+    from_netlist(nl, Options { top: top.to_string(), ..Options::default() })
 }
 
 /// 比べる 8 例（c3 を除く）と、全 9 例（性質の試験用）。
@@ -120,7 +114,15 @@ fn path_text(cmds: &[PathCmd]) -> String {
 fn shape_line(shape: &Shape) -> String {
     match shape {
         Shape::Rect { x, y, w, h, rx, style } => {
-            format!("rect {} {} {} {} rx={} {}", f1(*x), f1(*y), f1(*w), f1(*h), f1(*rx), style_text(style))
+            format!(
+                "rect {} {} {} {} rx={} {}",
+                f1(*x),
+                f1(*y),
+                f1(*w),
+                f1(*h),
+                f1(*rx),
+                style_text(style)
+            )
         }
         Shape::Line { x1, y1, x2, y2, style } => {
             format!("line {} {} {} {} {}", f1(*x1), f1(*y1), f1(*x2), f1(*y2), style_text(style))
@@ -132,7 +134,13 @@ fn shape_line(shape: &Shape) -> String {
         Shape::RichText { x, y, runs, size } => {
             let t: String = runs.iter().map(|r| r.0.as_str()).collect();
             let c = runs.first().map_or("#000000".to_string(), |r| hex(r.1));
-            format!("text {} {} anchor=start size={} bold=0 color={c} | {}", f1(*x), f1(*y), f1(*size), t.trim())
+            format!(
+                "text {} {} anchor=start size={} bold=0 color={c} | {}",
+                f1(*x),
+                f1(*y),
+                f1(*size),
+                t.trim()
+            )
         }
         Shape::Text { x, y, text, anchor, size, bold, color } => {
             let a = match anchor {
@@ -155,11 +163,7 @@ fn shape_line(shape: &Shape) -> String {
 
 /// Scene を行テキストにする。
 fn scene_lines(_s: &Schematic, sc: &Scene) -> String {
-    let mut lines: Vec<String> = sc
-        .items
-        .iter()
-        .map(|it| shape_line(&it.shape))
-        .collect();
+    let mut lines: Vec<String> = sc.items.iter().map(|it| shape_line(&it.shape)).collect();
     lines.sort();
     let mut o = String::new();
     let _ = writeln!(o, "size {} {}", f1(sc.width), f1(sc.height));
@@ -182,7 +186,12 @@ fn first_diff(got: &str, want: &str) -> String {
     let mut n = 0;
     for (l, c) in cnt {
         if c != 0 && n < 6 {
-            let _ = writeln!(out, "{} x{}: {l}", if c > 0 { "rust only" } else { "python only" }, c.abs());
+            let _ = writeln!(
+                out,
+                "{} x{}: {l}",
+                if c > 0 { "rust only" } else { "python only" },
+                c.abs()
+            );
             n += 1;
         }
     }
@@ -191,7 +200,11 @@ fn first_diff(got: &str, want: &str) -> String {
 
 /// Python 由来の期待値と比べる設定：旗なし・名前は全部。
 fn python_draw() -> rtl2sch::DrawSettings {
-    rtl2sch::DrawSettings { labels: rtl2sch::LabelMode::None, names: rtl2sch::NameMode::Full, ..Default::default() }
+    rtl2sch::DrawSettings {
+        labels: rtl2sch::LabelMode::None,
+        names: rtl2sch::NameMode::Full,
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -200,8 +213,12 @@ fn every_shape_of_the_scene_matches_the_python_svg() {
         let s = schematic(name, top);
         let got = scene_lines(&s, &s.diagram_with(&python_draw()).scene);
         let want = read(&format!("golden/{name}.none.scene.txt"));
-        assert!(got == want, "{name}: scene differs from the Python SVG (labels none)
-{}", first_diff(&got, &want));
+        assert!(
+            got == want,
+            "{name}: scene differs from the Python SVG (labels none)
+{}",
+            first_diff(&got, &want)
+        );
     }
 }
 
@@ -212,9 +229,13 @@ fn check_snapshot(name: &str, text: &str) {
         return;
     }
     let want = read(&format!("golden/{name}"));
-    assert!(want == text, "{name} differs
+    assert!(
+        want == text,
+        "{name} differs
 {}
-(RTL2SCH_BLESS=1 で作り直せる)", first_diff(text, &want));
+(RTL2SCH_BLESS=1 で作り直せる)",
+        first_diff(text, &want)
+    );
 }
 
 /// 旗のある図のスナップショット（Rust の出力。上の説明のとおり、Python と突き合わせない）。
@@ -227,7 +248,10 @@ fn scene_snapshots_with_flags() {
     for (name, top) in [("mac_pipe", "mac_pipe"), ("axis_proc", "axis_proc")] {
         let s = schematic(name, top);
         let draw = rtl2sch::DrawSettings { labels: rtl2sch::LabelMode::All, ..Default::default() };
-        check_snapshot(&format!("{name}.all.scene.txt"), &scene_lines(&s, &s.diagram_with(&draw).scene));
+        check_snapshot(
+            &format!("{name}.all.scene.txt"),
+            &scene_lines(&s, &s.diagram_with(&draw).scene),
+        );
     }
 }
 
@@ -259,8 +283,13 @@ fn a_shape_that_says_node_i_is_drawn_around_node_i() {
             let g = &d.layout.geoms[*i];
             let (x, y) = (d.routing.x[*i], d.routing.y[*i]);
             let (px, py) = anchor_point(&it.shape);
-            let ok = px >= x - 60.0 && px <= x + g.w + 20.0 && py >= y - 20.0 && py <= y + g.h + 20.0;
-            assert!(ok, "{name}: {:?} of node {} ({}) is far from the node", it.shape, i, s.netlist.nodes[*i].id);
+            let ok =
+                px >= x - 60.0 && px <= x + g.w + 20.0 && py >= y - 20.0 && py <= y + g.h + 20.0;
+            assert!(
+                ok,
+                "{name}: {:?} of node {} ({}) is far from the node",
+                it.shape, i, s.netlist.nodes[*i].id
+            );
         }
     }
 }
@@ -273,7 +302,8 @@ fn the_text_of_a_register_or_port_belongs_to_that_node() {
         let sc = s.scene();
         let mut seen = std::collections::BTreeSet::new();
         for it in &sc.items {
-            let (What::Node(i), Shape::Text { text, bold: true, size, anchor: Anchor::Middle, .. }) = (&it.what, &it.shape)
+            let (What::Node(i), Shape::Text { text, bold: true, size, anchor: Anchor::Middle, .. }) =
+                (&it.what, &it.shape)
             else {
                 continue;
             };
@@ -293,7 +323,9 @@ fn the_text_of_a_register_or_port_belongs_to_that_node() {
         }
         // 描いたノードは、名前の文字を 1 つずつ持つ
         for (i, n) in s.netlist.nodes.iter().enumerate() {
-            if matches!(n.kind, NodeKind::Ff | NodeKind::In | NodeKind::Out) && s.analysis.lane[i].is_some() {
+            if matches!(n.kind, NodeKind::Ff | NodeKind::In | NodeKind::Out)
+                && s.analysis.lane[i].is_some()
+            {
                 assert!(seen.contains(&i), "{name}: node {} ({}) has no name text", i, n.id);
             }
         }
@@ -323,17 +355,25 @@ fn a_wire_shape_says_the_node_and_pin_it_starts_from() {
                 Shape::Path { cmds, .. } => {
                     paths += 1;
                     // 最初の線分は駆動元のピンから始まる
-                    assert_eq!(cmds.first(), Some(&PathCmd::MoveTo(start.0, start.1)), "{name}: net {src}:{pin}");
+                    assert_eq!(
+                        cmds.first(),
+                        Some(&PathCmd::MoveTo(start.0, start.1)),
+                        "{name}: net {src}:{pin}"
+                    );
                 }
                 Shape::Circle { cx, cy, .. } => assert!(
-                    net.segs.iter().any(|sg| (sg.x1, sg.y1) == (*cx, *cy) || (sg.x2, sg.y2) == (*cx, *cy)),
+                    net.segs
+                        .iter()
+                        .any(|sg| (sg.x1, sg.y1) == (*cx, *cy) || (sg.x2, sg.y2) == (*cx, *cy)),
                     "{name}: junction of net {src}:{pin} is not on its wire"
                 ),
                 Shape::Line { x1, y1, .. } => {
                     // バスの斜線：ピンの少し右
                     assert_eq!((*x1 - 9.0, *y1 - 5.0), (net.segs[0].x1, net.segs[0].y1), "{name}");
                 }
-                Shape::Text { x, y, .. } => assert_eq!((*x - 17.0, *y + 4.0), (net.segs[0].x1, net.segs[0].y1), "{name}"),
+                Shape::Text { x, y, .. } => {
+                    assert_eq!((*x - 17.0, *y + 4.0), (net.segs[0].x1, net.segs[0].y1), "{name}")
+                }
                 other => panic!("{name}: unexpected shape for a net: {other:?}"),
             }
         }
@@ -372,24 +412,40 @@ fn the_svg_data_attributes_point_at_the_right_node_net_and_lane() {
         let mut checked = 0;
         for line in out.lines() {
             // 文字：data-node="i">名前</text>
-            if line.starts_with("<text") && line.contains("font-weight=\"bold\"") && line.contains("data-node=\"") {
+            if line.starts_with("<text")
+                && line.contains("font-weight=\"bold\"")
+                && line.contains("data-node=\"")
+            {
                 let i: usize = line
                     .split("data-node=\"")
                     .nth(1)
                     .and_then(|r| r.split('"').next())
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(usize::MAX);
-                let text = line.split('>').nth(1).and_then(|r| r.split("</text").next()).unwrap_or("");
+                let text =
+                    line.split('>').nth(1).and_then(|r| r.split("</text").next()).unwrap_or("");
                 let n = &s.netlist.nodes[i];
-                if matches!(n.kind, NodeKind::Ff | NodeKind::In | NodeKind::Out) && line.contains("font-size=\"11\"") {
+                if matches!(n.kind, NodeKind::Ff | NodeKind::In | NodeKind::Out)
+                    && line.contains("font-size=\"11\"")
+                {
                     let want = svg::escape(&n.name);
-                    assert!(text == want || text == format!("{want} ⟲"), "{name}: data-node {i} on text {text:?}");
+                    assert!(
+                        text == want || text == format!("{want} ⟲"),
+                        "{name}: data-node {i} on text {text:?}"
+                    );
                     checked += 1;
                 }
             }
             // 配線：data-net="src:pin"。最初の M がそのピンの位置
-            if line.starts_with("<path d=\"M") && line.contains("data-net=\"") && !line.contains("data-flag") {
-                let key = line.split("data-net=\"").nth(1).and_then(|r| r.split('"').next()).unwrap_or("");
+            if line.starts_with("<path d=\"M")
+                && line.contains("data-net=\"")
+                && !line.contains("data-flag")
+            {
+                let key = line
+                    .split("data-net=\"")
+                    .nth(1)
+                    .and_then(|r| r.split('"').next())
+                    .unwrap_or("");
                 let (src, pin) = key.split_once(':').unwrap_or(("", ""));
                 let src: usize = src.parse().unwrap_or(usize::MAX);
                 let g = &d.layout.geoms[src];
@@ -404,7 +460,11 @@ fn the_svg_data_attributes_point_at_the_right_node_net_and_lane() {
             }
             // レーン：data-lane="名前"。文字ならその名前
             if line.starts_with("<text") && line.contains("data-lane=\"") {
-                let l = line.split("data-lane=\"").nth(1).and_then(|r| r.split('"').next()).unwrap_or("");
+                let l = line
+                    .split("data-lane=\"")
+                    .nth(1)
+                    .and_then(|r| r.split('"').next())
+                    .unwrap_or("");
                 assert!(line.contains(&format!(">{l}</text>")), "{name}: {line}");
                 checked += 1;
             }

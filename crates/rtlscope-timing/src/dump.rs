@@ -38,13 +38,27 @@ fn val_of(value: &WaveValue, width: u32, names: &[(u64, String)]) -> Val {
         return if value.as_bool() == Some(true) { Val::High } else { Val::Low };
     }
     let text = match value.as_u64() {
-        Some(v) => names.iter().find(|(n, _)| *n == v).map(|(_, s)| s.clone()).unwrap_or_else(|| format!("{v:x}")),
+        Some(v) => names
+            .iter()
+            .find(|(n, _)| *n == v)
+            .map(|(_, s)| s.clone())
+            .unwrap_or_else(|| format!("{v:x}")),
         None => {
             // 64 ビットより広いものは、2進の文字列を16進に直す
             let bits = value.bit_string();
             let pad = (4 - bits.len() % 4) % 4;
             let bits = format!("{}{bits}", "0".repeat(pad));
-            bits.as_bytes().chunks(4).map(|c| format!("{:x}", u8::from_str_radix(std::str::from_utf8(c).unwrap_or("0"), 2).unwrap_or(0))).collect::<String>().trim_start_matches('0').to_string()
+            bits.as_bytes()
+                .chunks(4)
+                .map(|c| {
+                    format!(
+                        "{:x}",
+                        u8::from_str_radix(std::str::from_utf8(c).unwrap_or("0"), 2).unwrap_or(0)
+                    )
+                })
+                .collect::<String>()
+                .trim_start_matches('0')
+                .to_string()
         }
     };
     Val::Data { text, color: 0 }
@@ -63,10 +77,17 @@ pub fn from_dump(dump: &mut Dump, picks: &[Pick], from: u64, to: u64) -> Result<
     let mut rows = Vec::new();
     for (p, var) in picks.iter().zip(&vars) {
         let width = dump.width(*var).unwrap_or(1);
-        let name = p.label.clone().unwrap_or_else(|| p.path.rsplit('.').next().unwrap_or(&p.path).to_string());
+        let name = p
+            .label
+            .clone()
+            .unwrap_or_else(|| p.path.rsplit('.').next().unwrap_or(&p.path).to_string());
         let mut lane = Lane { name, ..Default::default() };
         let mut at = from as f64;
-        let mut held = dump.value_at(*var, from).map_err(|e| e.to_string())?.map(|v| val_of(&v, width, &p.names)).unwrap_or(Val::X);
+        let mut held = dump
+            .value_at(*var, from)
+            .map_err(|e| e.to_string())?
+            .map(|v| val_of(&v, width, &p.names))
+            .unwrap_or(Val::X);
         for (t, v) in dump.changes(*var).map_err(|e| e.to_string())? {
             if t <= from {
                 continue;
@@ -100,7 +121,11 @@ pub fn from_dump(dump: &mut Dump, picks: &[Pick], from: u64, to: u64) -> Result<
 
 /// Rising edges of a lane that holds a bit: where it goes from low to high.
 fn rising_edges(lane: &Lane) -> Vec<f64> {
-    lane.runs.windows(2).filter(|w| w[0].val == Val::Low && w[1].val == Val::High).map(|w| w[1].from).collect()
+    lane.runs
+        .windows(2)
+        .filter(|w| w[0].val == Val::Low && w[1].val == Val::High)
+        .map(|w| w[1].from)
+        .collect()
 }
 
 /// The chart as WaveDrom, one character per clock period.
@@ -116,8 +141,16 @@ pub fn to_wavedrom(chart: &Chart, clock: Option<&str>, max: usize) -> Value {
     let mut times: Vec<f64> = match clock_lane {
         Some(l) => rising_edges(l),
         None => {
-            let shortest = lanes.iter().flat_map(|l| l.runs.iter().map(|r| r.to - r.from)).filter(|w| *w > 0.0).fold(f64::INFINITY, f64::min);
-            let step = if shortest.is_finite() { shortest.max((chart.end - chart.start) / max as f64) } else { chart.end - chart.start };
+            let shortest = lanes
+                .iter()
+                .flat_map(|l| l.runs.iter().map(|r| r.to - r.from))
+                .filter(|w| *w > 0.0)
+                .fold(f64::INFINITY, f64::min);
+            let step = if shortest.is_finite() {
+                shortest.max((chart.end - chart.start) / max as f64)
+            } else {
+                chart.end - chart.start
+            };
             let n = ((chart.end - chart.start) / step).ceil() as usize;
             (0..n).map(|i| chart.start + i as f64 * step).collect()
         }
@@ -202,17 +235,36 @@ mod tests {
         let mut dump = fsm_dump();
         let names: Vec<String> = dump.vars().map(|(n, _)| n.to_string()).collect();
         let clk = names.iter().find(|n| n.ends_with(".clk")).unwrap().clone();
-        let state = names.iter().find(|n| n.ends_with(".state")).expect("a state register in fsm.vcd").clone();
+        let state = names
+            .iter()
+            .find(|n| n.ends_with(".state"))
+            .expect("a state register in fsm.vcd")
+            .clone();
         let end = dump.max_time();
-        let picks = [Pick::new(&clk), Pick { path: state.clone(), label: Some("state".into()), names: vec![(0, "IDLE".into())] }];
+        let picks = [
+            Pick::new(&clk),
+            Pick {
+                path: state.clone(),
+                label: Some("state".into()),
+                names: vec![(0, "IDLE".into())],
+            },
+        ];
         let chart = from_dump(&mut dump, &picks, 0, end).unwrap();
         let st = chart.lanes().nth(1).unwrap();
-        assert!(st.runs.iter().any(|r| r.val == Val::Data { text: "IDLE".into(), color: 0 }), "{:?}", st.runs);
+        assert!(
+            st.runs.iter().any(|r| r.val == Val::Data { text: "IDLE".into(), color: 0 }),
+            "{:?}",
+            st.runs
+        );
         let wd = to_wavedrom(&chart, Some("clk"), 16);
         let rows = wd["signal"].as_array().unwrap();
         assert!(rows[0]["wave"].as_str().unwrap().starts_with('p'));
         let w = rows[1]["wave"].as_str().unwrap();
-        assert_eq!(w.chars().count(), rows[0]["wave"].as_str().unwrap().chars().count(), "one character per period on every lane");
+        assert_eq!(
+            w.chars().count(),
+            rows[0]["wave"].as_str().unwrap().chars().count(),
+            "one character per period on every lane"
+        );
         // 書き出したものは、読み戻せる
         let (back, warnings) = crate::wavedrom::parse(&wd.to_string()).unwrap();
         assert!(warnings.is_empty(), "{warnings:?}");

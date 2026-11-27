@@ -206,14 +206,17 @@ fn as_count(key: &str, v: &toml::Value) -> Result<usize, RulesError> {
 fn as_strings(key: &str, v: &toml::Value) -> Result<Vec<String>, RulesError> {
     let arr = v.as_array().ok_or_else(|| bad(key, "文字列の配列で書いてください"))?;
     arr.iter()
-        .map(|x| x.as_str().map(str::to_string).ok_or_else(|| bad(key, "文字列の配列で書いてください")))
+        .map(|x| {
+            x.as_str().map(str::to_string).ok_or_else(|| bad(key, "文字列の配列で書いてください"))
+        })
         .collect()
 }
 
 impl Rules {
     /// `rules.toml` の文字列から。書かれていない鍵は既定値。知らないものは `unknown` に溜める。
     pub fn from_toml(text: &str) -> Result<Rules, RulesError> {
-        let table: toml::Table = text.parse().map_err(|e: toml::de::Error| RulesError::Syntax(e.to_string()))?;
+        let table: toml::Table =
+            text.parse().map_err(|e: toml::de::Error| RulesError::Syntax(e.to_string()))?;
         let mut rules = Rules::default();
         for (sec, val) in &table {
             let Some(kv) = val.as_table() else {
@@ -236,17 +239,36 @@ impl Rules {
                     for (k, v) in kv {
                         match k.as_str() {
                             "labels" => {
-                                let s = v.as_str().ok_or_else(|| bad("schematic.labels", "auto・all・none のどれかの文字列で書いてください"))?;
+                                let s = v.as_str().ok_or_else(|| {
+                                    bad(
+                                        "schematic.labels",
+                                        "auto・all・none のどれかの文字列で書いてください",
+                                    )
+                                })?;
                                 rules.schematic.labels = LabelMode::parse(s)
                                     .ok_or_else(|| bad("schematic.labels", format!("{s:?} は使えない。auto・all・none のどれかにしてください")))?;
                             }
-                            "fanout_label" => rules.schematic.fanout_label = as_count("schematic.fanout_label", v)?,
-                            "fanout_global" => rules.schematic.fanout_global = as_count("schematic.fanout_global", v)?,
-                            "long_span" => rules.schematic.long_span = as_count("schematic.long_span", v)?,
+                            "fanout_label" => {
+                                rules.schematic.fanout_label =
+                                    as_count("schematic.fanout_label", v)?
+                            }
+                            "fanout_global" => {
+                                rules.schematic.fanout_global =
+                                    as_count("schematic.fanout_global", v)?
+                            }
+                            "long_span" => {
+                                rules.schematic.long_span = as_count("schematic.long_span", v)?
+                            }
                             "names" => {
-                                let s = v.as_str().ok_or_else(|| bad("schematic.names", "short か full の文字列で書いてください"))?;
-                                rules.schematic.names = NameMode::parse(s)
-                                    .ok_or_else(|| bad("schematic.names", format!("{s:?} は使えない。short か full にしてください")))?;
+                                let s = v.as_str().ok_or_else(|| {
+                                    bad("schematic.names", "short か full の文字列で書いてください")
+                                })?;
+                                rules.schematic.names = NameMode::parse(s).ok_or_else(|| {
+                                    bad(
+                                        "schematic.names",
+                                        format!("{s:?} は使えない。short か full にしてください"),
+                                    )
+                                })?;
                             }
                             _ => rules.unknown_key(sec, k),
                         }
@@ -255,8 +277,13 @@ impl Rules {
                 "interface" => {
                     for (k, v) in kv {
                         match k.as_str() {
-                            "bundle_by_prefix" => rules.interface.bundle_by_prefix = as_bool("interface.bundle_by_prefix", v)?,
-                            "min_bundle" => rules.interface.min_bundle = as_count("interface.min_bundle", v)?,
+                            "bundle_by_prefix" => {
+                                rules.interface.bundle_by_prefix =
+                                    as_bool("interface.bundle_by_prefix", v)?
+                            }
+                            "min_bundle" => {
+                                rules.interface.min_bundle = as_count("interface.min_bundle", v)?
+                            }
                             _ => rules.unknown_key(sec, k),
                         }
                     }
@@ -280,12 +307,17 @@ impl Rules {
                                 }
                                 rules.document.chapters = chapters;
                             }
-                            "warn_missing_intent" => rules.document.warn_missing_intent = as_bool("document.warn_missing_intent", v)?,
+                            "warn_missing_intent" => {
+                                rules.document.warn_missing_intent =
+                                    as_bool("document.warn_missing_intent", v)?
+                            }
                             _ => rules.unknown_key(sec, k),
                         }
                     }
                 }
-                _ => rules.unknown.push(format!("rules.toml に知らない節 [{sec}] がある（無視した）")),
+                _ => rules
+                    .unknown
+                    .push(format!("rules.toml に知らない節 [{sec}] がある（無視した）")),
             }
         }
         Ok(rules)

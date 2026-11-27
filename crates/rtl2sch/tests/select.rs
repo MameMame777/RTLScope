@@ -17,7 +17,9 @@ use std::path::{Path, PathBuf};
 use rtl2sch::layout::ColumnKind;
 use rtl2sch::netlist::{NodeKind, TOP_OWNER};
 use rtl2sch::scene::{Shape, What};
-use rtl2sch::{Error, NothingReason, Options, Pick, Schematic, Selection, from_netlist, netlist_from_json};
+use rtl2sch::{
+    Error, NothingReason, Options, Pick, Schematic, Selection, from_netlist, netlist_from_json,
+};
 
 fn dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
@@ -53,7 +55,10 @@ fn schematic(name: &str, top: &str) -> Schematic {
     let pre = read(&format!("fixtures/{name}.netlist.json.pre"));
     let nl = netlist_from_json(&main, &pre, top).expect("fixture netlist");
     // 題は固定する（絞った図の既定の題は `top / 名前` で、絞らない図と変わるため）
-    from_netlist(nl, Options { top: top.to_string(), title: Some(top.to_string()), ..Options::default() })
+    from_netlist(
+        nl,
+        Options { top: top.to_string(), title: Some(top.to_string()), ..Options::default() },
+    )
 }
 
 fn sel(names: &[&str]) -> Selection {
@@ -81,7 +86,9 @@ fn all_picks(s: &Schematic) -> Vec<Pick> {
 fn all_selections(s: &Schematic) -> Vec<Selection> {
     let picks = all_picks(s);
     let pick_set = |mask: u64| -> Selection {
-        Selection::from_picks(picks.iter().enumerate().filter(|(i, _)| mask >> i & 1 == 1).map(|(_, p)| p.clone()))
+        Selection::from_picks(
+            picks.iter().enumerate().filter(|(i, _)| mask >> i & 1 == 1).map(|(_, p)| p.clone()),
+        )
     };
     if picks.len() <= 10 {
         return (1u64..(1 << picks.len())).map(pick_set).collect();
@@ -108,8 +115,12 @@ fn selecting_everything_gives_the_same_scene_and_svg_for_every_case() {
         assert_eq!(s.scene(), s.scene_of(&all).unwrap(), "{n}: scene");
         assert_eq!(s.svg(), s.svg_of(&all).unwrap(), "{n}: svg");
         // トップ階層のインスタンス（親が `.`）と `.` だけでも同じ（下の入れ子は含まれる）
-        let mut top_level: Vec<String> =
-            s.instances().iter().filter(|i| i.parent == TOP_OWNER).map(|i| i.path.clone()).collect();
+        let mut top_level: Vec<String> = s
+            .instances()
+            .iter()
+            .filter(|i| i.parent == TOP_OWNER)
+            .map(|i| i.path.clone())
+            .collect();
         top_level.push(TOP_OWNER.to_string());
         assert_eq!(s.svg(), s.svg_of(&Selection::new(top_level)).unwrap(), "{n}: top-level + .");
         // 全インスタンスの「自身だけ」と `.` でも同じ（下の入れ子は別々に選んだことになる）
@@ -131,7 +142,9 @@ fn the_default_title_is_top_slash_the_chosen_names_and_title_overrides_it() {
     let s = from_netlist(nl, Options { top: "axis_proc".into(), ..Options::default() });
     let sc = s.scene_of(&sel(&["u_dp", "u_fifo"])).unwrap();
     let title = sc.items.iter().find_map(|it| match (&it.what, &it.shape) {
-        (What::Decoration(rtl2sch::scene::Decoration::Title), Shape::Text { text, .. }) => Some(text.clone()),
+        (What::Decoration(rtl2sch::scene::Decoration::Title), Shape::Text { text, .. }) => {
+            Some(text.clone())
+        }
         _ => None,
     });
     assert_eq!(title.as_deref(), Some("axis_proc / u_dp, u_fifo"));
@@ -149,7 +162,10 @@ fn unknown_names_and_empty_selections_are_errors() {
     }
     let e = s.diagram_of(&sel(&["u_nope"])).unwrap_err();
     assert!(e.to_string().contains("u_nope"), "{e}");
-    assert!(matches!(s.diagram_of(&Selection::new(Vec::<String>::new())), Err(Error::NothingSelected { .. })));
+    assert!(matches!(
+        s.diagram_of(&Selection::new(Vec::<String>::new())),
+        Err(Error::NothingSelected { .. })
+    ));
     // 子のインスタンスの名前は、親の名前の接頭辞だけでは通らない
     let c1 = schematic("c1", "top");
     assert!(matches!(c1.diagram_of(&sel(&["u_mid.u_lea"])), Err(Error::UnknownInstance { .. })));
@@ -179,7 +195,8 @@ fn drawn_parts_are_exactly_the_chosen_instances_parts() {
             let want: BTreeSet<usize> = selected_set(&s, &sl).into_iter().collect();
             let mut got = BTreeSet::new();
             for (k, node) in v.netlist.nodes.iter().enumerate() {
-                let o = v.origin[k].expect("every drawn node is a real node (the boundary is a flag)");
+                let o =
+                    v.origin[k].expect("every drawn node is a real node (the boundary is a flag)");
                 if !matches!(node.kind, NodeKind::In | NodeKind::Out) {
                     got.insert(o);
                     assert!(
@@ -237,12 +254,20 @@ fn every_edge_crossing_the_boundary_has_a_boundary_flag() {
             let mut out_keys: BTreeSet<(usize, String)> = BTreeSet::new();
             for e in &nl.edges {
                 let (ss, ds) = (chosen.contains(&e.src), chosen.contains(&e.dst));
-                if ss && ds || (ss && is_port(e.dst)) || (ds && is_port(e.src)) || (top_sel && is_port(e.src) && is_port(e.dst)) {
+                if ss && ds
+                    || (ss && is_port(e.dst))
+                    || (ds && is_port(e.src))
+                    || (top_sel && is_port(e.src) && is_port(e.dst))
+                {
                     // 中どうし（とポート）：そのまま残っている
                     expect_edges += 1;
-                    let (a, b) = (sub_of(e.src).expect("src drawn"), sub_of(e.dst).expect("dst drawn"));
+                    let (a, b) =
+                        (sub_of(e.src).expect("src drawn"), sub_of(e.dst).expect("dst drawn"));
                     assert!(
-                        v.netlist.edges.iter().any(|x| x.src == a && x.dst == b && x.spin == e.spin && x.dpin == e.dpin),
+                        v.netlist.edges.iter().any(|x| x.src == a
+                            && x.dst == b
+                            && x.spin == e.spin
+                            && x.dpin == e.dpin),
                         "{n} {:?}: inside edge lost",
                         sl.names()
                     );
@@ -265,28 +290,57 @@ fn every_edge_crossing_the_boundary_has_a_boundary_flag() {
                     out_keys.insert((e.src, e.spin.clone()));
                     let src = sub_of(e.src).unwrap();
                     let ok = v.ext.iter().any(|l| {
-                        !l.input && l.node == src && l.pin == e.spin && l.peers.iter().any(|p| p.node == e.dst)
+                        !l.input
+                            && l.node == src
+                            && l.pin == e.spin
+                            && l.peers.iter().any(|p| p.node == e.dst)
                     });
-                    assert!(ok, "{n} {:?}: no output flag for edge from {}", sl.names(), nl.nodes[e.src].id);
+                    assert!(
+                        ok,
+                        "{n} {:?}: no output flag for edge from {}",
+                        sl.names(),
+                        nl.nodes[e.src].id
+                    );
                 }
             }
             // 外どうしの配線は 1 本も無い：辺の数と旗の数がちょうど期待どおり。境界のノードは作らない
             assert_eq!(v.netlist.edges.len(), expect_edges, "{n} {:?}: edge count", sl.names());
             // 外から入る旗は受け側のピンごとに 1 つ（連結の複数の駆動元は 1 つの旗）
-            let in_pins: BTreeSet<(usize, String)> = v.ext.iter().filter(|l| l.input).map(|l| (l.node, l.pin.clone())).collect();
-            assert_eq!(in_pins.len(), v.ext.iter().filter(|l| l.input).count(), "{n} {:?}: one input flag per pin", sl.names());
+            let in_pins: BTreeSet<(usize, String)> =
+                v.ext.iter().filter(|l| l.input).map(|l| (l.node, l.pin.clone())).collect();
+            assert_eq!(
+                in_pins.len(),
+                v.ext.iter().filter(|l| l.input).count(),
+                "{n} {:?}: one input flag per pin",
+                sl.names()
+            );
             let in_nets: usize = v.ext.iter().filter(|l| l.input).map(|l| l.nets.len()).sum();
             assert_eq!(in_nets, expect_in_nets(nl, v, &chosen), "{n} {:?}: input nets", sl.names());
             let _ = expect_in;
-            assert_eq!(v.ext.iter().filter(|l| !l.input).count(), out_keys.len(), "{n} {:?}: output flag count", sl.names());
+            assert_eq!(
+                v.ext.iter().filter(|l| !l.input).count(),
+                out_keys.len(),
+                "{n} {:?}: output flag count",
+                sl.names()
+            );
             assert!(v.origin.iter().all(|o| o.is_some()));
             // 旗は 1 つずつ図形になり、図形の種類は向きと相手を持つ。旗の名前に Yosys の内部名（`$…`・`\`）は出ない
             for (li, l) in v.ext.iter().enumerate() {
                 assert!(!l.peers.is_empty());
                 assert!(!l.nets.is_empty());
                 for x in &l.nets {
-                    assert!(!x.name.starts_with('$') && !x.name.contains('\\'), "{n} {:?}: {}", sl.names(), x.name);
-                    assert_eq!(x.name, s.net_name(x.src, &x.src_pin), "{n} {:?}: boundary names are net names", sl.names());
+                    assert!(
+                        !x.name.starts_with('$') && !x.name.contains('\\'),
+                        "{n} {:?}: {}",
+                        sl.names(),
+                        x.name
+                    );
+                    assert_eq!(
+                        x.name,
+                        s.net_name(x.src, &x.src_pin),
+                        "{n} {:?}: boundary names are net names",
+                        sl.names()
+                    );
                 }
                 let flags: Vec<_> = d.routing.flags.iter().filter(|f| f.ext == Some(li)).collect();
                 assert!(!flags.is_empty(), "{n} {:?}: link {li} has no flag", sl.names());
@@ -355,12 +409,18 @@ fn headings_keep_the_global_stage_numbers_and_columns_keep_their_order() {
                     assert_eq!(d.layout.cols[c].zone, v.analysis.stage[k]);
                 }
             }
-            let order: Vec<(u32, bool)> = d.layout.cols.iter().map(|c| (c.zone, c.kind == ColumnKind::Comb)).collect();
-            let full_order: Vec<(u32, bool)> = full.layout.cols.iter().map(|c| (c.zone, c.kind == ColumnKind::Comb)).collect();
+            let order: Vec<(u32, bool)> =
+                d.layout.cols.iter().map(|c| (c.zone, c.kind == ColumnKind::Comb)).collect();
+            let full_order: Vec<(u32, bool)> =
+                full.layout.cols.iter().map(|c| (c.zone, c.kind == ColumnKind::Comb)).collect();
             // 絞った列の並びは、全体の列の並びの部分列
             let mut it = full_order.iter();
             for o in &order {
-                assert!(it.any(|f| f == o), "{n} {:?}: column order differs from the full diagram", sl.names());
+                assert!(
+                    it.any(|f| f == o),
+                    "{n} {:?}: column order differs from the full diagram",
+                    sl.names()
+                );
             }
         }
     }
@@ -372,7 +432,12 @@ fn headings_keep_the_global_stage_numbers_and_columns_keep_their_order() {
 fn port_names(d: &rtl2sch::Diagram, input: bool, boundary: bool) -> BTreeSet<String> {
     let v = view_of(d);
     if boundary {
-        return v.ext.iter().filter(|l| l.input == input).flat_map(|l| l.nets.iter().map(|n| n.name.clone())).collect();
+        return v
+            .ext
+            .iter()
+            .filter(|l| l.input == input)
+            .flat_map(|l| l.nets.iter().map(|n| n.name.clone()))
+            .collect();
     }
     v.netlist
         .nodes
@@ -391,12 +456,10 @@ fn axis_proc_only_u_dp_matches_the_hand_written_expectation() {
     let s = schematic("axis_proc", "axis_proc");
     let sl = sel(&["u_dp"]);
     // RTL（datapath）：mul_r は 2 段目、add_r 3 段、sat_r 4 段。l_r・v_r は 3 ビットのシフトレジスタで 2/3/4 段
-    let rows: Vec<(u32, String)> = s.stage_rows_of(&sl).unwrap().into_iter().map(|r| (r.stage, r.name)).collect();
-    let mut want: Vec<(u32, String)> = vec![
-        (2, "u_dp.mul_r".into()),
-        (3, "u_dp.add_r".into()),
-        (4, "u_dp.sat_r".into()),
-    ];
+    let rows: Vec<(u32, String)> =
+        s.stage_rows_of(&sl).unwrap().into_iter().map(|r| (r.stage, r.name)).collect();
+    let mut want: Vec<(u32, String)> =
+        vec![(2, "u_dp.mul_r".into()), (3, "u_dp.add_r".into()), (4, "u_dp.sat_r".into())];
     for (k, st) in [2u32, 3, 4].into_iter().enumerate() {
         want.push((st, format!("u_dp.l_r[{k}]")));
         want.push((st, format!("u_dp.v_r[{k}]")));
@@ -445,7 +508,11 @@ fn axis_proc_only_u_dp_and_u_fifo_keeps_the_wire_between_them() {
     let vw = view_of(&d);
     for n in ["u_dp.v_r[2]", "u_dp.l_r[2]"] {
         let b = vw.ext.iter().find(|x| x.nets.iter().any(|m| m.name == n)).unwrap();
-        assert!(b.peers.iter().all(|p| p.owner != "u_fifo" && p.owner != "u_dp"), "{n}: {:?}", b.peers);
+        assert!(
+            b.peers.iter().all(|p| p.owner != "u_fifo" && p.owner != "u_dp"),
+            "{n}: {:?}",
+            b.peers
+        );
     }
     assert!(!ins.iter().any(|n| n.starts_with("u_fifo.wr_data")), "{ins:?}");
     // u_fifo.mem は FF 5 段目
@@ -463,7 +530,8 @@ fn axis_proc_only_u_dp_and_u_fifo_keeps_the_wire_between_them() {
 fn mac_pipe_only_u_mul_and_only_top_are_the_hand_written_split() {
     let s = schematic("mac_pipe", "mac_pipe");
     let sl = sel(&["u_mul"]);
-    let rows: Vec<(u32, String)> = s.stage_rows_of(&sl).unwrap().into_iter().map(|r| (r.stage, r.name)).collect();
+    let rows: Vec<(u32, String)> =
+        s.stage_rows_of(&sl).unwrap().into_iter().map(|r| (r.stage, r.name)).collect();
     assert_eq!(rows, vec![(2, "u_mul.prod_r".to_string())]);
     let d = s.diagram_of(&sl).unwrap();
     assert_eq!(port_names(&d, true, true), set(&["a_r", "b_r"]));
@@ -506,7 +574,8 @@ fn a_nested_instance_is_included_with_its_parent_and_can_be_chosen_alone() {
     assert!(top.iter().all(|i| !mid.contains(i)));
     assert!(s.netlist.nodes[leaf[0]].owner == "u_mid.u_leaf");
     // 親だけを選んでも子の FF が出る
-    let names: Vec<String> = s.stage_rows_of(&sel(&["u_mid"])).unwrap().into_iter().map(|r| r.name).collect();
+    let names: Vec<String> =
+        s.stage_rows_of(&sel(&["u_mid"])).unwrap().into_iter().map(|r| r.name).collect();
     assert!(names.iter().all(|n| n.starts_with("u_mid.u_leaf.")), "{names:?}");
     assert!(!names.is_empty());
 }
@@ -514,10 +583,16 @@ fn a_nested_instance_is_included_with_its_parent_and_can_be_chosen_alone() {
 #[test]
 fn instance_list_has_the_base_module_name_of_parameterised_modules() {
     let s = schematic("axis_proc", "axis_proc");
-    let got: Vec<(&str, &str)> = s.instances().iter().map(|i| (i.path.as_str(), i.base_module.as_str())).collect();
+    let got: Vec<(&str, &str)> =
+        s.instances().iter().map(|i| (i.path.as_str(), i.base_module.as_str())).collect();
     assert_eq!(
         got,
-        [("u_ctrl", "ctrl_fsm"), ("u_dp", "datapath"), ("u_fifo", "sync_fifo"), ("u_slice", "axis_slice")]
+        [
+            ("u_ctrl", "ctrl_fsm"),
+            ("u_dp", "datapath"),
+            ("u_fifo", "sync_fifo"),
+            ("u_slice", "axis_slice")
+        ]
     );
     let dp = s.instances().iter().find(|i| i.path == "u_dp").unwrap();
     assert!(dp.module.starts_with("$paramod"), "{}", dp.module);
@@ -532,14 +607,20 @@ fn instance_list_has_the_base_module_name_of_parameterised_modules() {
 #[test]
 fn nodes_whose_owner_does_not_come_from_the_name_are_few_and_resolved_by_their_neighbours() {
     use rtl2sch::netlist::OwnerBasis;
-    let want: [(&str, usize, &str); 3] = [("mac_pipe", 4, "."), ("axis_proc", 4, "u_ctrl"), ("c2", 1, ".")];
+    let want: [(&str, usize, &str); 3] =
+        [("mac_pipe", 4, "."), ("axis_proc", 4, "u_ctrl"), ("c2", 1, ".")];
     for (n, t) in CASES {
         let s = schematic(n, t);
         let by_neighbours: Vec<_> =
             s.netlist.nodes.iter().filter(|x| x.owner_basis != OwnerBasis::Name).collect();
         let (count, owner) = want.iter().find(|w| w.0 == n).map_or((0, ""), |w| (w.1, w.2));
         assert_eq!(by_neighbours.len(), count, "{n}");
-        assert!(by_neighbours.iter().all(|x| x.owner_basis == OwnerBasis::Neighbors && x.owner == owner), "{n}");
+        assert!(
+            by_neighbours
+                .iter()
+                .all(|x| x.owner_basis == OwnerBasis::Neighbors && x.owner == owner),
+            "{n}"
+        );
     }
 }
 
@@ -568,13 +649,16 @@ fn own_only_takes_the_logic_written_in_that_instance_and_not_its_children() {
     assert_eq!(c1.selected_nodes(&sel(&["u_mid.u_leaf."])).unwrap(), tree);
     assert_eq!(c1.selected_nodes(&sel(&["u_mid.u_leaf"])).unwrap(), tree);
     match c1.diagram_of(&sel(&["u_mid."])) {
-        Err(Error::NothingSelected { reason: NothingReason::NoParts, names }) => assert_eq!(names, ["u_mid."]),
+        Err(Error::NothingSelected { reason: NothingReason::NoParts, names }) => {
+            assert_eq!(names, ["u_mid."])
+        }
         other => panic!("{other:?}"),
     }
     // r1：mid（u_o1.u_m）は FF `m_r` と加算・AND を自分で持ち、葉（u_l1・u_l2）が FF を 2 つずつ（r と rv）持つ
     let r1 = schematic("r1", "r1");
     let names = |sl: &Selection| -> Vec<String> {
-        let mut v: Vec<String> = r1.stage_rows_of(sl).unwrap().into_iter().map(|r| r.name).collect();
+        let mut v: Vec<String> =
+            r1.stage_rows_of(sl).unwrap().into_iter().map(|r| r.name).collect();
         v.sort();
         v
     };
@@ -585,7 +669,10 @@ fn own_only_takes_the_logic_written_in_that_instance_and_not_its_children() {
     let tree = r1.svg_of(&sel(&["u_o1.u_m"])).unwrap();
     let parts = r1.svg_of(&sel(&["u_o1.u_m.", "u_o1.u_m.u_l1", "u_o1.u_m.u_l2"])).unwrap();
     assert_eq!(tree, parts);
-    assert_eq!(r1.svg_of(&sel(&["u_o1"])).unwrap(), r1.svg_of(&sel(&["u_o1.", "u_o1.u_m", "u_o1.u_n"])).unwrap());
+    assert_eq!(
+        r1.svg_of(&sel(&["u_o1"])).unwrap(),
+        r1.svg_of(&sel(&["u_o1.", "u_o1.u_m", "u_o1.u_n"])).unwrap()
+    );
     // 知らない名前は、自身だけの書き方でもエラー（名前は書いたまま）
     match r1.diagram_of(&sel(&["u_nope."])) {
         Err(Error::UnknownInstance { name, .. }) => assert_eq!(name, "u_nope."),
@@ -599,7 +686,11 @@ fn own_only_makes_the_wires_to_its_children_boundaries() {
     let d = r1.diagram_of(&sel(&["u_o1.u_m."])).unwrap();
     let v = view_of(&d);
     // 子（u_l2）が作る v2・y2 は入力の旗になる。名前は駆動元の名前（`net_name`）で、相手は子の u_l2
-    let from_child: Vec<_> = v.ext.iter().filter(|l| l.input && l.peers.iter().all(|p| p.owner == "u_o1.u_m.u_l2")).collect();
+    let from_child: Vec<_> = v
+        .ext
+        .iter()
+        .filter(|l| l.input && l.peers.iter().all(|p| p.owner == "u_o1.u_m.u_l2"))
+        .collect();
     assert!(!from_child.is_empty());
     for l in &from_child {
         for n in &l.nets {
@@ -611,7 +702,9 @@ fn own_only_makes_the_wires_to_its_children_boundaries() {
     // 題・段数表・状態遷移図も同じ選び方で絞る
     assert_eq!(
         r1.scene_of(&sel(&["u_o1.u_m."])).unwrap().items.iter().find_map(|it| match &it.shape {
-            Shape::Text { text, .. } if matches!(it.what, What::Decoration(rtl2sch::scene::Decoration::Title)) => Some(text.clone()),
+            Shape::Text { text, .. }
+                if matches!(it.what, What::Decoration(rtl2sch::scene::Decoration::Title)) =>
+                Some(text.clone()),
             _ => None,
         }),
         Some("r1".to_string()) // 題は schematic() が固定している
@@ -645,12 +738,19 @@ fn a_boundary_flag_is_as_wide_as_its_driver_not_only_the_crossing_bits() {
     let d = s.diagram_of_with(&sel(&["u_b"]), &full).unwrap();
     let l = view_of(&d).ext.iter().find(|l| !l.input).unwrap();
     assert_eq!(l.nets[0].width, 8);
-    assert!(d.routing.flags.iter().any(|f| f.ext.is_some() && f.text == format!("{} [8]", l.nets[0].name)));
+    assert!(
+        d.routing
+            .flags
+            .iter()
+            .any(|f| f.ext.is_some() && f.text == format!("{} [8]", l.nets[0].name))
+    );
     let d = s.diagram_of_with(&sel(&["."]), &full).unwrap();
     let v = view_of(&d);
     let l = v.ext.iter().find(|l| l.input).unwrap();
     assert_eq!(l.nets[0].width, 8);
-    assert!(d.routing.flags.iter().any(|f| f.text == format!("{} [8]", l.nets[0].name) && f.width == 8));
+    assert!(
+        d.routing.flags.iter().any(|f| f.text == format!("{} [8]", l.nets[0].name) && f.width == 8)
+    );
 }
 
 // ---------------------------------------------------------------- 描くものが無い理由と警告
@@ -684,7 +784,13 @@ fn nothing_to_draw_says_why_and_a_partly_empty_selection_warns() {
         ["z"],
         "a constant output port is drawn for ."
     );
-    assert!(view_of(&k1.diagram_of(&sel(&["u_s"])).unwrap()).netlist.nodes.iter().all(|n| n.name != "z"));
+    assert!(
+        view_of(&k1.diagram_of(&sel(&["u_s"])).unwrap())
+            .netlist
+            .nodes
+            .iter()
+            .all(|n| n.name != "z")
+    );
     // メッセージに理由が入る
     let e = r12.diagram_of(&sel(&["."])).unwrap_err().to_string();
     assert!(e.contains("トップに直接書かれた論理が無い"), "{e}");
@@ -769,7 +875,8 @@ fn a_boundary_flag_sits_on_a_drawn_part_and_the_ports_lane_is_the_vote() {
 // ---------------------------------------------------------------- ループ
 
 #[test]
-fn the_loop_mark_stays_when_the_loops_partner_is_outside_and_the_feedback_goes_through_boundaries() {
+fn the_loop_mark_stays_when_the_loops_partner_is_outside_and_the_feedback_goes_through_boundaries()
+{
     // l1：u_a.q → u_b.q → 親の加算（a + fb）→ u_a.q が 1 つのループ。u_a だけ選んでも ⟲ が付く
     let s = schematic("l1", "l1");
     let d = s.diagram_of(&sel(&["u_a"])).unwrap();
@@ -777,7 +884,10 @@ fn the_loop_mark_stays_when_the_loops_partner_is_outside_and_the_feedback_goes_t
     let ff = v.netlist.nodes.iter().position(|n| n.kind == NodeKind::Ff).unwrap();
     assert!(v.analysis.looped[ff]);
     assert!(
-        d.scene.items.iter().any(|it| matches!(&it.shape, Shape::Text { text, .. } if text.ends_with(" ⟲"))),
+        d.scene
+            .items
+            .iter()
+            .any(|it| matches!(&it.shape, Shape::Text { text, .. } if text.ends_with(" ⟲"))),
         "the loop mark is drawn"
     );
     // 帰還は、出力の境界（相手は u_b）と入力の境界（相手はトップの加算）を通る
@@ -836,8 +946,14 @@ fn layout_properties_hold_for_every_selection_of_every_case() {
                 used.insert(l);
                 let g = &lay.geoms[i];
                 let top = rt.lane_y[l];
-                let bottom = top + rt.lane_body[l] + 2.0 * rtl2sch::layout::LANE_PAD + rt.lane_extra[l] as f64 * rtl2sch::layout::TRACK;
-                assert!(rt.y[i] - g.label_h >= top && rt.y[i] + g.h <= bottom, "{tag}: out of lane");
+                let bottom = top
+                    + rt.lane_body[l]
+                    + 2.0 * rtl2sch::layout::LANE_PAD
+                    + rt.lane_extra[l] as f64 * rtl2sch::layout::TRACK;
+                assert!(
+                    rt.y[i] - g.label_h >= top && rt.y[i] + g.h <= bottom,
+                    "{tag}: out of lane"
+                );
             }
             assert_eq!(used.len(), lay.lanes.len(), "{tag}: a lane without parts");
         }
@@ -861,7 +977,9 @@ fn a_narrowed_svg_has_flags_with_the_net_key_and_the_boundary_attributes() {
     let svg = s.svg_of(&sel(&["u_dp"])).unwrap();
     assert!(!svg.contains("stroke-dasharray"), "境界のポートは無い（旗だけ）");
     assert!(svg.contains("data-flag=\"1\""));
-    assert!(svg.contains("data-boundary=\"in\" data-peers=\"") && svg.contains("data-boundary=\"out\""));
+    assert!(
+        svg.contains("data-boundary=\"in\" data-peers=\"") && svg.contains("data-boundary=\"out\"")
+    );
     assert!(svg.contains("@u_slice"));
     assert!(svg.contains("▭ ネットラベル") && !svg.contains("破線の五角形"));
     // 境界の旗は配線と同じ data-net を持つ（同じネットの線と旗を一緒に光らせる鍵）
@@ -891,17 +1009,28 @@ fn check_golden(name: &str, text: &str) {
         std::fs::write(&path, text).unwrap();
         return;
     }
-    let want = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}")).replace("\r\n", "\n");
+    let want = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{name}: {e}"))
+        .replace("\r\n", "\n");
     assert!(want == text, "{name} differs (RTL2SCH_BLESS=1 で作り直せる)");
 }
 
 #[test]
 fn scene_snapshots_of_three_selections() {
     let a = schematic("axis_proc", "axis_proc");
-    check_golden("axis_proc.only_u_dp.scene.txt", &scene_text(&a.scene_of(&sel(&["u_dp"])).unwrap()));
-    check_golden("axis_proc.only_u_dp+u_fifo.scene.txt", &scene_text(&a.scene_of(&sel(&["u_dp", "u_fifo"])).unwrap()));
+    check_golden(
+        "axis_proc.only_u_dp.scene.txt",
+        &scene_text(&a.scene_of(&sel(&["u_dp"])).unwrap()),
+    );
+    check_golden(
+        "axis_proc.only_u_dp+u_fifo.scene.txt",
+        &scene_text(&a.scene_of(&sel(&["u_dp", "u_fifo"])).unwrap()),
+    );
     let m = schematic("mac_pipe", "mac_pipe");
-    check_golden("mac_pipe.only_u_mul.scene.txt", &scene_text(&m.scene_of(&sel(&["u_mul"])).unwrap()));
+    check_golden(
+        "mac_pipe.only_u_mul.scene.txt",
+        &scene_text(&m.scene_of(&sel(&["u_mul"])).unwrap()),
+    );
 }
 
 #[test]
@@ -911,13 +1040,17 @@ fn a_bare_figure_has_no_title_or_legend_and_is_not_widened_for_the_legend() {
     let plain = s.diagram_of(&picks).unwrap();
     s.options.bare = true;
     let bare = s.diagram_of(&picks).unwrap();
-    let decorations = |d: &rtl2sch::Diagram| d.scene.items.iter().filter(|i| matches!(i.what, What::Decoration(_))).count();
+    let decorations = |d: &rtl2sch::Diagram| {
+        d.scene.items.iter().filter(|i| matches!(i.what, What::Decoration(_))).count()
+    };
     assert!(decorations(&plain) > 0, "既定は題と凡例を描く");
     assert_eq!(decorations(&bare), 0);
     // 凡例のために広げていた幅が、広げられない。中身の幅のままになる（凡例より狭い図が、図の幅になる）
     assert!(bare.scene.width <= plain.scene.width);
     assert_eq!(bare.scene.width, bare.routing.width, "題と凡例を描かない図は、配線の幅のまま");
     // 描いたものは同じ（題と凡例以外の図形は、数も並びも変わらない）
-    let strip = |d: &rtl2sch::Diagram| d.scene.items.iter().filter(|i| !matches!(i.what, What::Decoration(_))).count();
+    let strip = |d: &rtl2sch::Diagram| {
+        d.scene.items.iter().filter(|i| !matches!(i.what, What::Decoration(_))).count()
+    };
     assert_eq!(strip(&plain), strip(&bare));
 }

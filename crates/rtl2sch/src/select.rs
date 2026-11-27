@@ -16,11 +16,11 @@ use std::collections::{BTreeSet, HashMap};
 
 use indexmap::IndexMap;
 
-use crate::{Error, NothingReason};
 use crate::analysis::Analysis;
 use crate::labels::{ExtLink, ExtNet, NetNames, pin_position};
 use crate::netlist::{Edge, Netlist, Node, NodeId, NodeKind, PinKind, TOP_OWNER};
 use crate::scene::Peer;
+use crate::{Error, NothingReason};
 
 /// 選ぶ範囲の広さ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -229,10 +229,7 @@ fn is_port(kind: NodeKind) -> bool {
 /// 選び方を、持ち主の名前の集まりにする。知らない名前や空の選び方は `Error`。
 pub(crate) fn resolve(sel: &Selection, nl: &Netlist) -> Result<Resolved, Error> {
     if sel.picks.is_empty() {
-        return Err(Error::NothingSelected {
-            names: Vec::new(),
-            reason: NothingReason::NoNames,
-        });
+        return Err(Error::NothingSelected { names: Vec::new(), reason: NothingReason::NoNames });
     }
     let mut owners: BTreeSet<String> = BTreeSet::new();
     let mut picks: Vec<(String, Vec<String>)> = Vec::new();
@@ -249,7 +246,8 @@ pub(crate) fn resolve(sel: &Selection, nl: &Netlist) -> Result<Resolved, Error> 
             }
             let below = format!("{}.", pick.path);
             for i in &nl.instances {
-                if i.path == pick.path || (pick.scope == Scope::Tree && i.path.starts_with(&below)) {
+                if i.path == pick.path || (pick.scope == Scope::Tree && i.path.starts_with(&below))
+                {
                     covered.push(i.path.clone());
                 }
             }
@@ -299,14 +297,30 @@ impl Links {
     /// 範囲の外のノードから、絞った図のノード（添字 `inside`）の入力ピンへ入る辺。
     fn inbound(&mut self, nl: &Netlist, names: &NetNames, e: &Edge, inside: usize) {
         let li = *self.in_at.entry((inside, e.dpin.clone())).or_insert_with(|| {
-            self.links.push(ExtLink { input: true, node: inside, pin: e.dpin.clone(), nets: Vec::new(), peers: Vec::new() });
+            self.links.push(ExtLink {
+                input: true,
+                node: inside,
+                pin: e.dpin.clone(),
+                nets: Vec::new(),
+                peers: Vec::new(),
+            });
             self.links.len() - 1
         });
         let l = &mut self.links[li];
         if !l.nets.iter().any(|n| n.src == e.src && n.src_pin == e.spin) {
             let mut net = Links::net_of(nl, names, e);
-            let pin_bits = nl.nodes[e.dst].ins.iter().find(|p| p.name == e.dpin).map(|p| p.bits.as_slice()).unwrap_or(&[]);
-            let driver_bits = nl.nodes[e.src].outs.iter().find(|o| o.name == e.spin).map(|o| o.bits.as_slice()).unwrap_or(&[]);
+            let pin_bits = nl.nodes[e.dst]
+                .ins
+                .iter()
+                .find(|p| p.name == e.dpin)
+                .map(|p| p.bits.as_slice())
+                .unwrap_or(&[]);
+            let driver_bits = nl.nodes[e.src]
+                .outs
+                .iter()
+                .find(|o| o.name == e.spin)
+                .map(|o| o.bits.as_slice())
+                .unwrap_or(&[]);
             (net.hi, net.used) = pin_position(pin_bits, driver_bits);
             l.nets.push(net);
         }
@@ -338,7 +352,13 @@ impl Links {
 
 /// 選んだ部品の値（段数・領域・深さ・⟲）を全体の解析から写した、絞った図の解析。レーンは部品の分だけ写す
 /// （`ports_too` なら、ポートのレーンも写す）。
-fn sub_analysis(an: &Analysis, node_ids: &[NodeId], nodes: &[Node], edges: &[Edge], ports_too: bool) -> Analysis {
+fn sub_analysis(
+    an: &Analysis,
+    node_ids: &[NodeId],
+    nodes: &[Node],
+    edges: &[Edge],
+    ports_too: bool,
+) -> Analysis {
     let m = nodes.len();
     let mut preds: Vec<Vec<usize>> = vec![Vec::new(); m];
     let mut succs: Vec<Vec<usize>> = vec![Vec::new(); m];
@@ -399,16 +419,14 @@ fn sub_consts(nl: &Netlist, node_ids: &[NodeId]) -> IndexMap<(NodeId, String), S
     consts
 }
 
-fn sub_netlist(nl: &Netlist, nodes: Vec<Node>, edges: Vec<Edge>, consts: IndexMap<(NodeId, String), String>) -> Netlist {
+fn sub_netlist(
+    nl: &Netlist,
+    nodes: Vec<Node>,
+    edges: Vec<Edge>,
+    consts: IndexMap<(NodeId, String), String>,
+) -> Netlist {
     // 階層とネット名の情報は全体のネットリストにある。絞った図のほうには持たせない（コピーが設計の大きさに比例するため）
-    Netlist {
-        top: nl.top.clone(),
-        nodes,
-        edges,
-        consts,
-        instances: Vec::new(),
-        nets: Vec::new(),
-    }
+    Netlist { top: nl.top.clone(), nodes, edges, consts, instances: Vec::new(), nets: Vec::new() }
 }
 
 /// 絞った図のネットリストを作る。
@@ -551,7 +569,8 @@ pub(crate) fn narrow(
         for i in 0..m {
             if nodes[i].kind == NodeKind::Out {
                 let first = preds[i].iter().map(|&ei| edges[ei].src).find(|&s| lane[s].is_some());
-                lane[i] = Some(first.and_then(|s| lane[s].clone()).unwrap_or_else(|| "top".to_string()));
+                lane[i] =
+                    Some(first.and_then(|s| lane[s].clone()).unwrap_or_else(|| "top".to_string()));
             }
         }
         // 入力ポートは、行き先のレーンの重み付き多数決（data = 2、control = 1。同数は先に票が入ったもの）
@@ -585,9 +604,8 @@ pub(crate) fn narrow(
     // 描く部品が 1 つも無いものは、図を描いたうえで知らせる（黙って無視しない）
     let mut warnings: Vec<String> = Vec::new();
     for (name, covered) in &r.picks {
-        let has_parts = covered
-            .iter()
-            .any(|o| idx.owner_nodes.get(o).is_some_and(|v| !v.is_empty()));
+        let has_parts =
+            covered.iter().any(|o| idx.owner_nodes.get(o).is_some_and(|v| !v.is_empty()));
         if !has_parts {
             warnings.push(if name == TOP_OWNER {
                 format!("{name}: トップに直接書かれた論理が無いので、描く部品が無い")
@@ -598,15 +616,7 @@ pub(crate) fn narrow(
             });
         }
     }
-    Ok(View {
-        netlist,
-        analysis,
-        origin,
-        ext,
-        whole: r.whole,
-        warnings,
-        sub_of,
-    })
+    Ok(View { netlist, analysis, origin, ext, whole: r.whole, warnings, sub_of })
 }
 
 /// 設計のレーン（機能）の名前で選んで、絞った図のネットリストを作る。

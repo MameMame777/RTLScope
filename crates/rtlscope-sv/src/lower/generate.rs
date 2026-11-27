@@ -1,7 +1,11 @@
 use super::*;
 
 impl Lowerer {
-    pub(super) fn generate_items(&mut self, tree: &SyntaxTree, items: &[sv::GenerateItem]) -> Vec<UItem> {
+    pub(super) fn generate_items(
+        &mut self,
+        tree: &SyntaxTree,
+        items: &[sv::GenerateItem],
+    ) -> Vec<UItem> {
         let mut out = Vec::new();
         for item in items {
             match item {
@@ -44,7 +48,11 @@ impl Lowerer {
         }
     }
 
-    pub(super) fn loop_generate(&mut self, tree: &SyntaxTree, construct: &sv::LoopGenerateConstruct) -> UItem {
+    pub(super) fn loop_generate(
+        &mut self,
+        tree: &SyntaxTree,
+        construct: &sv::LoopGenerateConstruct,
+    ) -> UItem {
         let (_keyword, paren, block) = &construct.nodes;
         let (_open, (initialisation, _semi, condition, _semi2, iteration), _close) = &paren.nodes;
         let (_genvar_keyword, genvar_identifier, _eq, init_expression) = &initialisation.nodes;
@@ -122,7 +130,11 @@ impl Lowerer {
         )
     }
 
-    pub(super) fn if_generate(&mut self, tree: &SyntaxTree, construct: &sv::IfGenerateConstruct) -> UItem {
+    pub(super) fn if_generate(
+        &mut self,
+        tree: &SyntaxTree,
+        construct: &sv::IfGenerateConstruct,
+    ) -> UItem {
         let (_keyword, paren, then_block, else_block) = &construct.nodes;
         let cond = self.expr(tree).constant_expression(&paren.nodes.1);
         let span = self.span(tree, RefNode::IfGenerateConstruct(construct));

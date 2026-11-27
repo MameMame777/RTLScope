@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 use indexmap::IndexMap;
 
 use super::json::{Param, YCell, YModule, YNet};
-use crate::fsm;
 use super::pre::PreInfo;
+use crate::fsm;
 use crate::netlist::{
     Bit, CellOp, FsmRaw, InPin, MemInfo, Netlist, Node, NodeKind, OutPin, PinKind, Side, fmt_const,
 };
@@ -80,9 +80,7 @@ impl Owners {
     /// 先頭ビットを持つネットのうち、最初に func 属性を持つものの func。
     fn first_func(&self, bits: &[Bit]) -> Option<String> {
         let b = bits.first()?;
-        self.of(b)
-            .iter()
-            .find_map(|&(ni, _)| self.nets[ni].func.clone().filter(|f| !f.is_empty()))
+        self.of(b).iter().find_map(|&(ni, _)| self.nets[ni].func.clone().filter(|f| !f.is_empty()))
     }
 
     /// 名前に選ぶネット（仕様書 §4.4）。
@@ -140,11 +138,7 @@ impl Owners {
             .filter(|&&(ni, _)| !self.nets[ni].name.contains('$'))
             .min_by_key(|&&(ni, _)| self.nets[ni].name.chars().count())?;
         let net = &self.nets[best.0];
-        Some(if net.full == 1 {
-            net.name.clone()
-        } else {
-            format!("{}[{}]", net.name, best.1)
-        })
+        Some(if net.full == 1 { net.name.clone() } else { format!("{}[{}]", net.name, best.1) })
     }
 }
 
@@ -173,9 +167,7 @@ impl<'a> Drivers<'a> {
     }
 
     fn empty() -> Self {
-        Drivers {
-            by_bit: HashMap::new(),
-        }
+        Drivers { by_bit: HashMap::new() }
     }
 }
 
@@ -226,21 +218,15 @@ impl Namer<'_> {
             }
             "$logic_and" | "$and" => {
                 return match (pin("A"), pin("B")) {
-                    ([a], [b2]) => format!(
-                        "({}&{})",
-                        self.expr(a, depth + 1),
-                        self.expr(b2, depth + 1)
-                    ),
+                    ([a], [b2]) => {
+                        format!("({}&{})", self.expr(a, depth + 1), self.expr(b2, depth + 1))
+                    }
                     _ => "?".to_string(),
                 };
             }
             _ => return "?".to_string(),
         };
-        format!(
-            "{}{op}{}",
-            self.vec(pin("A"), depth + 1),
-            self.vec(pin("B"), depth + 1)
-        )
+        format!("{}{op}{}", self.vec(pin("A"), depth + 1), self.vec(pin("B"), depth + 1))
     }
 
     /// ビット列の名前。全部定数なら定数の表記、先頭ビットで幅が一致するネットがあればその名前
@@ -271,11 +257,7 @@ impl Namer<'_> {
             Some(c) => c.to_string(),
             None => self.expr(b, 0),
         };
-        if name == "?" || name.chars().count() > MAX_INPUT_NAME {
-            format!("in{i}")
-        } else {
-            name
-        }
+        if name == "?" || name.chars().count() > MAX_INPUT_NAME { format!("in{i}") } else { name }
     }
 }
 
@@ -321,11 +303,7 @@ fn is_ff(c: &YCell) -> bool {
 }
 
 fn ff_pin_kind(pin: &str) -> PinKind {
-    if CTRL_FF_PINS.contains(&pin) {
-        PinKind::Control
-    } else {
-        PinKind::Data
-    }
+    if CTRL_FF_PINS.contains(&pin) { PinKind::Control } else { PinKind::Data }
 }
 
 fn int_param(prm: &IndexMap<String, Param>, key: &str) -> i64 {
@@ -352,9 +330,7 @@ fn ff_node(
     for (pin, label) in FF_PIN_ORDER {
         if let Some(bits) = conn.get(pin) {
             // *_POLARITY が 0 のピンは反転入力（○）
-            let inverted = params
-                .get(&format!("{pin}_POLARITY"))
-                .is_some_and(|p| p.as_int() == 0);
+            let inverted = params.get(&format!("{pin}_POLARITY")).is_some_and(|p| p.as_int() == 0);
             n.ins.push(InPin {
                 name: pin.to_string(),
                 bits: bits.clone(),
@@ -365,16 +341,8 @@ fn ff_node(
             });
         }
     }
-    n.outs.push(OutPin {
-        name: "Q".to_string(),
-        bits: q.to_vec(),
-        label: None,
-    });
-    n.clk = conn
-        .get("CLK")
-        .or_else(|| conn.get("C"))
-        .cloned()
-        .unwrap_or_default();
+    n.outs.push(OutPin { name: "Q".to_string(), bits: q.to_vec(), label: None });
+    n.clk = conn.get("CLK").or_else(|| conn.get("C")).cloned().unwrap_or_default();
     n.reset_value = ["SRST_VALUE", "ARST_VALUE"]
         .iter()
         .filter_map(|k| params.get(*k).map(Param::text))
@@ -417,10 +385,9 @@ fn fsm_node(
 ) -> Node {
     let prm = &c.parameters;
     let conn = &c.connections;
-    let name = prm.get("NAME").map_or_else(
-        || cname.to_string(),
-        |p| p.attr_text().trim_start_matches('\\').to_string(),
-    );
+    let name = prm
+        .get("NAME")
+        .map_or_else(|| cname.to_string(), |p| p.attr_text().trim_start_matches('\\').to_string());
     let mut n = Node::new(cname, NodeKind::Fsm, name.clone());
 
     // 状態の名前：FSM 抽出で元の state 信号は消えるので、残っていればそのネット、
@@ -432,10 +399,7 @@ fn fsm_node(
                 .iter()
                 .filter_map(|(k, v)| {
                     k.strip_prefix("enum_value_").map(|code| {
-                        (
-                            code.to_string(),
-                            v.attr_text().trim_start_matches('\\').to_string(),
-                        )
+                        (code.to_string(), v.attr_text().trim_start_matches('\\').to_string())
                     })
                 })
                 .collect()
@@ -444,24 +408,17 @@ fn fsm_node(
     if enum_names.is_empty() {
         enum_names = pre.enums.get(&name).cloned().unwrap_or_default();
     }
-    let raw = FsmRaw {
-        params: prm.iter().map(|(k, v)| (k.clone(), v.text())).collect(),
-        enum_names,
-    };
+    let raw =
+        FsmRaw { params: prm.iter().map(|(k, v)| (k.clone(), v.text())).collect(), enum_names };
 
     let ctrl_in_bits = conn.get("CTRL_IN").map_or(&[][..], Vec::as_slice);
     let ctrl_out_bits = conn.get("CTRL_OUT").map_or(&[][..], Vec::as_slice);
     let namer = Namer { owners, drivers };
-    let input_names: Vec<String> = ctrl_in_bits
-        .iter()
-        .enumerate()
-        .map(|(i, b)| namer.input_name(i, b))
-        .collect();
+    let input_names: Vec<String> =
+        ctrl_in_bits.iter().enumerate().map(|(i, b)| namer.input_name(i, b)).collect();
     // 出力のネット名（`$` を含む内部名は使わない）。無いものは遷移表から決める
-    let output_nets: Vec<Option<String>> = ctrl_out_bits
-        .iter()
-        .map(|b| owners.net_label(b))
-        .collect();
+    let output_nets: Vec<Option<String>> =
+        ctrl_out_bits.iter().map(|b| owners.net_label(b)).collect();
     let info = fsm::decode(&name, &raw, &input_names, &output_nets);
 
     for (i, b) in ctrl_in_bits.iter().enumerate() {
@@ -505,10 +462,9 @@ fn fsm_node(
 fn mem_node(cname: &str, c: &YCell, m: &YModule, owners: &Owners) -> Node {
     let prm = &c.parameters;
     let conn = &c.connections;
-    let memid = prm.get("MEMID").map_or_else(
-        || cname.to_string(),
-        |p| p.attr_text().trim_start_matches('\\').to_string(),
-    );
+    let memid = prm
+        .get("MEMID")
+        .map_or_else(|| cname.to_string(), |p| p.attr_text().trim_start_matches('\\').to_string());
     let mut n = Node::new(cname, NodeKind::Mem, memid.clone());
     n.src = m
         .netnames
@@ -520,13 +476,9 @@ fn mem_node(cname: &str, c: &YCell, m: &YModule, owners: &Owners) -> Node {
         width: u64::try_from(int_param(prm, "WIDTH")).unwrap_or(0),
         sync_read: prm.get("RD_CLK_ENABLE").is_some_and(|p| p.as_int() != 0),
     });
-    for (pin, label) in [
-        ("WR_DATA", "WD"),
-        ("WR_ADDR", "WA"),
-        ("WR_EN", "WE"),
-        ("RD_ADDR", "RA"),
-        ("RD_EN", "RE"),
-    ] {
+    for (pin, label) in
+        [("WR_DATA", "WD"), ("WR_ADDR", "WA"), ("WR_EN", "WE"), ("RD_ADDR", "RA"), ("RD_EN", "RE")]
+    {
         let Some(bits) = conn.get(pin) else { continue };
         // 定数だけのピン（常に読む RD_EN など）は描かない
         if !bits.iter().any(Bit::is_net) {
@@ -544,20 +496,12 @@ fn mem_node(cname: &str, c: &YCell, m: &YModule, owners: &Owners) -> Node {
             label: label.to_string(),
             inverted: false,
             // 書き込みデータだけがデータ。アドレスと許可は選択なので制御
-            kind: if pin == "WR_DATA" {
-                PinKind::Data
-            } else {
-                PinKind::Control
-            },
+            kind: if pin == "WR_DATA" { PinKind::Data } else { PinKind::Control },
         });
     }
     let rd = conn.get("RD_DATA").cloned().unwrap_or_default();
     n.func = owners.first_func(&rd);
-    n.outs.push(OutPin {
-        name: "RD_DATA".to_string(),
-        bits: rd,
-        label: Some("RD".to_string()),
-    });
+    n.outs.push(OutPin { name: "RD_DATA".to_string(), bits: rd, label: Some("RD".to_string()) });
     n
 }
 
@@ -590,10 +534,7 @@ fn comb_node(cname: &str, c: &YCell, owners: &Owners) -> Node {
             n.ins.push(left("A".into(), get("A"), "d".into()));
             let b = get("B");
             for i in 0..sw {
-                let slice = b
-                    .get(i * w..(i + 1) * w)
-                    .map(<[Bit]>::to_vec)
-                    .unwrap_or_default();
+                let slice = b.get(i * w..(i + 1) * w).map(<[Bit]>::to_vec).unwrap_or_default();
                 n.ins.push(left(format!("B{i}"), slice, i.to_string()));
             }
             n.ins.push(select(get("S")));
@@ -617,11 +558,7 @@ fn comb_node(cname: &str, c: &YCell, owners: &Owners) -> Node {
     pins.sort();
     for pin in pins {
         if c.port_directions.get(pin).is_some_and(|d| d == "output") {
-            n.outs.push(OutPin {
-                name: pin.clone(),
-                bits: get(pin),
-                label: None,
-            });
+            n.outs.push(OutPin { name: pin.clone(), bits: get(pin), label: None });
         }
     }
     // 出力ネットの func 属性（複数あれば最後のもの）
@@ -637,9 +574,8 @@ fn comb_node(cname: &str, c: &YCell, owners: &Owners) -> Node {
     // 名前付きの出力ネット（assign の wire など）は図に添える。出力ピンが複数なら後のものが勝つ
     for pin in &n.outs {
         let cands = pin.bits.first().map_or(&[][..], |b| owners.of(b));
-        if let Some(&(ni, _)) = cands
-            .iter()
-            .min_by_key(|&&(ni, _)| owners.nets[ni].name.chars().count())
+        if let Some(&(ni, _)) =
+            cands.iter().min_by_key(|&&(ni, _)| owners.nets[ni].name.chars().count())
         {
             n.net = Some(owners.nets[ni].name.clone());
         }
@@ -685,14 +621,7 @@ fn split_shift_register(
                 }
             }
         }
-        nodes.push(ff_node(
-            &format!("{cname}#{i}"),
-            &prm,
-            &c.attributes,
-            &conn,
-            owners,
-            pre,
-        ));
+        nodes.push(ff_node(&format!("{cname}#{i}"), &prm, &c.attributes, &conn, owners, pre));
     }
 }
 
@@ -700,11 +629,8 @@ fn split_shift_register(
 pub fn build_netlist(top: &str, m: &YModule, pre: &PreInfo) -> Netlist {
     let owners = Owners::new(m);
     // FSM の入力を式にするときだけ要る
-    let drivers = if m.cells.values().any(|c| c.ty == "$fsm") {
-        Drivers::new(m)
-    } else {
-        Drivers::empty()
-    };
+    let drivers =
+        if m.cells.values().any(|c| c.ty == "$fsm") { Drivers::new(m) } else { Drivers::empty() };
     let mut nodes: Vec<Node> = Vec::new();
 
     for (pname, p) in &m.ports {
@@ -712,11 +638,7 @@ pub fn build_netlist(top: &str, m: &YModule, pre: &PreInfo) -> Netlist {
             "input" => {
                 let mut n = Node::new(format!("in:{pname}"), NodeKind::In, pname.clone());
                 n.src = m.netnames.get(pname).and_then(|nn| src_of(&nn.attributes));
-                n.outs.push(OutPin {
-                    name: "Y".to_string(),
-                    bits: p.bits.clone(),
-                    label: None,
-                });
+                n.outs.push(OutPin { name: "Y".to_string(), bits: p.bits.clone(), label: None });
                 nodes.push(n);
             }
             "output" => {
@@ -747,14 +669,7 @@ pub fn build_netlist(top: &str, m: &YModule, pre: &PreInfo) -> Netlist {
         } else if is_ff(c) && is_shift_register(&c.connections) {
             split_shift_register(cname, c, &owners, pre, &mut nodes);
         } else if is_ff(c) {
-            nodes.push(ff_node(
-                cname,
-                &c.parameters,
-                &c.attributes,
-                &c.connections,
-                &owners,
-                pre,
-            ));
+            nodes.push(ff_node(cname, &c.parameters, &c.attributes, &c.connections, &owners, pre));
         } else {
             nodes.push(comb_node(cname, c, &owners));
         }
@@ -807,10 +722,7 @@ mod tests {
     #[test]
     fn written_in_names_the_instance() {
         assert_eq!(written_in("$flatten\\u_dp.$add$x.sv:3$4").as_deref(), Some("u_dp"));
-        assert_eq!(
-            written_in("$flatten\\u_a.\\u_b.$eq$x.sv:3$4").as_deref(),
-            Some("u_a.u_b")
-        );
+        assert_eq!(written_in("$flatten\\u_a.\\u_b.$eq$x.sv:3$4").as_deref(), Some("u_a.u_b"));
         assert_eq!(written_in("$add$x.sv:3$4"), None);
     }
 

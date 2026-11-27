@@ -82,23 +82,29 @@ case!(depth_text, ["depth", "in_data", "out_data", "pipeline3.sv"]);
 case!(depth_json, ["depth", "in_data", "out_data", "pipeline3.sv", "--json"]);
 case!(depth_pretty_json, ["depth", "in_data", "out_data", "pipeline3.sv", "--json", "--pretty"]);
 case!(depth_unknown_signal, ["depth", "in_data", "nothing_like_it", "pipeline3.sv"]);
-case!(depth_against_a_dump, [
-    "depth", "in_data", "out_data", "pipeline3.sv", "--dump", "waves/pipeline3.vcd",
-]);
+case!(
+    depth_against_a_dump,
+    ["depth", "in_data", "out_data", "pipeline3.sv", "--dump", "waves/pipeline3.vcd",]
+);
 case!(depth_demo_crossing, ["depth", "sample_in", "sample_out", "depth_demo.sv"]);
 case!(diagram_prints_svg, ["diagram", "adder.sv"]);
-case!(diagram_of_a_named_module, ["diagram", "hier.sv", "--top", "hier_top", "--module", "hier_ctrl"]);
+case!(
+    diagram_of_a_named_module,
+    ["diagram", "hier.sv", "--top", "hier_top", "--module", "hier_ctrl"]
+);
 
 // --- diagnostics and exit codes ---
 case!(no_sources_is_an_error, ["dump-ports"]);
 case!(a_missing_file_is_an_error, ["dump-ports", "there_is_no_such_file.sv"]);
 case!(unsupported_constructs_are_reported_in_text, ["dump-ports", "unsupported.sv"]);
-case!(unsupported_constructs_are_reported_in_json, [
-    "dump-ports", "unsupported.sv", "--diag-format", "json",
-]);
-case!(deny_warnings_turns_a_warning_into_a_failure, [
-    "dump-ports", "unsupported.sv", "--deny-warnings",
-]);
+case!(
+    unsupported_constructs_are_reported_in_json,
+    ["dump-ports", "unsupported.sv", "--diag-format", "json",]
+);
+case!(
+    deny_warnings_turns_a_warning_into_a_failure,
+    ["dump-ports", "unsupported.sv", "--deny-warnings",]
+);
 case!(an_unknown_top_fails, ["dump-ir", "hier.sv", "--top", "no_such_module"]);
 case!(an_unknown_top_fails_for_every_analysis, ["lint", "hier.sv", "--top", "no_such_module"]);
 case!(a_comb_loop_is_diagnosed, ["lint", "comb_loop.sv"]);
@@ -109,9 +115,15 @@ case!(a_define_reaches_the_parser, ["dump-ports", "adder.sv", "-D", "FOO=1", "-I
 // --- waves ---
 case!(wave_info_text, ["wave-info", "waves/pipeline3.vcd", "pipeline3.sv"]);
 case!(wave_info_json, ["wave-info", "waves/pipeline3.vcd", "pipeline3.sv", "--json"]);
-case!(wave_info_pretty_json, ["wave-info", "waves/pipeline3.vcd", "pipeline3.sv", "--json", "--pretty"]);
+case!(
+    wave_info_pretty_json,
+    ["wave-info", "waves/pipeline3.vcd", "pipeline3.sv", "--json", "--pretty"]
+);
 case!(wave_diff_of_a_dump_with_itself, ["wave-diff", "waves/fsm.vcd", "waves/fsm.vcd"]);
-case!(wave_diff_of_two_different_dumps_fails, ["wave-diff", "waves/fsm.vcd", "waves/pipeline3.vcd"]);
+case!(
+    wave_diff_of_two_different_dumps_fails,
+    ["wave-diff", "waves/fsm.vcd", "waves/pipeline3.vcd"]
+);
 case!(wave_diff_json, ["wave-diff", "waves/fsm.vcd", "waves/pipeline3.vcd", "--json"]);
 case!(decode_lists_the_protocols, ["decode", "--list"]);
 case!(decode_lists_the_protocols_as_json, ["decode", "--list", "--json"]);
@@ -119,35 +131,51 @@ case!(decode_without_a_protocol_is_an_error, ["decode", "waves/fsm.vcd"]);
 case!(decode_an_unknown_protocol_is_an_error, ["decode", "waves/fsm.vcd", "--protocol", "nope"]);
 case!(stages_text, ["stages", "waves/pipeline3.vcd", "pipeline3.sv", "--count", "16"]);
 case!(stages_json, ["stages", "waves/pipeline3.vcd", "pipeline3.sv", "--count", "16", "--json"]);
-case!(stages_pretty_json, [
-    "stages", "waves/pipeline3.vcd", "pipeline3.sv", "--count", "16", "--json", "--pretty",
-]);
-case!(stages_with_an_unknown_clock, [
-    "stages", "waves/pipeline3.vcd", "pipeline3.sv", "--clock", "no_such_clock",
-]);
-case!(stages_with_a_named_valid_bit, [
-    "stages", "waves/pipeline3.vcd", "pipeline3.sv", "--count", "16", "--valid", "1=valid_d1",
-]);
-case!(stages_with_a_malformed_pair, [
-    "stages", "waves/pipeline3.vcd", "pipeline3.sv", "--valid", "valid_d1",
-]);
+case!(
+    stages_pretty_json,
+    ["stages", "waves/pipeline3.vcd", "pipeline3.sv", "--count", "16", "--json", "--pretty",]
+);
+case!(
+    stages_with_an_unknown_clock,
+    ["stages", "waves/pipeline3.vcd", "pipeline3.sv", "--clock", "no_such_clock",]
+);
+case!(
+    stages_with_a_named_valid_bit,
+    ["stages", "waves/pipeline3.vcd", "pipeline3.sv", "--count", "16", "--valid", "1=valid_d1",]
+);
+case!(
+    stages_with_a_malformed_pair,
+    ["stages", "waves/pipeline3.vcd", "pipeline3.sv", "--valid", "valid_d1",]
+);
 case!(tb_results_text, ["tb-results", "waves/results.xml"]);
 case!(tb_results_json, ["tb-results", "waves/results.xml", "--json"]);
-case!(tb_results_against_a_dump, ["tb-results", "waves/results.xml", "--dump", "waves/pipeline3.vcd"]);
-case!(timing_draws_a_window, [
-    "timing", "--wave", "waves/fsm.vcd", "--signals", "tb.dut.clk,tb.dut.state",
-]);
-case!(timing_with_an_unknown_signal, [
-    "timing", "--wave", "waves/fsm.vcd", "--signals", "tb.dut.nothing",
-]);
+case!(
+    tb_results_against_a_dump,
+    ["tb-results", "waves/results.xml", "--dump", "waves/pipeline3.vcd"]
+);
+case!(
+    timing_draws_a_window,
+    ["timing", "--wave", "waves/fsm.vcd", "--signals", "tb.dut.clk,tb.dut.state",]
+);
+case!(
+    timing_with_an_unknown_signal,
+    ["timing", "--wave", "waves/fsm.vcd", "--signals", "tb.dut.nothing",]
+);
 
 // --- yosys, testbench ---
 case!(yosys_check_agrees, ["yosys-check", "netlists/hier.json", "hier.sv", "--top", "hier_top"]);
-case!(yosys_check_json, ["yosys-check", "netlists/hier.json", "hier.sv", "--top", "hier_top", "--json"]);
-case!(yosys_check_with_the_wrong_netlist, [
-    "yosys-check", "netlists/params.json", "hier.sv", "--top", "hier_top",
-]);
-case!(tb_init_for_an_unknown_module, ["tb-init", "no_such_module", "adder.sv", "--out-dir", "never_written"]);
+case!(
+    yosys_check_json,
+    ["yosys-check", "netlists/hier.json", "hier.sv", "--top", "hier_top", "--json"]
+);
+case!(
+    yosys_check_with_the_wrong_netlist,
+    ["yosys-check", "netlists/params.json", "hier.sv", "--top", "hier_top",]
+);
+case!(
+    tb_init_for_an_unknown_module,
+    ["tb-init", "no_such_module", "adder.sv", "--out-dir", "never_written"]
+);
 
 // --- spec writes files, so it is checked against a folder of its own ---
 #[test]
@@ -169,7 +197,8 @@ fn spec_writes_the_pages_and_says_so() {
 /// listed beside what it said.
 #[test]
 fn tb_init_writes_a_testbench() {
-    let out = std::env::temp_dir().join(format!("rtlscope-binary-golden-tb-{}", std::process::id()));
+    let out =
+        std::env::temp_dir().join(format!("rtlscope-binary-golden-tb-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
     let shown = run(&["tb-init", "adder", "adder.sv", "--out-dir", out.to_str().unwrap()]);
     let mut files: Vec<String> = std::fs::read_dir(&out)

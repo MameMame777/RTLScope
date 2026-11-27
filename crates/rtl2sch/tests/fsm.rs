@@ -32,13 +32,7 @@ fn read(rel: &str) -> String {
 
 fn schematic_from(main: &str, pre: &str, top: &str) -> Schematic {
     let nl = netlist_from_json(&read(main), &read(pre), top).expect("fixture netlist");
-    from_netlist(
-        nl,
-        Options {
-            top: top.to_string(),
-            ..Options::default()
-        },
-    )
+    from_netlist(nl, Options { top: top.to_string(), ..Options::default() })
 }
 
 fn schematic(name: &str, top: &str) -> Schematic {
@@ -66,10 +60,7 @@ fn infos(s: &Schematic) -> Vec<&FsmInfo> {
 }
 
 fn info_named<'a>(s: &'a Schematic, name: &str) -> &'a FsmInfo {
-    infos(s)
-        .into_iter()
-        .find(|i| i.name == name)
-        .unwrap_or_else(|| panic!("no FSM named {name}"))
+    infos(s).into_iter().find(|i| i.name == name).unwrap_or_else(|| panic!("no FSM named {name}"))
 }
 
 // ---------------------------------------------------------------- Python 版との突き合わせ
@@ -193,11 +184,8 @@ fn conditions(info: &FsmInfo, from: &str, to: &str) -> Vec<String> {
 }
 
 fn states_of(info: &FsmInfo) -> Vec<(String, String)> {
-    let mut v: Vec<(String, String)> = info
-        .states
-        .iter()
-        .map(|s| (s.name.clone(), s.code.clone()))
-        .collect();
+    let mut v: Vec<(String, String)> =
+        info.states.iter().map(|s| (s.name.clone(), s.code.clone())).collect();
     v.sort();
     v
 }
@@ -272,7 +260,8 @@ fn the_mac_pipe_tables_read_by_hand_give_the_same_transitions() {
     for (code, name) in [("00", "IDLE"), ("10", "DONE"), ("01", "RUN")] {
         raw.enum_names.insert(code.to_string(), name.to_string());
     }
-    let names: Vec<String> = ["start", "v2", "cnt==3'd3"].iter().map(|s| (*s).to_string()).collect();
+    let names: Vec<String> =
+        ["start", "v2", "cnt==3'd3"].iter().map(|s| (*s).to_string()).collect();
     let decoded = fsm::decode("state", &raw, &names, &[None, None]);
     let f = &decoded;
     // STATE_TABLE "011000"：右から 2 文字ずつ → 状態 0 = "00"、状態 1 = "10"、状態 2 = "01"
@@ -322,7 +311,11 @@ fn c2_is_a_synchronous_reset_fsm_with_a_constant_arst() {
     let arst = n.ins.iter().find(|p| p.name == "ARST").expect("ARST pin");
     assert!(arst.bits.iter().all(|b| !b.is_net()), "ARST is constant");
     // busy = (st != A) は名前の付いた出力
-    assert!(f.outputs.iter().any(|o| o.label == "busy" && o.form == OutputForm::Net), "{:?}", f.outputs);
+    assert!(
+        f.outputs.iter().any(|o| o.label == "busy" && o.form == OutputForm::Net),
+        "{:?}",
+        f.outputs
+    );
 }
 
 #[test]
@@ -361,7 +354,10 @@ fn c6_has_expression_inputs_five_states_and_all_the_loaded_output_forms() {
     assert!(dot.contains("!cnt_in<4'd3 & (a&!(b&c))"), "{dot}");
     assert!(dot.contains("!(a&b) & !cnt_in==4'd9"), "{dot}");
     // 自己遷移は灰色
-    assert!(dot.contains("S2 -> S2 [label=\"cnt_in<4'd3\", color=\"#999999\", fontcolor=\"#777777\"];"), "{dot}");
+    assert!(
+        dot.contains("S2 -> S2 [label=\"cnt_in<4'd3\", color=\"#999999\", fontcolor=\"#777777\"];"),
+        "{dot}"
+    );
 }
 
 #[test]
@@ -375,7 +371,12 @@ fn c7_has_two_fsms_and_merged_conditions() {
     let pa = info_named(&s, "pa");
     assert!(pa.inputs.contains(&"srst".to_string()));
     let dot = &all[0].dot;
-    assert!(dot.contains("S0 -> S0 [label=\"!srst & !go |\\nsrst\", color=\"#999999\", fontcolor=\"#777777\"];"), "{dot}");
+    assert!(
+        dot.contains(
+            "S0 -> S0 [label=\"!srst & !go |\\nsrst\", color=\"#999999\", fontcolor=\"#777777\"];"
+        ),
+        "{dot}"
+    );
     assert!(dot.contains("S1 -> S0 [label=\"!srst & stop |\\nsrst\", penwidth=1.6];"), "{dot}");
     // pb の入力 (go&!stop) は式
     let pb = info_named(&s, "pb");
@@ -412,19 +413,16 @@ fn the_fsm_width_follows_the_pin_names() {
 // ---------------------------------------------------------------- FSM とメモリの記号（仕様書 §6.1）
 
 fn items_of(s: &Schematic, id: usize) -> Vec<Shape> {
-    s.scene()
-        .items
-        .into_iter()
-        .filter(|it| it.what == What::Node(id))
-        .map(|it| it.shape)
-        .collect()
+    s.scene().items.into_iter().filter(|it| it.what == What::Node(id)).map(|it| it.shape).collect()
 }
 
 fn texts(shapes: &[Shape]) -> Vec<(String, Anchor, f64, bool)> {
     shapes
         .iter()
         .filter_map(|s| match s {
-            Shape::Text { text, anchor, size, bold, .. } => Some((text.clone(), *anchor, *size, *bold)),
+            Shape::Text { text, anchor, size, bold, .. } => {
+                Some((text.clone(), *anchor, *size, *bold))
+            }
             _ => None,
         })
         .collect()
@@ -456,10 +454,7 @@ fn the_fsm_symbol_is_a_pale_yellow_rounded_box_with_a_title_pins_and_state_names
     // 題 FSM（太字・中央）、名前（太字）、状態名を / でつないだもの（状態遷移図は別図）
     assert!(t.iter().any(|(x, a, sz, b)| x == "FSM" && *a == Anchor::Middle && *sz == 10.0 && *b));
     assert!(has_text(&t, "u_ctrl.st"));
-    let states = t
-        .iter()
-        .find(|(x, ..)| x.ends_with("（状態遷移図は別図）"))
-        .expect("state list");
+    let states = t.iter().find(|(x, ..)| x.ends_with("（状態遷移図は別図）")).expect("state list");
     let names: Vec<&str> = states.0.trim_end_matches("（状態遷移図は別図）").split('/').collect();
     let mut sorted = names.clone();
     sorted.sort_unstable();
@@ -514,7 +509,11 @@ fn fake_dot() -> PathBuf {
     let bin = PathBuf::from(env!("CARGO_BIN_EXE_rtl2sch"));
     let name = format!("fake_dot{}", std::env::consts::EXE_SUFFIX);
     let p = bin.parent().expect("bin dir").join("examples").join(name);
-    assert!(p.is_file(), "fake_dot is not built (cargo test -p rtl2sch builds examples; `--test fsm` alone does not): {}", p.display());
+    assert!(
+        p.is_file(),
+        "fake_dot is not built (cargo test -p rtl2sch builds examples; `--test fsm` alone does not): {}",
+        p.display()
+    );
     p
 }
 
@@ -534,19 +533,12 @@ fn alive(pid: u32) -> bool {
             .expect("tasklist");
         String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
     } else {
-        Command::new("kill")
-            .args(["-0", &pid.to_string()])
-            .status()
-            .is_ok_and(|s| s.success())
+        Command::new("kill").args(["-0", &pid.to_string()]).status().is_ok_and(|s| s.success())
     }
 }
 
 fn read_pid(path: &Path) -> u32 {
-    std::fs::read_to_string(path)
-        .expect("the fake dot writes its pid")
-        .trim()
-        .parse()
-        .expect("pid")
+    std::fs::read_to_string(path).expect("the fake dot writes its pid").trim().parse().expect("pid")
 }
 
 /// 固まった dot は、期限で kill され、`Timeout` が返り、子プロセスが残らない。
@@ -562,7 +554,10 @@ fn a_hanging_dot_times_out_and_is_killed() {
     );
     let took = start.elapsed();
     assert!(matches!(r, Err(fsm::DotError::Timeout { .. })), "{r:?}");
-    assert!(took >= std::time::Duration::from_millis(1400) && took < std::time::Duration::from_secs(20), "{took:?}");
+    assert!(
+        took >= std::time::Duration::from_millis(1400) && took < std::time::Duration::from_secs(20),
+        "{took:?}"
+    );
     // 子が書いた pid のプロセスはもう無い（kill して wait した）
     let pid = read_pid(&pidfile);
     assert!(!alive(pid), "the fake dot (pid {pid}) is still running");
@@ -573,11 +568,13 @@ fn a_working_or_failing_dot_returns_normally_within_the_timeout() {
     let t = std::time::Duration::from_secs(20);
     let svg = fsm::render_svg_with(&fake_dot(), "digraph x {}", t).expect("svg");
     assert!(svg.contains("<svg"));
-    let e = fsm::render_svg_with(&fake_dot(), "digraph x {}\n// FAKE_FAIL\n", t).expect_err("failure");
+    let e =
+        fsm::render_svg_with(&fake_dot(), "digraph x {}\n// FAKE_FAIL\n", t).expect_err("failure");
     assert!(matches!(e, fsm::DotError::Failed { .. }), "{e:?}");
     assert!(e.to_string().contains("failing on purpose"), "{e}");
     // 見つからない dot
-    let e = fsm::render_svg_with(Path::new("no-such-dir/no-such-dot"), "digraph x {}", t).expect_err("spawn");
+    let e = fsm::render_svg_with(Path::new("no-such-dir/no-such-dot"), "digraph x {}", t)
+        .expect_err("spawn");
     assert!(matches!(e, fsm::DotError::Spawn { .. }), "{e:?}");
 }
 
@@ -734,14 +731,20 @@ fn long_fsm_names_and_unwritable_diagrams_do_not_stop_the_cli() {
     let src_dir = tmp("long-src");
     let sv = src_dir.join("long.sv");
     std::fs::write(&sv, rtl).expect("write rtl");
-    let (out, d) = run_cli("long", &sv, "topl", Some(Path::new("no-such-dir/no-such-dot")), &[], |_| {});
+    let (out, d) =
+        run_cli("long", &sv, "topl", Some(Path::new("no-such-dir/no-such-dot")), &[], |_| {});
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let stem = format!("x.sch.fsm_{}", "n".repeat(80));
-    assert!(d.join(format!("{stem}.dot")).exists(), "{:?}", std::fs::read_dir(&d).map(|r| r.count()));
+    assert!(
+        d.join(format!("{stem}.dot")).exists(),
+        "{:?}",
+        std::fs::read_dir(&d).map(|r| r.count())
+    );
     // 書けない場合：その名前の .dot をフォルダにしておく
-    let (out2, d2) = run_cli("unwritable", &sv, "topl", Some(Path::new("no-such-dir/no-such-dot")), &[], |d| {
-        std::fs::create_dir_all(d.join(format!("{stem}.dot"))).expect("dir in the way");
-    });
+    let (out2, d2) =
+        run_cli("unwritable", &sv, "topl", Some(Path::new("no-such-dir/no-such-dot")), &[], |d| {
+            std::fs::create_dir_all(d.join(format!("{stem}.dot"))).expect("dir in the way");
+        });
     assert!(out2.status.success(), "{}", String::from_utf8_lossy(&out2.stderr));
     assert!(String::from_utf8_lossy(&out2.stderr).contains("書けなかった"));
     assert!(d2.join("x.sch.svg").exists(), "the schematic is still written");

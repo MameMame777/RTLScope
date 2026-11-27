@@ -107,7 +107,11 @@ pub fn write_with(design: &Design, out: &Path, extras: &Extras) -> io::Result<Wr
         for (i, chart) in loose.iter().enumerate() {
             let file = format!("timing.{}.svg", sanitise(&format!("{i}-{}", chart.title)));
             save(out.join("diagrams").join(&file), chart.svg.clone(), true)?;
-            let _ = writeln!(index, "### {}\n\n![{}](diagrams/{file})\n\n_From {}._\n", chart.title, chart.title, chart.source);
+            let _ = writeln!(
+                index,
+                "### {}\n\n![{}](diagrams/{file})\n\n_From {}._\n",
+                chart.title, chart.title, chart.source
+            );
         }
     }
     save(out.join("index.md"), index, false)?;
@@ -123,20 +127,39 @@ pub fn write_with(design: &Design, out: &Path, extras: &Extras) -> io::Result<Wr
         module_page(&mut page, &context, *id, &mut comments, &machines);
         // 波形と突き合わせた FSM：通過の回数と、通らなかった遷移・入らなかった状態
         for machine in machines.iter().filter(|m| m.module == *id) {
-            let Some(rec) = extras.recordings.iter().find(|r| r.module == machine.module_name && r.state == machine.state_name) else { continue };
+            let Some(rec) = extras
+                .recordings
+                .iter()
+                .find(|r| r.module == machine.module_name && r.state == machine.state_name)
+            else {
+                continue;
+            };
             let file = format!("{name}.{}.recorded.svg", sanitise(&machine.state_name));
             let geom = rtlscope_graph::state_diagram(machine);
-            let options = rtlscope_graph::StateOptions { links: false, recorded: Some(&rec.recorded), at: None };
-            save(out.join("diagrams").join(&file), rtlscope_graph::render_states_with(&geom, &design.files, &options), true)?;
+            let options = rtlscope_graph::StateOptions {
+                links: false,
+                recorded: Some(&rec.recorded),
+                at: None,
+            };
+            save(
+                out.join("diagrams").join(&file),
+                rtlscope_graph::render_states_with(&geom, &design.files, &options),
+                true,
+            )?;
             recording_section(&mut page, machine, rec, &file);
         }
         let charts: Vec<&TimingChart> = extras.timing.iter().filter(|c| belongs(c, *id)).collect();
         if !charts.is_empty() {
             let _ = writeln!(page, "## Timing\n");
             for (i, chart) in charts.iter().enumerate() {
-                let file = format!("{name}.timing.{}.svg", sanitise(&format!("{i}-{}", chart.title)));
+                let file =
+                    format!("{name}.timing.{}.svg", sanitise(&format!("{i}-{}", chart.title)));
                 save(out.join("diagrams").join(&file), chart.svg.clone(), true)?;
-                let _ = writeln!(page, "### {}\n\n![{}](../diagrams/{file})\n\n_From {}._\n", chart.title, chart.title, chart.source);
+                let _ = writeln!(
+                    page,
+                    "### {}\n\n![{}](../diagrams/{file})\n\n_From {}._\n",
+                    chart.title, chart.title, chart.source
+                );
             }
         }
 
@@ -517,12 +540,20 @@ fn recording_section(out: &mut String, machine: &fsm::Fsm, rec: &Recording, file
     if !concerns.is_empty() {
         for c in concerns {
             let line = match c {
-                fsm::Concern::Unreachable { state } => format!("`{state}` is reached only through reset"),
+                fsm::Concern::Unreachable { state } => {
+                    format!("`{state}` is reached only through reset")
+                }
                 fsm::Concern::Terminal { state } => format!("`{state}` has no way out"),
-                fsm::Concern::NoReturn { state, reset } => format!("no path leads from `{state}` back to `{reset}`"),
-                fsm::Concern::NeverTaken { from, to, .. } => format!("`{from}` → `{to}` was never made"),
+                fsm::Concern::NoReturn { state, reset } => {
+                    format!("no path leads from `{state}` back to `{reset}`")
+                }
+                fsm::Concern::NeverTaken { from, to, .. } => {
+                    format!("`{from}` → `{to}` was never made")
+                }
                 fsm::Concern::NeverEntered { state } => format!("`{state}` was never entered"),
-                fsm::Concern::Unnamed { count } => format!("the register held {count} value(s) no state is named for"),
+                fsm::Concern::Unnamed { count } => {
+                    format!("the register held {count} value(s) no state is named for")
+                }
             };
             let _ = writeln!(out, "- {line}");
         }

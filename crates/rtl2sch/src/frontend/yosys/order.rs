@@ -84,7 +84,8 @@ fn order_by(files: &[PathBuf], infos: &[Info]) -> Vec<PathBuf> {
         done[start] = true;
         while let Some(top) = stack.last_mut() {
             let (i, k) = *top;
-            let next = deps[i].iter().enumerate().skip(k).find(|&(_, &j)| comp[j] != comp[i] && !done[j]);
+            let next =
+                deps[i].iter().enumerate().skip(k).find(|&(_, &j)| comp[j] != comp[i] && !done[j]);
             match next {
                 Some((pos, &j)) => {
                     top.1 = pos + 1;
@@ -174,7 +175,8 @@ fn scan(text: &str) -> Info {
             {
                 info.declares.push(n.clone());
             }
-        } else if t == "::" && k > 0 && is_ident(&toks[k - 1]) && seen.insert(toks[k - 1].as_str()) {
+        } else if t == "::" && k > 0 && is_ident(&toks[k - 1]) && seen.insert(toks[k - 1].as_str())
+        {
             info.refs.push(toks[k - 1].clone());
         }
     }
@@ -282,7 +284,11 @@ mod tests {
 
     #[test]
     fn unreferenced_package_stays_where_it_is() {
-        let o = order(&[("a.sv", "module a; endmodule"), ("p.sv", "package p; endpackage"), ("b.sv", "module b; endmodule")]);
+        let o = order(&[
+            ("a.sv", "module a; endmodule"),
+            ("p.sv", "package p; endpackage"),
+            ("b.sv", "module b; endmodule"),
+        ]);
         assert_eq!(o, ["a.sv", "p.sv", "b.sv"]);
     }
 
@@ -319,12 +325,18 @@ mod tests {
     #[test]
     fn package_word_in_comments_and_strings_does_not_count() {
         let o = order(&[
-            ("a.sv", "// package fake;\n/* package fake2; */ module a; initial $display(\"package x;\"); endmodule"),
+            (
+                "a.sv",
+                "// package fake;\n/* package fake2; */ module a; initial $display(\"package x;\"); endmodule",
+            ),
             ("p.sv", "package p; endpackage"),
         ]);
         assert_eq!(o, ["a.sv", "p.sv"]);
         // 識別子の一部は宣言ではない
-        let o = order(&[("a.sv", "module a; wire my_package; endmodule"), ("b.sv", "module b; endmodule")]);
+        let o = order(&[
+            ("a.sv", "module a; wire my_package; endmodule"),
+            ("b.sv", "module b; endmodule"),
+        ]);
         assert_eq!(o, ["a.sv", "b.sv"]);
     }
 
@@ -334,7 +346,11 @@ mod tests {
         let n = 1000;
         let srcs: Vec<(String, String)> = (0..n)
             .map(|i| {
-                let body = if i + 1 < n { format!("localparam X = p{}::X;", i + 1) } else { "localparam X = 1;".to_string() };
+                let body = if i + 1 < n {
+                    format!("localparam X = p{}::X;", i + 1)
+                } else {
+                    "localparam X = 1;".to_string()
+                };
                 (format!("p{i}.sv"), format!("package p{i}; {body} endpackage"))
             })
             .collect();

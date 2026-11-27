@@ -74,7 +74,11 @@ fn a_top_name_that_would_inject_yosys_commands_is_refused_before_yosys_starts() 
     assert!(!d.join("a.sch.netlist.json").exists(), "Yosys must not have been started");
     assert!(!out.exists());
 
-    let fe = YosysFrontend { yosys: Some(fake_yosys()), json_path: Some(d.join("n.json")), ..Default::default() };
+    let fe = YosysFrontend {
+        yosys: Some(fake_yosys()),
+        json_path: Some(d.join("n.json")),
+        ..Default::default()
+    };
     for bad in [INJECTION, "a b", "a;b", "a\"b", "a'b", "a\nb", "a#b", "a`b", "", "-top", "a\tb"] {
         let e = fe.netlist(&[mac_pipe_sv()], bad).expect_err("must fail");
         assert!(matches!(&e, Error::InvalidTop { top, .. } if top == bad), "{bad:?}: {e:?}");
@@ -89,7 +93,11 @@ fn ordinary_and_yosys_style_top_names_are_accepted() {
     }
     // 通った名前は Yosys まで進む（偽の Yosys が壊れた JSON を書くので Json になる）
     let d = tmp("okname");
-    let fe = YosysFrontend { yosys: Some(fake_yosys()), json_path: Some(d.join("n.json")), ..Default::default() };
+    let fe = YosysFrontend {
+        yosys: Some(fake_yosys()),
+        json_path: Some(d.join("n.json")),
+        ..Default::default()
+    };
     for ok in ["top$x", "_a1"] {
         let e = fe.netlist(&[mac_pipe_sv()], ok).expect_err("fake yosys writes broken json");
         assert!(matches!(e, Error::Json { .. }), "{ok}: {e:?}");
@@ -107,7 +115,11 @@ fn paths_that_break_the_script_quoting_are_refused() {
     }
     // 出力先（JSON を書く場所）が引用を破るなら、Yosys を起動しない
     let d = tmp("badpath");
-    let fe = YosysFrontend { yosys: Some(fake_yosys()), json_path: Some(d.join("a\"b.json")), ..Default::default() };
+    let fe = YosysFrontend {
+        yosys: Some(fake_yosys()),
+        json_path: Some(d.join("a\"b.json")),
+        ..Default::default()
+    };
     let e = fe.netlist(&[mac_pipe_sv()], "top").expect_err("must fail");
     assert!(matches!(e, Error::InvalidPath { .. }), "{e:?}");
     assert!(!d.join("a\"b.json").exists());
@@ -137,13 +149,15 @@ fn quoted_paths_with_semicolons_and_spaces_reach_yosys_intact() {
 fn error_messages_have_no_stray_spaces_and_no_unfitting_hints() {
     let e = Error::InputNotFound { path: PathBuf::from("nofile.sv") };
     assert!(e.to_string().contains("（nofile.sv）。"), "{e}");
-    let e = Error::YosysSpecNotFound { origin: "--yosys".into(), path: PathBuf::from("nope/yosys") };
+    let e =
+        Error::YosysSpecNotFound { origin: "--yosys".into(), path: PathBuf::from("nope/yosys") };
     assert!(e.to_string().contains("（nope/yosys）。"), "{e}");
     let e = netlist_from_json("{ \"modules\": ", "{\"modules\":{}}", "top").expect_err("must fail");
     assert!(e.to_string().starts_with("ネットリスト（netlist.json）が"), "{e}");
     // 出力先がフォルダのとき、権限の話は付けない
     let d = tmp("folderout");
-    let o = cli().arg(mac_pipe_sv()).args(["--top", "mac_pipe", "-o"]).arg(&d).output().expect("run");
+    let o =
+        cli().arg(mac_pipe_sv()).args(["--top", "mac_pipe", "-o"]).arg(&d).output().expect("run");
     let err = assert_clean_failure(&o);
     assert!(err.contains("出力先がフォルダ") && !err.contains("権限"), "{err}");
 }
@@ -157,7 +171,11 @@ fn a_yosys_failure_that_is_not_a_syntax_error_is_not_called_one() {
     };
     let t = e.to_string();
     assert!(t.contains("開けなかった") && !t.contains("文法エラー"), "{t}");
-    let e = Error::YosysFailed { status: "exit code: 1".into(), stdout: String::new(), stderr: "a.sv:2: ERROR: syntax error\n".into() };
+    let e = Error::YosysFailed {
+        status: "exit code: 1".into(),
+        stdout: String::new(),
+        stderr: "a.sv:2: ERROR: syntax error\n".into(),
+    };
     assert!(e.to_string().contains("文法エラー"), "{e}");
 }
 
@@ -175,8 +193,15 @@ fn when_the_svg_cannot_be_written_nothing_goes_to_stdout() {
     let d = tmp("locked");
     let out = d.join("x.sch.svg");
     // 共有なし（share_mode(0)）で開いておく。読み取り専用の事前判定はすり抜けるが、書き込みは失敗する
-    let _held = std::fs::OpenOptions::new().write(true).create(true).truncate(false).share_mode(0).open(&out).expect("lock");
-    let o = cli().arg(mac_pipe_sv()).args(["--top", "mac_pipe", "-o"]).arg(&out).output().expect("run");
+    let _held = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(0)
+        .open(&out)
+        .expect("lock");
+    let o =
+        cli().arg(mac_pipe_sv()).args(["--top", "mac_pipe", "-o"]).arg(&out).output().expect("run");
     let err = assert_clean_failure(&o);
     assert!(err.contains("x.sch.svg"), "{err}");
 }
@@ -191,7 +216,13 @@ fn an_empty_rtl2sch_dot_means_not_set() {
     }
     let d = tmp("emptydot");
     let out = d.join("x.sch.svg");
-    let o = cli().env("RTL2SCH_DOT", "").arg(mac_pipe_sv()).args(["--top", "mac_pipe", "-o"]).arg(&out).output().expect("run");
+    let o = cli()
+        .env("RTL2SCH_DOT", "")
+        .arg(mac_pipe_sv())
+        .args(["--top", "mac_pipe", "-o"])
+        .arg(&out)
+        .output()
+        .expect("run");
     assert!(o.status.success(), "{}", stderr_of(&o));
     assert!(d.join("x.sch.fsm_state.svg").is_file(), "dot was found on PATH: {}", stderr_of(&o));
 }

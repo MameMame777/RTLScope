@@ -24,7 +24,8 @@ pub struct Tools {
 impl Tools {
     /// フォルダ（シミュレータなどを入れたフォルダ）に yosys があれば、それを使う指定。無ければ探すのに任せる
     pub fn from_dir(dir: Option<&Path>) -> Tools {
-        let yosys = dir.and_then(|d| ["yosys.exe", "yosys"].iter().map(|n| d.join(n)).find(|p| p.is_file()));
+        let yosys = dir
+            .and_then(|d| ["yosys.exe", "yosys"].iter().map(|n| d.join(n)).find(|p| p.is_file()));
         Tools { yosys, timeout: None }
     }
 }
@@ -86,7 +87,9 @@ impl std::fmt::Display for Problem {
 pub fn problem_of(e: &rtl2sch::Error, root: &Path) -> Problem {
     use rtl2sch::Error as E;
     let kind = match e {
-        E::YosysNotFound { .. } | E::YosysSpecNotFound { .. } | E::YosysSpawn { .. } => ProblemKind::NoYosys,
+        E::YosysNotFound { .. } | E::YosysSpecNotFound { .. } | E::YosysSpawn { .. } => {
+            ProblemKind::NoYosys
+        }
         E::YosysFailed { .. } => ProblemKind::YosysFailed,
         E::YosysTimeout { .. } => ProblemKind::Timeout,
         E::NothingToDraw { .. } | E::NothingSelected { .. } => ProblemKind::Nothing,
@@ -96,7 +99,9 @@ pub fn problem_of(e: &rtl2sch::Error, root: &Path) -> Problem {
     let full = scrub_root(&e.to_string(), root);
     // 1 行目を説明に、残り（Yosys の出力の末尾など）を続きにする
     let (message, detail) = match full.split_once('\n') {
-        Some((head, rest)) if !rest.trim().is_empty() => (head.trim().to_string(), Some(rest.trim().to_string())),
+        Some((head, rest)) if !rest.trim().is_empty() => {
+            (head.trim().to_string(), Some(rest.trim().to_string()))
+        }
         _ => (full.trim().to_string(), None),
     };
     let detail = match (kind, detail) {
@@ -134,16 +139,33 @@ pub struct Failed {
 ///
 /// `root` は相対パスの基準（Yosys を回すフォルダ。理由の中の置き場所もここからの相対にする）。
 /// `bare` は、題と凡例を描かない（画面が自分で出すとき）。設計書は `rtl2doc::build_document` が描き直すので、どちらでもよい
-pub fn build(read: &Read, root: &Path, include_dirs: &[PathBuf], tools: &Tools, bare: bool) -> Result<Built, Failed> {
+pub fn build(
+    read: &Read,
+    root: &Path,
+    include_dirs: &[PathBuf],
+    tools: &Tools,
+    bare: bool,
+) -> Result<Built, Failed> {
     let Some(design) = read.design.as_ref() else {
-        return Err(Failed { problem: Problem::new(ProblemKind::Other, "設計を読めていない（top を選ぶか、読めなかった所を直す）"), yosys_log: None });
+        return Err(Failed {
+            problem: Problem::new(
+                ProblemKind::Other,
+                "設計を読めていない（top を選ぶか、読めなかった所を直す）",
+            ),
+            yosys_log: None,
+        });
     };
     let top = design.top_module().base_name.clone();
     let mut notes = Vec::new();
     let (kept, dropped) = crate::sources::reachable(read, root);
     if !dropped.is_empty() {
         let shown: Vec<&str> = dropped.iter().take(3).map(String::as_str).collect();
-        notes.push(format!("top から届かない {} 個のファイルは読んでいない（{}{}）", dropped.len(), shown.join("、"), if dropped.len() > 3 { " ほか" } else { "" }));
+        notes.push(format!(
+            "top から届かない {} 個のファイルは読んでいない（{}{}）",
+            dropped.len(),
+            shown.join("、"),
+            if dropped.len() > 3 { " ほか" } else { "" }
+        ));
     }
     let files: Vec<PathBuf> = kept.iter().map(|p| PathBuf::from(rel(root, p))).collect();
     // Yosys の -I は空白入りのフォルダを受けない（rtl2sch の `validate_include_dir`）ので、外して注意に書く
@@ -153,7 +175,10 @@ pub fn build(read: &Read, root: &Path, include_dirs: &[PathBuf], tools: &Tools, 
         if rtl2sch::frontend::yosys::validate_include_dir(&r).is_ok() {
             includes.push(r);
         } else {
-            notes.push(format!("ヘッダのフォルダ {} は名前に空白などを含むので、読み込みの探し先に入れていない", r.display()));
+            notes.push(format!(
+                "ヘッダのフォルダ {} は名前に空白などを含むので、読み込みの探し先に入れていない",
+                r.display()
+            ));
         }
     }
     let frontend = YosysFrontend {
@@ -173,7 +198,9 @@ pub fn build(read: &Read, root: &Path, include_dirs: &[PathBuf], tools: &Tools, 
 pub fn include_dirs(read: &Read, given: &[PathBuf]) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = given.to_vec();
     for (_, p) in read.uir.files.iter() {
-        let is_header = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("svh") || x.eq_ignore_ascii_case("vh"));
+        let is_header = p
+            .extension()
+            .is_some_and(|x| x.eq_ignore_ascii_case("svh") || x.eq_ignore_ascii_case("vh"));
         if let (true, Some(dir)) = (is_header, p.parent())
             && !out.iter().any(|d| d == dir)
         {

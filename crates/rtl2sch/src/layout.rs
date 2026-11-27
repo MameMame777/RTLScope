@@ -188,11 +188,7 @@ pub const TITLE_SIDE_MARGIN: f64 = 6.0;
 /// メモリの記号の題（`RAM 16×17b 非同期読出` など）。記号の幅の見積もりと、描くときの文字で同じものを使う。
 pub fn mem_title(mem: Option<&crate::netlist::MemInfo>) -> String {
     let (depth, width, sync) = mem.map_or((0, 0, false), |m| (m.depth, m.width, m.sync_read));
-    let read = if sync {
-        "同期読出"
-    } else {
-        "非同期読出"
-    };
+    let read = if sync { "同期読出" } else { "非同期読出" };
     format!("RAM {depth}×{width}b {read}")
 }
 
@@ -205,16 +201,7 @@ pub fn mem_frame_width(title: &str) -> f64 {
 
 /// 題の文字の幅の見積もり（余白を含まない。px）。
 pub fn title_text_width(title: &str) -> f64 {
-    title
-        .chars()
-        .map(|c| {
-            if (c as u32) < 0x250 {
-                TITLE_NARROW_EM
-            } else {
-                TITLE_WIDE_EM
-            }
-        })
-        .sum()
+    title.chars().map(|c| if (c as u32) < 0x250 { TITLE_NARROW_EM } else { TITLE_WIDE_EM }).sum()
 }
 
 /// ポートの記号の幅の下限（px）。名前が短いときはこの幅のまま。
@@ -228,10 +215,8 @@ const PORT_SIDE_MARGIN: f64 = 14.0;
 
 /// ポートの記号の幅：名前が収まる幅と、下限（`PORT_WIDTH`）の大きいほう。文字の幅は文字数から見積もり、整数に切り上げる。
 pub fn port_width(name: &str) -> f64 {
-    let text: f64 = name
-        .chars()
-        .map(|c| if (c as u32) < 0x250 { PORT_NARROW_EM } else { PORT_WIDE_EM })
-        .sum();
+    let text: f64 =
+        name.chars().map(|c| if (c as u32) < 0x250 { PORT_NARROW_EM } else { PORT_WIDE_EM }).sum();
     PORT_WIDTH.max((text + 2.0 * PORT_SIDE_MARGIN).ceil())
 }
 
@@ -269,11 +254,8 @@ pub fn layout_pins(nl: &Netlist, id: NodeId) -> NodeGeom {
     for (i, p) in n.ins.iter().enumerate() {
         let all_const = !p.bits.iter().any(|b| b.is_net());
         if all_const {
-            let c = nl
-                .consts
-                .get(&(id, p.name.clone()))
-                .cloned()
-                .unwrap_or_else(|| "?".to_string());
+            let c =
+                nl.consts.get(&(id, p.name.clone())).cloned().unwrap_or_else(|| "?".to_string());
             const_in.insert(p.name.clone(), c);
             if matches!(sh, Symbol::Cmp | Symbol::Arith) {
                 continue;
@@ -284,27 +266,16 @@ pub fn layout_pins(nl: &Netlist, id: NodeId) -> NodeGeom {
         }
         live.push(i);
     }
-    let left: Vec<usize> = live
-        .iter()
-        .copied()
-        .filter(|&i| n.ins[i].side == Side::Left)
-        .collect();
-    let bottom: Vec<usize> = live
-        .iter()
-        .copied()
-        .filter(|&i| n.ins[i].side == Side::Bottom)
-        .collect();
+    let left: Vec<usize> = live.iter().copied().filter(|&i| n.ins[i].side == Side::Left).collect();
+    let bottom: Vec<usize> =
+        live.iter().copied().filter(|&i| n.ins[i].side == Side::Bottom).collect();
     let nl_ = left.len().max(1);
     let nout = n.outs.len().max(1);
     let nlf = nl_ as f64;
 
     let (w, h) = match sh {
         Symbol::Fsm => {
-            let li = left
-                .iter()
-                .map(|&i| n.ins[i].label.chars().count())
-                .max()
-                .unwrap_or(2);
+            let li = left.iter().map(|&i| n.ins[i].label.chars().count()).max().unwrap_or(2);
             let lo = n
                 .outs
                 .iter()
@@ -314,10 +285,9 @@ pub fn layout_pins(nl: &Netlist, id: NodeId) -> NodeGeom {
             let w = 110i64.max((6.2 * (li + lo) as f64) as i64 + 26) as f64;
             (w, nl_.max(nout) as f64 * PITCH + 34.0)
         }
-        Symbol::Mem => (
-            mem_frame_width(&mem_title(n.mem.as_ref())),
-            (nlf * PITCH + 34.0).max(70.0),
-        ),
+        Symbol::Mem => {
+            (mem_frame_width(&mem_title(n.mem.as_ref())), (nlf * PITCH + 34.0).max(70.0))
+        }
         Symbol::Ff => (64.0, (nlf * PITCH + 22.0).max(52.0)),
         Symbol::Mux => (30.0, (nlf * PITCH + 10.0).max(46.0)),
         Symbol::Port => (port_width(&n.name), 22.0),
@@ -330,12 +300,7 @@ pub fn layout_pins(nl: &Netlist, id: NodeId) -> NodeGeom {
 
     let mut pins: Vec<PinGeom> = Vec::new();
     let mut push = |name: &str, dx: f64, dy: f64, input: Option<usize>| {
-        pins.push(PinGeom {
-            name: name.to_string(),
-            dx,
-            dy,
-            input,
-        });
+        pins.push(PinGeom { name: name.to_string(), dx, dy, input });
     };
     match sh {
         Symbol::Fsm | Symbol::Mem => {
@@ -376,21 +341,8 @@ pub fn layout_pins(nl: &Netlist, id: NodeId) -> NodeGeom {
     for (i, p) in pins.iter().enumerate() {
         by_name.insert(p.name.clone(), i);
     }
-    let label_h = if matches!(sh, Symbol::Ff | Symbol::Fsm | Symbol::Mem) {
-        14.0
-    } else {
-        0.0
-    };
-    NodeGeom {
-        symbol: sh,
-        w,
-        h,
-        label_h,
-        below: 0.0,
-        pins,
-        by_name,
-        const_in,
-    }
+    let label_h = if matches!(sh, Symbol::Ff | Symbol::Fsm | Symbol::Mem) { 14.0 } else { 0.0 };
+    NodeGeom { symbol: sh, w, h, label_h, below: 0.0, pins, by_name, const_in }
 }
 
 /// 列の割り当て・レーンの順・レーン内の y（Python 版の `place`）。
@@ -435,28 +387,16 @@ pub fn place_with(nl: &Netlist, an: &Analysis, order: &[String], opts: PlaceOpti
             cz[z] = cz[z].max(an.depth[i]);
         }
     }
-    let mut cols = vec![Column {
-        zone: 0,
-        kind: ColumnKind::In,
-        sub: 0,
-    }];
+    let mut cols = vec![Column { zone: 0, kind: ColumnKind::In, sub: 0 }];
     let mut base = vec![0usize; nz];
     for z in 1..=out_zone {
         base[z as usize] = cols.len();
         for d in (1..=cz[z as usize]).rev() {
-            cols.push(Column {
-                zone: z,
-                kind: ColumnKind::Comb,
-                sub: d,
-            });
+            cols.push(Column { zone: z, kind: ColumnKind::Comb, sub: d });
         }
         cols.push(Column {
             zone: z,
-            kind: if z <= max_stage {
-                ColumnKind::Ff
-            } else {
-                ColumnKind::Out
-            },
+            kind: if z <= max_stage { ColumnKind::Ff } else { ColumnKind::Out },
             sub: 0,
         });
     }
@@ -537,7 +477,11 @@ pub fn place_with(nl: &Netlist, an: &Analysis, order: &[String], opts: PlaceOpti
         }
     }
     let key = |a: &LaneAcc| -> (bool, u32, u32, usize) {
-        if a.has_state { (a.has_fsm, a.max_stage, a.min_stage, a.leftmost) } else { (a.has_fsm, 99, 99, a.leftmost) }
+        if a.has_state {
+            (a.has_fsm, a.max_stage, a.min_stage, a.leftmost)
+        } else {
+            (a.has_fsm, 99, 99, a.leftmost)
+        }
     };
     let mut lanes: Vec<String> = acc.keys().map(|s| s.to_string()).collect();
     lanes.sort_by(|a, b| key(&acc[a.as_str()]).cmp(&key(&acc[b.as_str()])).then_with(|| a.cmp(b)));
@@ -555,11 +499,8 @@ pub fn place_with(nl: &Netlist, an: &Analysis, order: &[String], opts: PlaceOpti
         }
         lanes = ordered;
     }
-    let lane_index: HashMap<&str, usize> = lanes
-        .iter()
-        .enumerate()
-        .map(|(i, l)| (l.as_str(), i))
-        .collect();
+    let lane_index: HashMap<&str, usize> =
+        lanes.iter().enumerate().map(|(i, l)| (l.as_str(), i)).collect();
     let lane_of: Vec<Option<usize>> = (0..n)
         .map(|i| {
             if col_of[i].is_some() {
@@ -588,18 +529,24 @@ pub fn place_with(nl: &Netlist, an: &Analysis, order: &[String], opts: PlaceOpti
             while end < sorted.len() && lane_of[sorted[end]] == ln {
                 end += 1;
             }
-            place_group(nl, an, &geoms, &edge_pins, &lane_of, &mut ly, &mut placed, &sorted[start..end]);
+            place_group(
+                nl,
+                an,
+                &geoms,
+                &edge_pins,
+                &lane_of,
+                &mut ly,
+                &mut placed,
+                &sorted[start..end],
+            );
             start = end;
         }
     }
 
     // 入力ポートは接続先にそろえる（右から）
     for li in 0..lanes.len() {
-        let mut ports: Vec<NodeId> = col_members[0]
-            .iter()
-            .copied()
-            .filter(|&i| lane_of[i] == Some(li))
-            .collect();
+        let mut ports: Vec<NodeId> =
+            col_members[0].iter().copied().filter(|&i| lane_of[i] == Some(li)).collect();
         let target = |i: NodeId, ly: &[f64]| -> f64 {
             let mut best: Option<f64> = None;
             for &ei in &an.succs[i] {
@@ -639,16 +586,7 @@ pub fn place_with(nl: &Netlist, an: &Analysis, order: &[String], opts: PlaceOpti
         }
     }
 
-    Layout {
-        geoms,
-        cols,
-        col_of,
-        lanes,
-        lane_of,
-        ly,
-        col_members,
-        edge_pins,
-    }
+    Layout { geoms, cols, col_of, lanes, lane_of, ly, col_members, edge_pins }
 }
 
 /// 1 つの列の 1 つのレーンの部品を、前段ピンの高さの平均の順に上から詰めて置く。
@@ -707,9 +645,7 @@ fn place_group(
             }
             let Some((sp, dp)) = edge_pins[ei] else { continue };
             let dpin = &g.pins[dp];
-            let is_left = dpin
-                .input
-                .is_some_and(|k| nl.nodes[i].ins[k].side == Side::Left);
+            let is_left = dpin.input.is_some_and(|k| nl.nodes[i].ins[k].side == Side::Left);
             if !is_left {
                 continue;
             }

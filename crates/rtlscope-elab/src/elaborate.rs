@@ -405,7 +405,11 @@ impl<'a> Elaborator<'a> {
 
     /// Evaluates the header parameters in declaration order, so a later default
     /// may refer to an earlier parameter, with instantiation overrides applied.
-    fn evaluate_params(&mut self, umodule: &UModule, overrides: &[(String, Override)]) -> Vec<Param> {
+    fn evaluate_params(
+        &mut self,
+        umodule: &UModule,
+        overrides: &[(String, Override)],
+    ) -> Vec<Param> {
         self.evaluate_param_list(
             &umodule.params,
             &umodule.imports,

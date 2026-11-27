@@ -15,16 +15,21 @@
 use std::path::{Path, PathBuf};
 
 use rtl2sch::layout::{LANE_PAD, TRACK};
-use rtl2sch::route::{Flag, Seg};
 use rtl2sch::netlist::NodeKind;
-use rtl2sch::{DrawSettings, LabelMode, NameMode, Netlist, Options, Schematic, Selection, from_netlist, netlist_from_json};
+use rtl2sch::route::{Flag, Seg};
+use rtl2sch::{
+    DrawSettings, LabelMode, NameMode, Netlist, Options, Schematic, Selection, from_netlist,
+    netlist_from_json,
+};
 
 fn dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
 }
 
 fn read(rel: &str) -> String {
-    std::fs::read_to_string(dir().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}")).replace("\r\n", "\n")
+    std::fs::read_to_string(dir().join(rel))
+        .unwrap_or_else(|e| panic!("{rel}: {e}"))
+        .replace("\r\n", "\n")
 }
 
 /// (fixtures の名前, top)
@@ -61,18 +66,27 @@ fn longify(main: &str, pre: &str, top: &str) -> (Netlist, String, String) {
     let nl = netlist_from_json(main, pre, top).expect("fixture netlist");
     let mut main = main.to_string();
     let mut pre = pre.to_string();
-    let mut bases: Vec<String> = nl.instances.iter().flat_map(|i| i.path.split('.').map(str::to_string).collect::<Vec<_>>()).collect();
+    let mut bases: Vec<String> = nl
+        .instances
+        .iter()
+        .flat_map(|i| i.path.split('.').map(str::to_string).collect::<Vec<_>>())
+        .collect();
     bases.sort();
     bases.dedup();
     // 長い名前から付け替える（`u_a` が `u_a2` の頭に当たっても、`u_a.` と `"u_a"` の形だけを直す）
     for b in &bases {
         for text in [&mut main, &mut pre] {
-            *text = text.replace(&format!("{b}."), &format!("{b}{LONG_INSTANCE}.")).replace(&format!("\"{b}\""), &format!("\"{b}{LONG_INSTANCE}\""));
+            *text = text
+                .replace(&format!("{b}."), &format!("{b}{LONG_INSTANCE}."))
+                .replace(&format!("\"{b}\""), &format!("\"{b}{LONG_INSTANCE}\""));
         }
     }
     let mut nl = netlist_from_json(&main, &pre, top).expect("long netlist");
     for n in &mut nl.nodes {
-        if matches!(n.kind, NodeKind::Ff | NodeKind::Fsm | NodeKind::Mem | NodeKind::In | NodeKind::Out) {
+        if matches!(
+            n.kind,
+            NodeKind::Ff | NodeKind::Fsm | NodeKind::Mem | NodeKind::In | NodeKind::Out
+        ) {
             n.name.push_str(LONG_SUFFIX);
         }
         if let Some(net) = n.net.as_mut() {
@@ -93,8 +107,15 @@ fn longify(main: &str, pre: &str, top: &str) -> (Netlist, String, String) {
 fn schematic(name: &str, top: &str, long: bool) -> Schematic {
     let main = read(&format!("fixtures/{name}.netlist.json"));
     let pre = read(&format!("fixtures/{name}.netlist.json.pre"));
-    let nl = if long { longify(&main, &pre, top).0 } else { netlist_from_json(&main, &pre, top).expect("fixture netlist") };
-    from_netlist(nl, Options { top: top.to_string(), title: Some(top.to_string()), ..Options::default() })
+    let nl = if long {
+        longify(&main, &pre, top).0
+    } else {
+        netlist_from_json(&main, &pre, top).expect("fixture netlist")
+    };
+    from_netlist(
+        nl,
+        Options { top: top.to_string(), title: Some(top.to_string()), ..Options::default() },
+    )
 }
 
 type Rect = (f64, f64, f64, f64);
@@ -129,7 +150,10 @@ fn violations(tag: &str, d: &rtl2sch::Diagram) -> Vec<String> {
     for i in 0..boxes.len() {
         for j in i + 1..boxes.len() {
             if overlap(boxes[i], boxes[j]) {
-                out.push(format!("{tag}: flags overlap {:?} / {:?}", rt.flags[i].text, rt.flags[j].text));
+                out.push(format!(
+                    "{tag}: flags overlap {:?} / {:?}",
+                    rt.flags[i].text, rt.flags[j].text
+                ));
             }
         }
     }
@@ -155,19 +179,30 @@ fn violations(tag: &str, d: &rtl2sch::Diagram) -> Vec<String> {
             }
             for s in &n.segs {
                 if passes_through(b, s) {
-                    out.push(format!("{tag}: a wire of net {}:{} crosses flag {:?}", n.src, n.spin, f.text));
+                    out.push(format!(
+                        "{tag}: a wire of net {}:{} crosses flag {:?}",
+                        n.src, n.spin, f.text
+                    ));
                 }
             }
         }
         // (d) 図の外・レーンの帯の外
         if b.0 < 8.0 || b.2 > rt.width - 8.0 || b.1 < 0.0 || b.3 > rt.height {
-            out.push(format!("{tag}: flag {:?} {b:?} is outside the figure {}x{}", f.text, rt.width, rt.height));
+            out.push(format!(
+                "{tag}: flag {:?} {b:?} is outside the figure {}x{}",
+                f.text, rt.width, rt.height
+            ));
         }
         let cy = (b.1 + b.3) / 2.0;
-        if let Some(l) = (0..lay.lanes.len()).find(|&l| (lane_band(l).0..=lane_band(l).1).contains(&cy)) {
+        if let Some(l) =
+            (0..lay.lanes.len()).find(|&l| (lane_band(l).0..=lane_band(l).1).contains(&cy))
+        {
             let (top, bot) = lane_band(l);
             if b.1 < top - EPS || b.3 > bot + EPS {
-                out.push(format!("{tag}: flag {:?} leaves the band of lane {}", f.text, lay.lanes[l]));
+                out.push(format!(
+                    "{tag}: flag {:?} leaves the band of lane {}",
+                    f.text, lay.lanes[l]
+                ));
             }
         } else {
             out.push(format!("{tag}: flag {:?} is in no lane", f.text));
@@ -185,7 +220,10 @@ fn stub_violations(tag: &str, d: &rtl2sch::Diagram) -> Vec<String> {
             for i in (0..lay.geoms.len()).filter(|&i| lay.col_of[i].is_some()) {
                 let nb = (rt.x[i], rt.y[i], rt.x[i] + lay.geoms[i].w, rt.y[i] + lay.geoms[i].h);
                 if passes_through(nb, s) {
-                    out.push(format!("{tag}: the stub of flag {:?} passes through node {i}", f.text));
+                    out.push(format!(
+                        "{tag}: the stub of flag {:?} passes through node {i}",
+                        f.text
+                    ));
                 }
             }
         }
@@ -199,9 +237,13 @@ fn draw(labels: LabelMode, names: NameMode) -> DrawSettings {
 
 /// 全体・全レーン・全インスタンス・トップの論理の図を作って、違反を集める。
 fn check_all_views(n: &str, s: &Schematic, dr: &DrawSettings, tag: &str, bad: &mut Vec<String>) {
-    let mut views: Vec<(String, rtl2sch::Diagram)> = vec![(format!("{n} {tag} whole"), s.diagram_with(dr))];
+    let mut views: Vec<(String, rtl2sch::Diagram)> =
+        vec![(format!("{n} {tag} whole"), s.diagram_with(dr))];
     for l in s.lanes() {
-        views.push((format!("{n} {tag} lane {l}"), s.diagram_of_lanes(std::slice::from_ref(&l), dr).unwrap()));
+        views.push((
+            format!("{n} {tag} lane {l}"),
+            s.diagram_of_lanes(std::slice::from_ref(&l), dr).unwrap(),
+        ));
     }
     let inst: Vec<String> = s.instances().iter().map(|i| i.path.clone()).collect();
     let mut sels: Vec<Vec<String>> = vec![vec![".".to_string()]];
@@ -224,12 +266,23 @@ fn run(long: bool) {
         let s = schematic(n, t, long);
         for labels in [LabelMode::Auto, LabelMode::All] {
             for names in [NameMode::Short, NameMode::Full] {
-                check_all_views(n, &s, &draw(labels, names), &format!("{labels:?}/{names:?}"), &mut bad);
+                check_all_views(
+                    n,
+                    &s,
+                    &draw(labels, names),
+                    &format!("{labels:?}/{names:?}"),
+                    &mut bad,
+                );
             }
         }
     }
     bad.dedup();
-    assert!(bad.is_empty(), "{} violations, e.g.\n{}", bad.len(), bad.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} violations, e.g.\n{}",
+        bad.len(),
+        bad.iter().take(12).cloned().collect::<Vec<_>>().join("\n")
+    );
 }
 
 #[test]
@@ -256,7 +309,10 @@ fn the_long_names_input_has_wider_flags_and_bottom_pin_flags() {
         bottom += long.routing.flags.iter().filter(|f| f.bottom).count();
     }
     assert!(widest.1 > widest.0 + 100.0, "{widest:?}");
-    assert!(bottom > 0, "下向きのピンの旗が 1 つも無い入力では、下向きのピンの旗の幅を確かめられない");
+    assert!(
+        bottom > 0,
+        "下向きのピンの旗が 1 つも無い入力では、下向きのピンの旗の幅を確かめられない"
+    );
 }
 
 /// ポートの記号の幅が名前に合っていること：名前が短いときは下限（86）のまま、長いときは文字（半角 7px・全角 11px の見積もり）が
@@ -275,8 +331,14 @@ fn the_port_symbol_is_wide_enough_for_its_name() {
                 }
                 let g = &lay.geoms[i];
                 assert_eq!(g.symbol, Symbol::Port);
-                let text: f64 = node.name.chars().map(|c| if (c as u32) < 0x250 { 7.0 } else { 11.0 }).sum();
-                assert!(g.w >= text + 20.0, "{n} (long={long}) {}: w={} text={text}", node.name, g.w);
+                let text: f64 =
+                    node.name.chars().map(|c| if (c as u32) < 0x250 { 7.0 } else { 11.0 }).sum();
+                assert!(
+                    g.w >= text + 20.0,
+                    "{n} (long={long}) {}: w={} text={text}",
+                    node.name,
+                    g.w
+                );
                 assert_eq!(g.w, port_width(&node.name));
                 if g.w == PORT_WIDTH {
                     short_ports += 1;

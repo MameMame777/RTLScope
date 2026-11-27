@@ -9,7 +9,10 @@
 /// 成分は逆トポロジカル順：辺 `u → v` があって別の成分なら、`v` の成分が先に出る（petgraph の `tarjan_scc` と同じ向き）。
 /// 呼び出し側は「依存される側（辺の先）から先に処理したい」ときにこの順に頼る。
 /// 範囲外の頂点を指す辺は無視する（外から来るデータで panic しないため）。
-pub(crate) fn strongly_connected_components(n: usize, edges: impl IntoIterator<Item = (usize, usize)>) -> Vec<Vec<usize>> {
+pub(crate) fn strongly_connected_components(
+    n: usize,
+    edges: impl IntoIterator<Item = (usize, usize)>,
+) -> Vec<Vec<usize>> {
     // 辺を頂点ごとにまとめる（CSR）。辺の数が多くても 3 本の配列で済む
     let edges: Vec<(usize, usize)> = edges.into_iter().filter(|&(a, b)| a < n && b < n).collect();
     let mut start = vec![0usize; n + 1];

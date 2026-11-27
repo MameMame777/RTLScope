@@ -1,14 +1,23 @@
 use super::*;
 
 /// 所見の1行（エージェントが読む。画面の文と同じ言い方）
-pub(super) fn concern_text(c: &rtlscope_analyse::Concern, files: &rtlscope_ir::FileTable) -> String {
+pub(super) fn concern_text(
+    c: &rtlscope_analyse::Concern,
+    files: &rtlscope_ir::FileTable,
+) -> String {
     use rtlscope_analyse::Concern;
     match c {
         Concern::Unreachable { state } => format!("{state} にはリセット以外で入れない"),
         Concern::Terminal { state } => format!("{state} から出る遷移が無い"),
-        Concern::NoReturn { state, reset } => format!("{state} からリセットの状態 {reset} に戻る道が無い"),
+        Concern::NoReturn { state, reset } => {
+            format!("{state} からリセットの状態 {reset} に戻る道が無い")
+        }
         Concern::NeverTaken { from, to, guard, span } => {
-            let guard = if guard.is_empty() { String::new() } else { format!("（{}）", guard.join(" && ")) };
+            let guard = if guard.is_empty() {
+                String::new()
+            } else {
+                format!("（{}）", guard.join(" && "))
+            };
             format!("{from} → {to}{guard} を一度も通らなかった  {}", files.render(*span))
         }
         Concern::NeverEntered { state } => format!("{state} に一度も入らなかった"),

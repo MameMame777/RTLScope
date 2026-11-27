@@ -12,10 +12,17 @@ pub(super) fn moment_of(dump: &rtlscope_wave::Dump, text: &str) -> anyhow::Resul
     } else {
         (t, None)
     };
-    let value: f64 = number.trim().parse().map_err(|_| anyhow::anyhow!("時刻 {text} が読めない（120・120ns・1.5us の形）"))?;
+    let value: f64 = number
+        .trim()
+        .parse()
+        .map_err(|_| anyhow::anyhow!("時刻 {text} が読めない（120・120ns・1.5us の形）"))?;
     match scale {
         None => Ok(value as u64),
-        Some(k) => dump.ticks_of_ns(value * k).ok_or_else(|| anyhow::anyhow!("このダンプは timescale を書いていないので、{text} を刻みにできない（刻みで書く）")),
+        Some(k) => dump.ticks_of_ns(value * k).ok_or_else(|| {
+            anyhow::anyhow!(
+                "このダンプは timescale を書いていないので、{text} を刻みにできない（刻みで書く）"
+            )
+        }),
     }
 }
 
@@ -29,11 +36,14 @@ pub(super) fn run_timing(
     wavedrom: Option<PathBuf>,
     clock: Option<String>,
 ) -> anyhow::Result<ExitCode> {
-    let mut dump = rtlscope_wave::Dump::open(&wave).map_err(|e| anyhow::anyhow!("{}: {e}", wave.display()))?;
+    let mut dump =
+        rtlscope_wave::Dump::open(&wave).map_err(|e| anyhow::anyhow!("{}: {e}", wave.display()))?;
     let from = from.as_deref().map(|t| moment_of(&dump, t)).transpose()?.unwrap_or(0);
     let to = to.as_deref().map(|t| moment_of(&dump, t)).transpose()?.unwrap_or(dump.max_time());
-    let picks: Vec<rtlscope_timing::dump::Pick> = signals.iter().map(|s| rtlscope_timing::dump::Pick::new(s)).collect();
-    let chart = rtlscope_timing::dump::from_dump(&mut dump, &picks, from, to).map_err(|e| anyhow::anyhow!(e))?;
+    let picks: Vec<rtlscope_timing::dump::Pick> =
+        signals.iter().map(|s| rtlscope_timing::dump::Pick::new(s)).collect();
+    let chart = rtlscope_timing::dump::from_dump(&mut dump, &picks, from, to)
+        .map_err(|e| anyhow::anyhow!(e))?;
     write_out(out.as_deref(), &rtlscope_timing::svg::render(&chart))?;
     if let Some(path) = wavedrom {
         let description = rtlscope_timing::dump::to_wavedrom(&chart, clock.as_deref(), 64);
@@ -43,7 +53,10 @@ pub(super) fn run_timing(
 }
 
 /// `STAGE=SIGNAL` pairs, where the stage is a number and the signal is a name.
-pub(super) fn parse_stage_pairs(given: &[String], flag: &str) -> anyhow::Result<Vec<(usize, String)>> {
+pub(super) fn parse_stage_pairs(
+    given: &[String],
+    flag: &str,
+) -> anyhow::Result<Vec<(usize, String)>> {
     use rtlscope_wave::stages::StagePairError;
     rtlscope_wave::stages::parse_stage_pairs(given).map_err(|error| match error {
         StagePairError::NoEquals(entry) => {

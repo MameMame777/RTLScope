@@ -40,9 +40,15 @@ pub fn scrub_root(text: &str, root: &Path) -> String {
 pub fn rel_inside(root: &Path, file: &str) -> Option<String> {
     let file = file.replace('\\', "/");
     let file = file.strip_prefix("./").unwrap_or(&file);
-    let is_abs = Path::new(file).is_absolute() || file.starts_with('/') || file.as_bytes().get(1) == Some(&b':');
+    let is_abs = Path::new(file).is_absolute()
+        || file.starts_with('/')
+        || file.as_bytes().get(1) == Some(&b':');
     if !is_abs {
-        return if file.split('/').any(|c| c == "..") || file.is_empty() { None } else { Some(file.to_string()) };
+        return if file.split('/').any(|c| c == "..") || file.is_empty() {
+            None
+        } else {
+            Some(file.to_string())
+        };
     }
     let root_s = root.to_string_lossy().replace('\\', "/");
     let root_s = root_s.strip_prefix("//?/").unwrap_or(&root_s).trim_end_matches('/').to_string();
@@ -99,7 +105,9 @@ fn relativize_titles(svg: &str, root: &Path) -> String {
                     }
                 }
                 match (numbers.is_empty(), rel_inside(root, &unescape(file))) {
-                    (false, Some(r)) => out.push_str(&format!("{name}{SEP}{}:{}", escape(&r), numbers.join(":"))),
+                    (false, Some(r)) => {
+                        out.push_str(&format!("{name}{SEP}{}:{}", escape(&r), numbers.join(":")))
+                    }
                     _ => out.push_str(text),
                 }
             }
@@ -123,9 +131,9 @@ fn relativize_data_locs(svg: &str, root: &Path) -> String {
             break;
         };
         let value = &tail[..end];
-        let relative = value
-            .rsplit_once(':')
-            .and_then(|(file, line)| rel_inside(root, &unescape(file)).map(|r| format!("{}:{line}", escape(&r))));
+        let relative = value.rsplit_once(':').and_then(|(file, line)| {
+            rel_inside(root, &unescape(file)).map(|r| format!("{}:{line}", escape(&r)))
+        });
         out.push_str(relative.as_deref().unwrap_or(value));
         rest = &tail[end..];
     }

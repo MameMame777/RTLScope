@@ -23,11 +23,7 @@ pub fn num(v: f64) -> String {
     }
     let s = format!("{v:.1}");
     let s = s.strip_suffix(".0").unwrap_or(&s);
-    if s == "-0" {
-        "0".to_string()
-    } else {
-        s.to_string()
-    }
+    if s == "-0" { "0".to_string() } else { s.to_string() }
 }
 
 /// XML のエスケープ（`&` `<` `>` `"`）。
@@ -67,15 +63,7 @@ fn path_data(cmds: &[PathCmd]) -> String {
             PathCmd::QuadTo { cx, cy, x, y } => {
                 let _ = write!(d, "Q{},{} {},{}", num(cx), num(cy), num(x), num(y));
             }
-            PathCmd::ArcTo {
-                rx,
-                ry,
-                rotation,
-                large,
-                sweep,
-                x,
-                y,
-            } => {
+            PathCmd::ArcTo { rx, ry, rotation, large, sweep, x, y } => {
                 let _ = write!(
                     d,
                     "A{},{} {} {} {} {},{}",
@@ -104,12 +92,7 @@ fn style_attrs(s: &Style) -> String {
         None => a.push_str(" fill=\"none\""),
     }
     if let Some(c) = s.stroke {
-        let _ = write!(
-            a,
-            " stroke=\"{}\" stroke-width=\"{}\"",
-            color(c),
-            num(s.stroke_width)
-        );
+        let _ = write!(a, " stroke=\"{}\" stroke-width=\"{}\"", color(c), num(s.stroke_width));
         if s.cap == LineCap::Square {
             a.push_str(" stroke-linecap=\"square\"");
         }
@@ -143,12 +126,14 @@ fn what_attrs(w: &What) -> String {
             // 鍵は 1 つ目を `data-net`、2 つ目からを `data-net2`・`data-net3`… に書く（鍵の中の文字で区切らずに済む）
             let mut a = String::new();
             for (k, (src, pin)) in nets.iter().enumerate() {
-                let attr = if k == 0 { "data-net".to_string() } else { format!("data-net{}", k + 1) };
+                let attr =
+                    if k == 0 { "data-net".to_string() } else { format!("data-net{}", k + 1) };
                 a.push_str(&format!(" {attr}=\"{src}:{}\"", escape(pin)));
             }
             a.push_str(" data-flag=\"1\"");
             if let Some(bd) = boundary {
-                let peers: Vec<String> = bd.peers.iter().map(|p| format!("{}@{}", p.node, p.owner)).collect();
+                let peers: Vec<String> =
+                    bd.peers.iter().map(|p| format!("{}@{}", p.node, p.owner)).collect();
                 a.push_str(&format!(
                     " data-boundary=\"{}\" data-peers=\"{}\"",
                     if bd.input { "in" } else { "out" },
@@ -170,27 +155,13 @@ pub fn render(scene: &Scene) -> String {
         num(scene.height),
         escape(FONT_FAMILY)
     );
-    let _ = writeln!(
-        s,
-        "<rect width=\"100%\" height=\"100%\" fill=\"{}\"/>",
-        color(scene.background)
-    );
+    let _ =
+        writeln!(s, "<rect width=\"100%\" height=\"100%\" fill=\"{}\"/>", color(scene.background));
     for item in &scene.items {
         let w = what_attrs(&item.what);
         match &item.shape {
-            Shape::Rect {
-                x,
-                y,
-                w: rw,
-                h,
-                rx,
-                style,
-            } => {
-                let r = if *rx > 0.0 {
-                    format!(" rx=\"{}\"", num(*rx))
-                } else {
-                    String::new()
-                };
+            Shape::Rect { x, y, w: rw, h, rx, style } => {
+                let r = if *rx > 0.0 { format!(" rx=\"{}\"", num(*rx)) } else { String::new() };
                 let _ = writeln!(
                     s,
                     "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"{r}{}{w}/>",
@@ -214,17 +185,16 @@ pub fn render(scene: &Scene) -> String {
                         );
                     }
                     None => {
-                        let _ = writeln!(s, "<path d=\"{}\"{}{w}/>", path_data(cmds), style_attrs(style));
+                        let _ = writeln!(
+                            s,
+                            "<path d=\"{}\"{}{w}/>",
+                            path_data(cmds),
+                            style_attrs(style)
+                        );
                     }
                 }
             }
-            Shape::Line {
-                x1,
-                y1,
-                x2,
-                y2,
-                style,
-            } => {
+            Shape::Line { x1, y1, x2, y2, style } => {
                 let _ = writeln!(
                     s,
                     "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\"{}{w}/>",
@@ -245,15 +215,7 @@ pub fn render(scene: &Scene) -> String {
                     style_attrs(style)
                 );
             }
-            Shape::Text {
-                x,
-                y,
-                text,
-                anchor,
-                size,
-                bold,
-                color: c,
-            } => {
+            Shape::Text { x, y, text, anchor, size, bold, color: c } => {
                 let anchor = match anchor {
                     Anchor::Start => "",
                     Anchor::Middle => " text-anchor=\"middle\"",
@@ -265,7 +227,8 @@ pub fn render(scene: &Scene) -> String {
                 } else {
                     format!(" fill=\"{}\"", color(*c))
                 };
-                let tip = flag_title(&item.what).map_or(String::new(), |t| format!("<title>{}</title>", escape(t)));
+                let tip = flag_title(&item.what)
+                    .map_or(String::new(), |t| format!("<title>{}</title>", escape(t)));
                 let _ = writeln!(
                     s,
                     "<text x=\"{}\" y=\"{}\"{anchor} font-size=\"{}\"{bold}{fill}{w}>{tip}{}</text>",
@@ -284,7 +247,8 @@ pub fn render(scene: &Scene) -> String {
                         let _ = write!(body, "<tspan fill=\"{}\">{}</tspan>", color(*c), escape(t));
                     }
                 }
-                let fill = runs.first().map_or(String::new(), |(_, c)| format!(" fill=\"{}\"", color(*c)));
+                let fill =
+                    runs.first().map_or(String::new(), |(_, c)| format!(" fill=\"{}\"", color(*c)));
                 let _ = writeln!(
                     s,
                     "<text x=\"{}\" y=\"{}\" font-size=\"{}\"{fill}{w}>{body}</text>",
@@ -342,16 +306,8 @@ mod tests {
                     },
                 },
                 Item {
-                    what: What::Net {
-                        src: 3,
-                        pin: "Q<0>".to_string(),
-                    },
-                    shape: Shape::Circle {
-                        cx: 1.0,
-                        cy: 2.0,
-                        r: 3.2,
-                        style: Style::default(),
-                    },
+                    what: What::Net { src: 3, pin: "Q<0>".to_string() },
+                    shape: Shape::Circle { cx: 1.0, cy: 2.0, r: 3.2, style: Style::default() },
                 },
             ],
         };
