@@ -143,6 +143,9 @@ pub struct Settings {
     /// this there was no way to use any editor but the default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub editor: Option<String>,
+    /// Where the last design document was written, offered for the next.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub docs_dir: Option<String>,
 }
 
 impl Settings {
@@ -268,6 +271,7 @@ mod tests {
             sim_dir: Some("E:/msys/ucrt64/bin".into()),
             python: Some("E:/work/.venv-cocotb/bin/python.exe".into()),
             editor: Some("subl {file}:{line}".into()),
+            docs_dir: Some("E:/work/proj".into()),
         };
         liked.write_to(&settings).expect("makes the directory on the way");
         Layout { dock: Some(a_desk()), main_size: None }.write_to(&layout).expect("beside it");

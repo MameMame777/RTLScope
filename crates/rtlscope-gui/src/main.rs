@@ -19,6 +19,7 @@ mod fonts;
 mod layout;
 mod palette;
 mod samples;
+mod schem;
 mod session;
 mod source;
 mod states;
@@ -169,6 +170,9 @@ fn main() -> anyhow::Result<()> {
     // override what was asked for.
     if let Ok(tab) = std::env::var("RTLSCOPE_TAB") {
         app.show_tab(&tab);
+    }
+    if let Ok(name) = std::env::var("RTLSCOPE_SELECT") {
+        app.select_instance(&name);
     }
     if std::env::var("RTLSCOPE_DOMAINS").is_ok_and(|on| on != "0") {
         app.colour_by_domain(true);

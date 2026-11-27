@@ -195,6 +195,10 @@ struct Open {
     /// name the wrong files.
     stale: Option<Stale>,
 
+    /// Which read of the sources this is, so what is built from a design off
+    /// the UI thread — the schematic — can tell it is still the same one.
+    read_id: u64,
+
     /// Where every register sits in its pipeline, worked out the first time a
     /// diagram asks and kept for the rest.
     ///
@@ -1333,6 +1337,14 @@ pub struct RtlScopeApp {
     /// box is a choice.
     editor_pinned: bool,
     status: String,
+
+    /// The Schematic tab: the schematic built for the open design, if any.
+    schematic: crate::schem::SchematicPane,
+    /// A design document being written in the background, and where.
+    docs: Option<Receiver<(PathBuf, Result<rtlscope_docs::Written, String>)>>,
+    /// Where the last design document was written: the folder the next one is
+    /// offered, since a project's documents live in one place.
+    docs_dir: Option<PathBuf>,
 }
 
 impl RtlScopeApp {
@@ -1382,6 +1394,9 @@ impl RtlScopeApp {
             editor_pinned: editor.is_some(),
             editor_command: editor.unwrap_or_else(|| DEFAULT_EDITOR.to_string()),
             status: String::new(),
+            schematic: crate::schem::SchematicPane::default(),
+            docs: None,
+            docs_dir: None,
         }
     }
 
@@ -1552,6 +1567,7 @@ impl RtlScopeApp {
             cone: ConePane::default(),
             stale: None,
             stages: None,
+            read_id: next_read_id(),
         });
 
         // A recording that was already open — dropped on its own, or read
@@ -1977,6 +1993,7 @@ impl RtlScopeApp {
             cone: ConePane::default(),
             stale: None,
             stages: None,
+            read_id: next_read_id(),
         };
 
         // The two that need something built to be found again: a box exists
@@ -2365,6 +2382,23 @@ impl RtlScopeApp {
             Some(tab) => self.show(tab),
             None => self.status = format!("no such view: {name}"),
         }
+    }
+
+    /// Selects an instance's box in the diagram of the top, without a mouse.
+    ///
+    /// Undocumented, like RTLSCOPE_TAB: `RTLSCOPE_SELECT=u_dp` leaves the window
+    /// as a click on that box would, which is what the schematic narrows to.
+    pub fn select_instance(&mut self, name: &str) {
+        let Some(open) = self.open.as_mut() else { return };
+        let module = open.design.module(open.current());
+        let Some((at, inst)) = module.insts.iter().enumerate().find(|(_, inst)| inst.name == name)
+        else {
+            self.status = format!("no instance `{name}` here");
+            return;
+        };
+        let (label, span) = (inst.name.clone(), inst.span);
+        open.selected =
+            Some(Selected { node: BlockNode::Inst(rtlscope_ir::InstId(at as u32)), label, span });
     }
 
     /// Walks a provenance trail, without a mouse.
@@ -3134,6 +3168,7 @@ impl eframe::App for RtlScopeApp {
         self.collect_picked();
         self.take_palette(ui);
         self.collect_simulation(ui);
+        self.collect_design_document();
         self.watch_sources(ui);
         self.publish_session();
         self.take_dropped(ui);
@@ -3274,12 +3309,15 @@ impl RtlScopeApp {
                     // Next door to `view`, because the two questions are: what
                     // is there to know about this design, and where has the
                     // view that says it gone.
-                    let (tool, export) = self.tools_menu(ui);
+                    let (tool, export, document) = self.tools_menu(ui);
                     if let Some(tab) = tool {
                         show = Some(tab);
                     }
                     if export {
                         self.export_spec();
+                    }
+                    if document {
+                        self.write_design_document(ui.ctx());
                     }
                     if self.open.is_some() {
                         if ui
@@ -3365,10 +3403,11 @@ impl RtlScopeApp {
     /// was closed comes back with the reports.
     /// The menu of tools, and whether the reader asked to export the design as
     /// a specification.
-    fn tools_menu(&self, ui: &mut Ui) -> (Option<Tab>, bool) {
+    fn tools_menu(&self, ui: &mut Ui) -> (Option<Tab>, bool, bool) {
         let theme = Theme::of(ui);
         let mut asked: Option<Tab> = None;
         let mut export = false;
+        let mut document = false;
         ui.menu_button("tools", |ui| {
             // Wide enough for the sentences rather than for the names: a line
             // that wraps in the middle of what a tool is for defeats the point
@@ -3417,11 +3456,114 @@ impl RtlScopeApp {
                         .weak(),
                     );
                 });
+                ui.horizontal(|ui| {
+                    let busy = self.docs.is_some();
+                    let button = egui::Button::new("design document…");
+                    if ui.add_enabled(!busy, button).clicked() {
+                        document = true;
+                        ui.close();
+                    }
+                    ui.label(
+                        RichText::new(
+                            "The specification and, linked to it, a design document of one \
+                             HTML page: a chapter per function with its schematic. Needs Yosys.",
+                        )
+                        .small()
+                        .weak(),
+                    );
+                });
             }
         })
         .response
         .on_hover_text("What there is to know about a design, and which view says it.");
-        (asked, export)
+        (asked, export, document)
+    }
+
+    /// What a schematic or a design document is built from: the design as the
+    /// window read it, and where Yosys is.
+    fn schematic_job(&self, open: &Open) -> crate::schem::Job {
+        crate::schem::Job {
+            paths: open.source_paths.clone(),
+            options: self.options.clone(),
+            top: Some(open.design.top_module().base_name.clone()),
+            tools: rtlscope_docs::Tools::from_dir(filled_in(&self.sim_dir).as_deref()),
+        }
+    }
+
+    /// The schematic of the open design, narrowed to what the block diagram is
+    /// pointing at.
+    fn schematic_tab(&mut self, ui: &mut Ui) {
+        let Some(open) = self.open.as_ref() else {
+            views::empty_state(
+                ui,
+                "no design open",
+                "Drop sources on the window, or open some from the toolbar.",
+            );
+            return;
+        };
+        let picks = schematic_picks(open);
+        let job = self.schematic_job(open);
+        let read_id = open.read_id;
+        self.schematic.ui(ui, read_id, move || job, picks);
+    }
+
+    /// Asks where, then writes the specification and the design document there
+    /// on another thread.
+    fn write_design_document(&mut self, ctx: &egui::Context) {
+        let Some(open) = self.open.as_ref() else { return };
+        let mut dialog = rfd::FileDialog::new()
+            .set_title("Where to write the design document (the project folder: docs/ goes in it)");
+        let start = self.docs_dir.clone().or_else(|| {
+            Some(crate::schem::common_folder(&open.sources_read))
+                .filter(|p| !p.as_os_str().is_empty())
+        });
+        if let Some(dir) = start {
+            dialog = dialog.set_directory(dir);
+        }
+        let Some(root) = dialog.pick_folder() else { return };
+        self.docs_dir = Some(root.clone());
+        self.save_settings();
+
+        let doc = crate::schem::DocJob {
+            job: self.schematic_job(open),
+            root: root.clone(),
+            dump: self.wave.as_ref().map(|wave| wave.path.clone()),
+            built: self.schematic.ready(open.read_id),
+        };
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let written = crate::schem::write_docs(&doc);
+            // The window may have been closed; nobody left to tell is fine.
+            let _ = sender.send((doc.root, written));
+            ctx.request_repaint();
+        });
+        self.docs = Some(receiver);
+        self.status = format!("writing the design document under {}…", root.display());
+    }
+
+    /// Says how the design document came out, and opens it when it did.
+    fn collect_design_document(&mut self) {
+        let Some(receiver) = self.docs.as_ref() else { return };
+        let (root, written) = match receiver.try_recv() {
+            Ok(done) => done,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {
+                self.docs = None;
+                self.status = "writing the design document stopped without an answer".to_string();
+                return;
+            }
+        };
+        self.docs = None;
+        self.status = match written {
+            Ok(written) => {
+                if written.output.is_some() {
+                    crate::schem::open_in_system(&root.join(&written.places.html));
+                }
+                crate::schem::said(&written, &root)
+            }
+            Err(why) => format!("could not write the design document: {why}"),
+        };
     }
 
     /// Asks where, and writes the open design's specification there.
@@ -3834,6 +3976,7 @@ impl RtlScopeApp {
         // and then reported as though it was never typed.
         self.sim_dir = saved.sim_dir.unwrap_or_default();
         self.python = saved.python.unwrap_or_default();
+        self.docs_dir = saved.docs_dir.map(PathBuf::from);
         if !self.editor_pinned
             && let Some(editor) = saved.editor
         {
@@ -3855,6 +3998,7 @@ impl RtlScopeApp {
             // old way", and a `""` in the file would be a path to nowhere.
             sim_dir: filled_in(&self.sim_dir).map(|path| path.display().to_string()),
             python: filled_in(&self.python).map(|path| path.display().to_string()),
+            docs_dir: self.docs_dir.as_ref().map(|path| path.display().to_string()),
             // A `--editor` given for this run must not overwrite the choice
             // the file holds, so while one is pinned the file keeps its own.
             editor: match self.editor_pinned {
@@ -4268,6 +4412,10 @@ impl RtlScopeApp {
             self.diagram_tab(ui);
             return;
         }
+        if tab == Tab::Schematic {
+            self.schematic_tab(ui);
+            return;
+        }
         if tab == Tab::Wave {
             self.wave_tab(ui);
             return;
@@ -4484,7 +4632,7 @@ impl RtlScopeApp {
                         files,
                     )
                 }
-                Tab::Hierarchy | Tab::Diagram | Tab::Wave => None,
+                Tab::Hierarchy | Tab::Diagram | Tab::Schematic | Tab::Wave => None,
                 Tab::Source | Tab::Trace | Tab::Stim => None,
             }
         };
@@ -5637,6 +5785,34 @@ impl TabViewer for Viewer<'_> {
             style.tab_body.bg_fill = self.theme.canvas_bg;
             style
         })
+    }
+}
+
+/// Where read ids come from: one per read, never reused.
+fn next_read_id() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The instances the schematic narrows to: the box selected in the block
+/// diagram when it is an instance, or else the instance the diagram has been
+/// entered into. Nothing, at the top with nothing selected, is the whole design.
+fn schematic_picks(open: &Open) -> Vec<String> {
+    let here = tree::instance_path(&open.path);
+    let selected = open.selected.as_ref().and_then(|selected| match selected.node {
+        BlockNode::Inst(id) => open
+            .design
+            .module(open.current())
+            .insts
+            .get(id.0 as usize)
+            .map(|inst| inst.name.clone()),
+        _ => None,
+    });
+    match (selected, here.is_empty()) {
+        (Some(name), true) => vec![name],
+        (Some(name), false) => vec![format!("{here}.{name}")],
+        (None, false) => vec![here],
+        (None, true) => Vec::new(),
     }
 }
 

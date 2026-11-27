@@ -35,6 +35,9 @@ pub(crate) enum Tab {
     Hierarchy,
     /// The block diagram, which used to be the fixed centre.
     Diagram,
+    /// The schematic rtl2sch draws from a Yosys netlist: what is inside the
+    /// blocks the diagram shows.
+    Schematic,
     Source,
     Wave,
     Diagnostics,
@@ -53,9 +56,10 @@ pub(crate) enum Tab {
 impl Tab {
     /// Every view, in the order the `view` menu lists them: where you are, what
     /// you are looking at, then the reports about it.
-    pub(crate) const ALL: [Tab; 12] = [
+    pub(crate) const ALL: [Tab; 13] = [
         Tab::Hierarchy,
         Tab::Diagram,
+        Tab::Schematic,
         Tab::Source,
         Tab::Wave,
         Tab::Diagnostics,
@@ -112,6 +116,7 @@ impl Tab {
         match self {
             Tab::Hierarchy => "Hierarchy",
             Tab::Diagram => "Diagram",
+            Tab::Schematic => "Schematic",
             Tab::Source => "Source",
             Tab::Wave => "Wave",
             Tab::Diagnostics => "Diagnostics",
@@ -175,7 +180,11 @@ pub(crate) fn default_layout() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Hierarchy]);
     let tree = dock.main_surface_mut();
     let [top, bottom] = tree.split_below(NodeIndex::root(), DIAGRAM_SHARE, Tab::REPORTS.to_vec());
-    let [_hierarchy, _diagram] = tree.split_right(top, HIERARCHY_SHARE, vec![Tab::Diagram]);
+    // The schematic behind the diagram: the same design one level further in,
+    // and a pane of its own would take room from the picture most read first.
+    let [_hierarchy, diagram] =
+        tree.split_right(top, HIERARCHY_SHARE, vec![Tab::Diagram, Tab::Schematic]);
+    let _ = tree.set_active_tab(diagram, TabIndex(0));
     let [reports, _source] = tree.split_right(bottom, REPORTS_SHARE, vec![Tab::Source]);
     // The reports, so the first thing that draws is what the diagnostics say —
     // the view this window opened on before it had a dock.
@@ -247,6 +256,11 @@ fn place(dock: &mut DockState<Tab>, tab: Tab) -> TabPath {
         },
         // Likewise above: the fraction is the diagram's own.
         Tab::Diagram => split(dock, NodePath::MAIN_ROOT, Split::Above, DIAGRAM_SHARE, tab),
+        // Beside the diagram, which is what it is the inside of.
+        Tab::Schematic => match dock.find_tab(&Tab::Diagram) {
+            Some(at) => append(dock, at.node_path(), tab),
+            None => split(dock, NodePath::MAIN_ROOT, Split::Above, DIAGRAM_SHARE, tab),
+        },
         _ => match reports(dock) {
             Some(home) => append(dock, home, tab),
             // No reports left anywhere: under the diagram is where they were.
@@ -556,6 +570,30 @@ mod tests {
         let hierarchy = dock.find_tab(&Tab::Hierarchy).expect("on the desk");
         let diagram = dock.find_tab(&Tab::Diagram).expect("likewise");
         assert_ne!(hierarchy.node, diagram.node, "the tree is beside the diagram");
+    }
+
+    /// The schematic sits behind the diagram, of which it is the inside; and a
+    /// desk saved before there was one opens as it was, with the schematic
+    /// coming back beside the diagram the first time it is asked for.
+    #[test]
+    fn the_schematic_lives_behind_the_diagram_even_on_a_desk_saved_before_it() {
+        let dock = default_layout();
+        let diagram = dock.find_tab(&Tab::Diagram).expect("on the desk");
+        let schematic = dock.find_tab(&Tab::Schematic).expect("likewise");
+        assert_eq!(schematic.node, diagram.node, "in the diagram's group");
+        assert!(is_visible(&dock, Tab::Diagram), "behind the diagram, not in front of it");
+
+        let mut older = DockState::new(vec!["Hierarchy".to_string()]);
+        let tree = older.main_surface_mut();
+        let [_, diagram] = tree.split_right(NodeIndex::root(), 0.2, vec!["Diagram".to_string()]);
+        tree.split_below(diagram, 0.6, vec!["Diagnostics".to_string()]);
+        let mut dock = from_saved(written(older)).expect("a file from before still opens");
+        assert!(!has(&dock, Tab::Schematic), "nothing was invented on the way in");
+        show(&mut dock, Tab::Schematic);
+        let diagram = dock.find_tab(&Tab::Diagram).expect("still there");
+        let schematic = dock.find_tab(&Tab::Schematic).expect("now on the desk");
+        assert_eq!(schematic.node, diagram.node, "and it came back beside the diagram");
+        assert!(is_visible(&dock, Tab::Schematic));
     }
 
     /// A dump arriving puts the waveform where the other reading is done.

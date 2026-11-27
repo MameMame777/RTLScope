@@ -30,6 +30,8 @@ serde.workspace = true
 serde_json.workspace = true
 rfd.workspace = true
 rtlscope-spec.workspace = true
+rtlscope-docs.workspace = true
+rtl2sch.workspace = true
 
 [dev-dependencies]
 rtlscope-fixtures.workspace = true
