@@ -1,0 +1,35 @@
+fsm	$fsm$\st$32	st
+state	0	A	00
+state	1	C	10
+state	2	B	01
+reset	0
+input	0	srst_n
+input	1	go
+inlabel	I0	srst_n
+inlabel	I1	go
+inlabel	ARST	CLR
+output	O0	busy
+trans	0	-0	0	0
+trans	0	01	0	0
+trans	0	11	2	0
+trans	1	--	0	1
+trans	2	-0	0	1
+trans	2	-1	1	1
+dot
+digraph fsm {
+rankdir=LR; bgcolor="white";
+node [shape=circle, fontname="Helvetica", fontsize=12, width=0.9, fixedsize=true];
+edge [fontname="Helvetica", fontsize=10];
+label="st"; labelloc=t; fontname="Helvetica"; fontsize=14;
+rst [shape=point, width=0.12];
+S0 [label="A\n00", shape=doublecircle];
+S1 [label="C\n10"];
+S2 [label="B\n01"];
+rst -> S0 [label="reset"];
+S0 -> S0 [label="!srst_n |\nsrst_n & !go", color="#999999", fontcolor="#777777"];
+S0 -> S2 [label="srst_n & go", penwidth=1.6];
+S1 -> S0 [label="1", penwidth=1.6];
+S2 -> S0 [label="!srst_n", penwidth=1.6];
+S2 -> S1 [label="srst_n", penwidth=1.6];
+}
+enddot

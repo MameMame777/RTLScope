@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"tb-init\", \"no_such_module\", \"adder.sv\", \"--out-dir\", \"never_written\"])"
+---
+exit: 2
+--- stdout ---
+--- stderr ---
+error: no module `no_such_module` in the design; have ["adder"]

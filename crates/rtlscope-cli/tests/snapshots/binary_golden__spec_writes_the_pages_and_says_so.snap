@@ -1,0 +1,10 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "format!(\"{shown}pages: {pages:?}\\n\")"
+---
+exit: 0
+--- stdout ---
+wrote 5 page(s) and 4 diagram(s) to <out>
+  start at <out>/index.md
+--- stderr ---
+pages: ["diagrams", "index.md", "modules"]

@@ -1,0 +1,160 @@
+size	1172	551
+stages	4	5	10
+col	0	0	in	0	130	86
+col	1	1	ff	0	262	110
+col	2	2	comb	1	410	34
+col	3	2	ff	0	474	64
+col	4	3	comb	2	576	38
+col	5	3	comb	1	668	38
+col	6	3	ff	0	744	64
+col	7	4	comb	1	854	34
+col	8	4	ff	0	926	64
+col	9	5	out	0	1036	86
+lane	0	u_a	80	69	0
+lane	1	u_b	211	66	0
+lane	2	top	339	126	3
+node	in:srst_n	0	top	port	130	417	86	22	0
+pin	in:srst_n	Y	86	11	out
+node	in:i	0	top	port	130	365	86	22	0
+pin	in:i	Y	86	11	out
+node	in:go	0	top	port	130	469	86	22	0
+pin	in:go	Y	86	11	out
+node	out:o	9	top	port	1036	392	86	22	0
+pin	out:o	A	0	11	in
+node	out:o2	9	u_b	port	1036	254	86	22	0
+pin	out:o2	A	0	11	in
+node	out:busy	9	top	port	1036	444	86	22	0
+pin	out:busy	A	0	11	in
+node	$add$cases/c2.sv:16$9	7	top	arith	854	386	34	34	0
+pin	$add$cases/c2.sv:16$9	A	0	8	in
+pin	$add$cases/c2.sv:16$9	B	0	26	in
+pin	$add$cases/c2.sv:16$9	Y	34	17	out
+node	$and$cases/c2.sv:15$5	4	top	and	576	365	38	40	0
+pin	$and$cases/c2.sv:15$5	A	0	11	in
+pin	$and$cases/c2.sv:15$5	B	0	29	in
+pin	$and$cases/c2.sv:15$5	Y	38	20	out
+node	$auto$opt_expr.cc:702:replace_const_cells$28	4	top	not	576	435	30	24	0
+pin	$auto$opt_expr.cc:702:replace_const_cells$28	A	0	12	in
+pin	$auto$opt_expr.cc:702:replace_const_cells$28	Y	30	12	out
+node	$flatten\u_a.$add$cases/c2.sv:5$2	2	u_a	arith	410	120	34	34	0
+pin	$flatten\u_a.$add$cases/c2.sv:5$2	A	0	17	in
+pin	$flatten\u_a.$add$cases/c2.sv:5$2	Y	34	17	out
+node	$flatten\u_a.$procdff$26	1	u_a	ff	262	120	64	52	14
+pin	$flatten\u_a.$procdff$26	D	0	14	in
+pin	$flatten\u_a.$procdff$26	Q	64	14	out
+node	$flatten\u_a.$procdff$27	3	u_a	ff	474	123	64	52	14
+pin	$flatten\u_a.$procdff$27	D	0	14	in
+pin	$flatten\u_a.$procdff$27	Q	64	14	out
+node	$flatten\u_b.$add$cases/c2.sv:5$2	7	u_b	arith	854	248	34	34	0
+pin	$flatten\u_b.$add$cases/c2.sv:5$2	A	0	17	in
+pin	$flatten\u_b.$add$cases/c2.sv:5$2	Y	34	17	out
+node	$flatten\u_b.$procdff$26	6	u_b	ff	744	251	64	52	14
+pin	$flatten\u_b.$procdff$26	D	0	14	in
+pin	$flatten\u_b.$procdff$26	Q	64	14	out
+node	$flatten\u_b.$procdff$27	8	u_b	ff	926	251	64	52	14
+pin	$flatten\u_b.$procdff$27	D	0	14	in
+pin	$flatten\u_b.$procdff$27	Q	64	14	out
+node	$fsm$\st$32	1	top	fsm	262	398	110	88	14
+pin	$fsm$\st$32	I0	0	30	in
+pin	$fsm$\st$32	I1	0	48	in
+pin	$fsm$\st$32	ARST	0	66	in
+pin	$fsm$\st$32	O0	110	30	out
+node	$or$cases/c2.sv:15$7	5	top	or	668	374	38	40	0
+pin	$or$cases/c2.sv:15$7	A	0	11	in
+pin	$or$cases/c2.sv:15$7	B	0	29	in
+pin	$or$cases/c2.sv:15$7	Y	38	20	out
+node	$procdff$24	6	top	ff	744	380	64	52	14
+pin	$procdff$24	D	0	14	in
+pin	$procdff$24	Q	64	14	out
+node	$procdff$25	8	top	ff	926	389	64	52	14
+pin	$procdff$25	D	0	14	in
+pin	$procdff$25	Q	64	14	out
+node	$xor$cases/c2.sv:12$3	5	u_b	xor	668	245	38	40	0
+pin	$xor$cases/c2.sv:12$3	A	0	11	in
+pin	$xor$cases/c2.sv:12$3	B	0	29	in
+pin	$xor$cases/c2.sv:12$3	Y	38	20	out
+net	$add$cases/c2.sv:16$9	Y	8
+seg	888	403	907	403
+seg	907	403	926	403
+net	$and$cases/c2.sv:15$5	Y	8
+seg	614	385	641	385
+seg	641	385	641	513
+seg	641	513	827	513
+seg	827	513	827	412
+seg	827	412	854	412
+seg	614	385	641	385
+seg	641	385	668	385
+junction	641	385
+net	$auto$opt_expr.cc:702:replace_const_cells$28	Y	4
+seg	606	447	649	447
+seg	649	447	649	403
+seg	649	403	668	403
+net	$flatten\u_a.$add$cases/c2.sv:5$2	Y	8
+seg	444	137	455	137
+seg	455	137	474	137
+net	$flatten\u_a.$procdff$26	Q	8
+seg	326	134	383	134
+seg	383	134	383	137
+seg	383	137	410	137
+net	$flatten\u_a.$procdff$27	Q	8
+seg	538	137	549	137
+seg	549	137	549	394
+seg	549	394	576	394
+seg	538	137	549	137
+seg	549	137	549	447
+seg	549	447	576	447
+seg	538	137	625	137
+seg	625	137	625	403
+seg	625	403	668	403
+seg	538	137	625	137
+seg	625	137	625	256
+seg	625	256	668	256
+junction	549	137
+junction	549	394
+junction	625	256
+net	$flatten\u_b.$add$cases/c2.sv:5$2	Y	8
+seg	888	265	899	265
+seg	899	265	926	265
+net	$flatten\u_b.$procdff$26	Q	8
+seg	808	265	819	265
+seg	819	265	854	265
+net	$flatten\u_b.$procdff$27	Q	8
+seg	990	265	1001	265
+seg	1001	265	1036	265
+net	$fsm$\st$32	O0	1
+seg	372	428	391	428
+seg	391	428	391	505
+seg	391	505	1017	505
+seg	1017	505	1017	455
+seg	1017	455	1036	455
+net	$or$cases/c2.sv:15$7	Y	8
+seg	706	394	725	394
+seg	725	394	744	394
+net	$procdff$24	Q	8
+seg	808	394	835	394
+seg	835	394	854	394
+net	$procdff$25	Q	8
+seg	990	403	1009	403
+seg	1009	403	1036	403
+net	$xor$cases/c2.sv:12$3	Y	8
+seg	706	265	717	265
+seg	717	265	744	265
+net	in:go	Y	1
+seg	216	480	243	480
+seg	243	480	243	446
+seg	243	446	262	446
+net	in:i	Y	8
+seg	216	376	557	376
+seg	557	376	576	376
+seg	216	376	227	376
+seg	227	376	227	134
+seg	227	134	262	134
+seg	216	376	227	376
+seg	227	376	227	521
+seg	227	521	633	521
+seg	633	521	633	274
+seg	633	274	668	274
+junction	227	376
+net	in:srst_n	Y	1
+seg	216	428	235	428
+seg	235	428	262	428

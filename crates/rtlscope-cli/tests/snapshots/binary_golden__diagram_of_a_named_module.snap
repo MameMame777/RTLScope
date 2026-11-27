@@ -1,0 +1,55 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"diagram\", \"hier.sv\", \"--top\", \"hier_top\", \"--module\", \"hier_ctrl\"])"
+---
+exit: 0
+--- stdout ---
+<svg xmlns="http://www.w3.org/2000/svg" width="584" height="278" viewBox="0 0 584 278" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
+<title>hier_ctrl</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<g fill="none" stroke-width="1.2">
+<polyline points="134,227 157,227 157,95 244,95" stroke="#2b4e6e"><title>start — <fixtures>/hier.sv:50:18</title></polyline>
+<text x="200.5" y="92" fill="#54626f" font-size="9" text-anchor="middle">start</text>
+<polyline points="354,51 464,51" stroke="#2b4e6e"><title>busy — <fixtures>/hier.sv:51:18</title></polyline>
+<text x="409" y="48" fill="#54626f" font-size="9" text-anchor="middle">busy</text>
+</g>
+<g>
+<polygon points="62,51 38,24 110,24 134,51 110,78 38,78" fill="#f1f4f6" stroke="#8797a5"/>
+<title>clk — <fixtures>/hier.sv:48:18</title>
+<text x="86" y="55" text-anchor="middle" font-weight="600" fill="#14181d">clk</text>
+<circle cx="134" cy="51" r="2" fill="#8797a5"/>
+</g>
+<g>
+<polygon points="48,139 24,112 110,112 134,139 110,166 24,166" fill="#f1f4f6" stroke="#8797a5"/>
+<title>rst_n — <fixtures>/hier.sv:49:18</title>
+<text x="79" y="143" text-anchor="middle" font-weight="600" fill="#14181d">rst_n</text>
+<circle cx="134" cy="139" r="2" fill="#8797a5"/>
+</g>
+<g>
+<polygon points="48,227 24,200 110,200 134,227 110,254 24,254" fill="#f1f4f6" stroke="#8797a5"/>
+<title>start — <fixtures>/hier.sv:50:18</title>
+<text x="79" y="231" text-anchor="middle" font-weight="600" fill="#14181d">start</text>
+<circle cx="134" cy="227" r="2" fill="#8797a5"/>
+</g>
+<g>
+<rect x="244" y="24" width="110" height="98" rx="3" fill="#ffffff" stroke="#8797a5"/>
+<title>flop + reset — <fixtures>/hier.sv:54:5</title>
+<text x="299" y="36" text-anchor="middle" font-weight="600" fill="#14181d">flop + reset</text>
+<circle cx="244" cy="51" r="2" fill="#8797a5"/>
+<text x="248" y="54" text-anchor="start" font-size="9" fill="#54626f">clk</text>
+<circle cx="244" cy="73" r="2" fill="#8797a5"/>
+<text x="248" y="76" text-anchor="start" font-size="9" fill="#54626f">rst_n</text>
+<circle cx="244" cy="95" r="2" fill="#8797a5"/>
+<text x="248" y="98" text-anchor="start" font-size="9" fill="#54626f">start</text>
+<circle cx="354" cy="51" r="2" fill="#8797a5"/>
+<text x="350" y="54" text-anchor="end" font-size="9" fill="#54626f">busy</text>
+</g>
+<g>
+<polygon points="464,24 536,24 560,51 536,78 464,78" fill="#f1f4f6" stroke="#8797a5"/>
+<title>busy — <fixtures>/hier.sv:51:18</title>
+<text x="500" y="55" text-anchor="middle" font-weight="600" fill="#14181d">busy</text>
+<circle cx="464" cy="51" r="2" fill="#8797a5"/>
+</g>
+</svg>
+
+--- stderr ---

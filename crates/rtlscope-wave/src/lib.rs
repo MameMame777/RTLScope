@@ -21,6 +21,7 @@ pub mod flow;
 pub mod latency;
 pub mod matching;
 pub mod stages;
+pub mod state_machine;
 
 pub use bind::{Suggestion, suggest};
 pub use compare::{Comparison, Divergence, compare};

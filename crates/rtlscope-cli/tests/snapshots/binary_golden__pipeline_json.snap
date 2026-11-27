@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"pipeline\", \"pipeline3.sv\", \"--json\"])"
+---
+exit: 0
+--- stdout ---
+{"domains":[{"clock":"clk","depth":3,"stages":[{"index":0,"registers":["data_d1","valid_d1"]},{"index":1,"registers":["data_d2","valid_d2"]},{"index":2,"registers":["data_d3","valid_d3"]}]}],"registers":6}
+--- stderr ---

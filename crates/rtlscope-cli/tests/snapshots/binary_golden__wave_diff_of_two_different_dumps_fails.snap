@@ -1,0 +1,31 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"wave-diff\", \"waves/fsm.vcd\", \"waves/pipeline3.vcd\"])"
+---
+exit: 1
+--- stdout ---
+2 of 2 shared signal(s) differ; the first at tick 10
+
+only in fsm.vcd (5)
+  tb.dut.busy
+  tb.dut.done
+  tb.dut.next_state
+  tb.dut.start
+  tb.dut.state
+
+only in pipeline3.vcd (10)
+  tb.dut.data_d1
+  tb.dut.data_d2
+  tb.dut.data_d3
+  tb.dut.in_data
+  tb.dut.in_valid
+  tb.dut.out_data
+  tb.dut.out_valid
+  tb.dut.valid_d1
+  tb.dut.valid_d2
+  tb.dut.valid_d3
+
+differing (2)
+  tb.dut.rst_n  at         10  0 vs 1
+  tb.dut.clk    at         15  1 vs 0
+--- stderr ---

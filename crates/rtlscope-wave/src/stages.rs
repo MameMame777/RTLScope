@@ -18,7 +18,7 @@
 //! the dump rather than assumed: a register's value during cycle *n* is what it
 //! settled on at edge *n*, which is exactly what [`sample`] returns.
 
-use rtlscope_analyse::pipeline::{DomainDepth, Stage};
+use rtlscope_analyse::pipeline::{DomainDepth, PipelineReport, Stage};
 use serde::Serialize;
 
 use crate::dump::{Dump, WaveError, WaveValue, WaveVar};
@@ -73,6 +73,54 @@ impl Cycles {
     pub fn cycle_at(&self, time: u64) -> Option<usize> {
         self.edges.partition_point(|edge| *edge <= time).checked_sub(1)
     }
+}
+
+/// Which clock domain to lay out.
+///
+/// A named clock is matched whole or by its last dotted part. Without a name
+/// the domains come deepest first, so the one chosen is the deepest that the
+/// dump actually recorded. When none fits, the clocks the design does have
+/// come back, for the caller to say.
+pub fn pick_domain<'a>(
+    report: &'a PipelineReport,
+    matches: &MatchReport,
+    clock: Option<&str>,
+) -> Result<&'a DomainDepth, Vec<&'a str>> {
+    let chosen = match clock {
+        Some(name) => report
+            .domains
+            .iter()
+            .find(|d| d.clock == name || d.clock.rsplit('.').next() == Some(name)),
+        None => report.domains.iter().find(|d| matches.by_ir_name(&d.clock).is_some()),
+    };
+    chosen.ok_or_else(|| report.domains.iter().map(|d| d.clock.as_str()).collect())
+}
+
+/// Why a `stage=signal` binding could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StagePairError {
+    /// There was no `=`; the whole entry.
+    NoEquals(String),
+    /// The left of the `=` is not a stage number; the entry and its left side.
+    NotAStage { entry: String, stage: String },
+}
+
+/// `stage=signal` bindings, as `--valid` and `--value` and their MCP
+/// counterparts give them.
+pub fn parse_stage_pairs(given: &[String]) -> Result<Vec<(usize, String)>, StagePairError> {
+    given
+        .iter()
+        .map(|entry| {
+            let Some((stage, signal)) = entry.split_once('=') else {
+                return Err(StagePairError::NoEquals(entry.clone()));
+            };
+            let number: usize = stage.trim().parse().map_err(|_| StagePairError::NotAStage {
+                entry: entry.clone(),
+                stage: stage.to_string(),
+            })?;
+            Ok((number, signal.to_string()))
+        })
+        .collect()
 }
 
 /// Finds a domain's clock in the dump and reads its rising edges.

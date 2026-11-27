@@ -1,0 +1,131 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"fsm\", \"fsm.sv\", \"--json\", \"--pretty\"])"
+---
+exit: 0
+--- stdout ---
+[
+  {
+    "actions": [
+      {
+        "blocking": true,
+        "span": {
+          "col": 12,
+          "file": 0,
+          "len": 4,
+          "line": 35
+        },
+        "state": "S_RUN",
+        "target": "busy",
+        "value": "1"
+      },
+      {
+        "blocking": true,
+        "span": {
+          "col": 12,
+          "file": 0,
+          "len": 4,
+          "line": 35
+        },
+        "state": "S_WAIT",
+        "target": "busy",
+        "value": "1"
+      }
+    ],
+    "clock": "clk",
+    "concerns": [],
+    "module": 0,
+    "module_name": "fsm",
+    "next_name": "next_state",
+    "reset_state": "S_IDLE",
+    "span": {
+      "col": 5,
+      "file": 0,
+      "len": 9,
+      "line": 18
+    },
+    "state": 5,
+    "state_name": "state",
+    "states": [
+      {
+        "name": "S_IDLE",
+        "span": {
+          "col": 22,
+          "file": 0,
+          "len": 2,
+          "line": 28
+        },
+        "value": 0
+      },
+      {
+        "name": "S_RUN",
+        "span": {
+          "col": 33,
+          "file": 0,
+          "len": 10,
+          "line": 28
+        },
+        "value": 1
+      },
+      {
+        "name": "S_WAIT",
+        "span": {
+          "col": 22,
+          "file": 0,
+          "len": 10,
+          "line": 29
+        },
+        "value": 2
+      }
+    ],
+    "transitions": [
+      {
+        "from": "S_IDLE",
+        "guard": [
+          "start"
+        ],
+        "span": {
+          "col": 33,
+          "file": 0,
+          "len": 10,
+          "line": 28
+        },
+        "to": "S_RUN"
+      },
+      {
+        "from": "S_RUN",
+        "span": {
+          "col": 22,
+          "file": 0,
+          "len": 10,
+          "line": 29
+        },
+        "to": "S_WAIT"
+      },
+      {
+        "from": "S_WAIT",
+        "guard": [
+          "done"
+        ],
+        "span": {
+          "col": 33,
+          "file": 0,
+          "len": 10,
+          "line": 30
+        },
+        "to": "S_IDLE"
+      },
+      {
+        "from": "(any other)",
+        "span": {
+          "col": 22,
+          "file": 0,
+          "len": 10,
+          "line": 31
+        },
+        "to": "S_IDLE"
+      }
+    ]
+  }
+]
+--- stderr ---

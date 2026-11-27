@@ -1,0 +1,94 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(&\n[\"wave-info\", \"waves/pipeline3.vcd\", \"pipeline3.sv\", \"--json\", \"--pretty\"])"
+---
+exit: 0
+--- stdout ---
+{
+  "buses": [],
+  "matching": {
+    "matched": [
+      {
+        "dump_path": "tb.dut.clk",
+        "ir_name": "clk",
+        "signal": 0,
+        "width": 1
+      },
+      {
+        "dump_path": "tb.dut.data_d1",
+        "ir_name": "data_d1",
+        "signal": 9,
+        "width": 16
+      },
+      {
+        "dump_path": "tb.dut.data_d2",
+        "ir_name": "data_d2",
+        "signal": 10,
+        "width": 16
+      },
+      {
+        "dump_path": "tb.dut.data_d3",
+        "ir_name": "data_d3",
+        "signal": 11,
+        "width": 16
+      },
+      {
+        "dump_path": "tb.dut.in_data",
+        "ir_name": "in_data",
+        "signal": 3,
+        "width": 16
+      },
+      {
+        "dump_path": "tb.dut.in_valid",
+        "ir_name": "in_valid",
+        "signal": 2,
+        "width": 1
+      },
+      {
+        "dump_path": "tb.dut.out_data",
+        "ir_name": "out_data",
+        "signal": 5,
+        "width": 16
+      },
+      {
+        "dump_path": "tb.dut.out_valid",
+        "ir_name": "out_valid",
+        "signal": 4,
+        "width": 1
+      },
+      {
+        "dump_path": "tb.dut.rst_n",
+        "ir_name": "rst_n",
+        "signal": 1,
+        "width": 1
+      },
+      {
+        "dump_path": "tb.dut.valid_d1",
+        "ir_name": "valid_d1",
+        "signal": 6,
+        "width": 1
+      },
+      {
+        "dump_path": "tb.dut.valid_d2",
+        "ir_name": "valid_d2",
+        "signal": 7,
+        "width": 1
+      },
+      {
+        "dump_path": "tb.dut.valid_d3",
+        "ir_name": "valid_d3",
+        "signal": 8,
+        "width": 1
+      }
+    ],
+    "prefix": "tb.dut",
+    "prefix_score": [
+      12,
+      12
+    ],
+    "synthesised": 0,
+    "unmatched_dump": [],
+    "unmatched_ir": []
+  }
+}
+--- stderr ---

@@ -1,0 +1,208 @@
+{
+  "creator": "Yosys 0.66 (git sha1 7f8fdfd8d7bc08c749a2a969388d3425d4f369d5, x86_64-w64-mingw32-g++ 16.1.0 -march=nocona -msahf -mtune=generic -O2 -fstack-protector-strong -O3)",
+  "modules": {
+    "acc": {
+      "attributes": {
+        "src": "cases/l1.sv:2.1-4.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 3, 4, 5, 6 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 7, 8, 9, 10 ]
+        }
+      },
+      "cells": {
+        "$procdff$3": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/l1.sv:3.3-3.35"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 3, 4, 5, 6 ],
+            "Q": [ 7, 8, 9, 10 ]
+          }
+        }
+      },
+      "netnames": {
+        "$0\\q[3:0]": {
+          "hide_name": 1,
+          "bits": [ 3, 4, 5, 6 ],
+          "attributes": {
+            "src": "cases/l1.sv:3.3-3.35"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "cases/l1.sv:2.24-2.27"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 3, 4, 5, 6 ],
+          "attributes": {
+            "src": "cases/l1.sv:2.47-2.48"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 7, 8, 9, 10 ],
+          "attributes": {
+            "src": "cases/l1.sv:2.69-2.70"
+          }
+        }
+      }
+    },
+    "l1": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "cases/l1.sv:5.1-10.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "a": {
+          "direction": "input",
+          "bits": [ 3, 4, 5, 6 ]
+        },
+        "y": {
+          "direction": "output",
+          "bits": [ 7, 8, 9, 10 ]
+        }
+      },
+      "cells": {
+        "$add$cases/l1.sv:7$2": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/l1.sv:7.20-7.26"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 3, 4, 5, 6 ],
+            "B": [ 7, 8, 9, 10 ],
+            "Y": [ 11, 12, 13, 14 ]
+          }
+        },
+        "u_a": {
+          "hide_name": 0,
+          "type": "acc",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "cases/l1.sv:7.7-7.35"
+          },
+          "port_directions": {
+            "clk": "input",
+            "d": "input",
+            "q": "output"
+          },
+          "connections": {
+            "clk": [ 2 ],
+            "d": [ 11, 12, 13, 14 ],
+            "q": [ 15, 16, 17, 18 ]
+          }
+        },
+        "u_b": {
+          "hide_name": 0,
+          "type": "acc",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "cases/l1.sv:8.7-8.31"
+          },
+          "port_directions": {
+            "clk": "input",
+            "d": "input",
+            "q": "output"
+          },
+          "connections": {
+            "clk": [ 2 ],
+            "d": [ 15, 16, 17, 18 ],
+            "q": [ 7, 8, 9, 10 ]
+          }
+        }
+      },
+      "netnames": {
+        "$add$cases/l1.sv:7$2_Y": {
+          "hide_name": 1,
+          "bits": [ 11, 12, 13, 14 ],
+          "attributes": {
+            "src": "cases/l1.sv:7.20-7.26"
+          }
+        },
+        "a": {
+          "hide_name": 0,
+          "bits": [ 3, 4, 5, 6 ],
+          "attributes": {
+            "src": "cases/l1.sv:5.46-5.47"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "cases/l1.sv:5.23-5.26"
+          }
+        },
+        "fb": {
+          "hide_name": 0,
+          "bits": [ 7, 8, 9, 10 ],
+          "attributes": {
+            "src": "cases/l1.sv:6.15-6.17"
+          }
+        },
+        "w": {
+          "hide_name": 0,
+          "bits": [ 15, 16, 17, 18 ],
+          "attributes": {
+            "src": "cases/l1.sv:6.19-6.20"
+          }
+        },
+        "y": {
+          "hide_name": 0,
+          "bits": [ 7, 8, 9, 10 ],
+          "attributes": {
+            "src": "cases/l1.sv:5.68-5.69"
+          }
+        }
+      }
+    }
+  }
+}

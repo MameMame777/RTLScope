@@ -1,0 +1,16 @@
+S=1 OUTZ=2
+in:clk	in	clk	0	-	-	-	-
+in:srst	in	srst	0	-	-	-	top
+in:arst_n	in	arst_n	0	-	-	-	top
+in:go	in	go	0	-	-	-	top
+in:stop	in	stop	0	-	-	-	top
+out:busy	out	busy	2	-	-	-	top
+out:pulse	out	pulse	2	-	-	-	top
+out:n	out	n	2	-	-	-	top
+$add$cases/c7.sv:33$10	comb	$add$cases/c7.sv:33$10	1	1	-	-	top
+$auto$ff.cc:337:slice$63	ff	n	1	-	1	1	top
+$fsm$\pa$52	ff	pa	1	-	1	0	top
+$fsm$\pb$58	ff	pb	1	-	1	0	top
+$logic_and$cases/c7.sv:19$5	comb	$logic_and$cases/c7.sv:19$5	1	1	-	-	top
+$logic_not$cases/c7.sv:19$4	comb	$logic_not$cases/c7.sv:19$4	1	2	-	-	top
+$procmux$21	comb	$procmux$21	2	1	-	-	top

@@ -1,0 +1,17 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"tb-results\", \"waves/results.xml\"])"
+---
+exit: 1
+--- stdout ---
+2 test(s): 1 passed, 1 failed, 0 skipped
+400 ns of simulation in all
+
+             0 → 300           passed   test_pipeline3.bursts
+        tb/test_pipeline3.py:21
+           300 → 400           FAILED   test_pipeline3.out_data_is_the_input_plus_one
+        AssertionError: beat 3: out_data 0xfffe, wanted 0x1
+        tb/test_pipeline3.py:37
+
+The file records how long each test ran, not when it started, so the moments above are those durations added up in the order the file lists them. That holds when the tests ran back to back in one simulation, which is how cocotb runs them.
+--- stderr ---

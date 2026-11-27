@@ -1,0 +1,17 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"lint\", \"latch.sv\", \"--top\", \"latch_check\"])"
+---
+exit: 0
+--- stdout ---
+2 inferred latch(es)
+  Combinational logic that does not assign a signal on every path holds it
+  instead, which is a latch whether or not one was wanted.
+
+  latch_check.y_if
+    this `if` has no `else`
+    at <fixtures>/latch.sv:26:31
+  latch_check.y_case
+    this `case` has no `default`
+    at <fixtures>/latch.sv:31:9
+--- stderr ---

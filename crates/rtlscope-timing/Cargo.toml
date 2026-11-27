@@ -1,0 +1,15 @@
+[package]
+name = "rtlscope-timing"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Timing charts: one shape for a WaveDrom description and a window of a recorded dump, drawn as SVG, and a dump written back out as WaveDrom."
+
+[dependencies]
+rtlscope-wave.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+rtlscope-fixtures.workspace = true

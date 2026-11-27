@@ -1,0 +1,14 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"cone\", \"in_data\", \"pipeline3.sv\", \"--loads\"])"
+---
+exit: 0
+--- stdout ---
+what is decided by `in_data`
+  1 hop(s) away:
+    data_d1  (across a register)
+  2 hop(s) away:
+    data_d2  (across a register)
+  3 hop(s) away:
+    data_d3  (across a register)
+--- stderr ---

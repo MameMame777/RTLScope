@@ -1,0 +1,203 @@
+size 1465.0 1276.0
+circle 1045.0 472.0 17.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+circle 1195.0 548.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 235.0 943.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 251.0 1121.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 259.0 1121.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 295.0 1003.0 17.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+circle 351.0 1206.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 375.0 1238.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 483.0 1214.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 515.0 1030.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 531.0 1179.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 546.0 1030.0 3.5 fill=#ffffff stroke=#111111 sw=1.2 op=1.00 cap=butt
+circle 546.0 1170.0 3.5 fill=#ffffff stroke=#111111 sw=1.2 op=1.00 cap=butt
+circle 735.0 1116.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 743.0 1134.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 779.0 344.0 17.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+circle 909.0 1214.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 909.0 842.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+line 1071.0 477.0 1077.0 467.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 1193.0 477.0 1199.0 467.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 1295.0 637.0 1301.0 627.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 225.0 139.0 231.0 129.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 225.0 221.0 231.0 211.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 321.0 1008.0 327.0 998.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 392.0 985.0 402.0 985.0 fill=none stroke=#0066cc sw=1.0 op=1.00 cap=butt
+line 441.0 999.0 447.0 989.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 550.0 1104.0 700.0 1104.0 fill=none stroke=#111111 sw=1.0 op=1.00 cap=butt
+line 623.0 139.0 629.0 129.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 623.0 221.0 629.0 211.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 623.0 999.0 629.0 989.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 805.0 349.0 811.0 339.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 907.0 349.0 913.0 339.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+path M 1028.0 840.0 L 1046.0 840.0 A 20.0 20.0 0.0 0.0 1.0 1046.0 880.0 L 1028.0 880.0 Z fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+path M 1062.0 472.0 L 1077.0 472.0 M 1077.0 472.0 L 1120.0 472.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 1066.0 860.0 L 1093.0 860.0 M 1093.0 860.0 L 1120.0 860.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 1120.0 518.0 L 1129.0 524.0 L 1120.0 530.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 1120.0 882.0 L 1129.0 888.0 L 1120.0 894.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 1184.0 472.0 L 1195.0 472.0 M 1195.0 472.0 L 1195.0 548.0 M 1195.0 548.0 L 993.0 548.0 M 993.0 548.0 L 993.0 463.0 M 993.0 463.0 L 1028.0 463.0 M 1184.0 472.0 L 1195.0 472.0 M 1195.0 472.0 L 1195.0 632.0 M 1195.0 632.0 L 1222.0 632.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 1184.0 860.0 L 1203.0 860.0 M 1203.0 860.0 L 1203.0 714.0 M 1203.0 714.0 L 1222.0 714.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 1222.0 654.0 L 1231.0 660.0 L 1222.0 666.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 1222.0 736.0 L 1231.0 742.0 L 1222.0 748.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 1286.0 632.0 L 1297.0 632.0 M 1297.0 632.0 L 1324.0 632.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 1286.0 714.0 L 1305.0 714.0 M 1305.0 714.0 L 1324.0 714.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 130.0 1019.0 L 206.0 1019.0 L 216.0 1030.0 L 206.0 1041.0 L 130.0 1041.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 130.0 123.0 L 206.0 123.0 L 216.0 134.0 L 206.0 145.0 L 130.0 145.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 130.0 205.0 L 206.0 205.0 L 216.0 216.0 L 206.0 227.0 L 130.0 227.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 130.0 831.0 L 206.0 831.0 L 216.0 842.0 L 206.0 853.0 L 130.0 853.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 130.0 932.0 L 206.0 932.0 L 216.0 943.0 L 206.0 954.0 L 130.0 954.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 1334.0 621.0 L 1410.0 621.0 L 1410.0 643.0 L 1334.0 643.0 L 1324.0 632.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 1334.0 703.0 L 1415.0 703.0 L 1415.0 725.0 L 1334.0 725.0 L 1324.0 714.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 216.0 1030.0 L 515.0 1030.0 M 515.0 1030.0 L 550.0 1030.0 M 216.0 1030.0 L 515.0 1030.0 M 515.0 1030.0 L 515.0 1170.0 M 515.0 1170.0 L 550.0 1170.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 216.0 134.0 L 467.0 134.0 M 467.0 134.0 L 550.0 134.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 216.0 216.0 L 475.0 216.0 M 475.0 216.0 L 550.0 216.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 216.0 842.0 L 491.0 842.0 M 491.0 842.0 L 550.0 842.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 216.0 943.0 L 235.0 943.0 M 235.0 943.0 L 278.0 943.0 M 216.0 943.0 L 235.0 943.0 M 235.0 943.0 L 235.0 1230.0 M 235.0 1230.0 L 499.0 1230.0 M 499.0 1230.0 L 499.0 1116.0 M 499.0 1116.0 L 550.0 1116.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 278.0 1106.0 Q 298.9 1106.0 316.0 1121.0 Q 298.9 1136.0 278.0 1136.0 Q 289.4 1121.0 278.0 1106.0 Z fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+path M 312.0 1003.0 L 359.0 1003.0 M 359.0 1003.0 L 402.0 1003.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 316.0 1121.0 L 383.0 1121.0 M 383.0 1121.0 L 402.0 1121.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 332.0 1063.0 L 367.0 1063.0 M 367.0 1063.0 L 367.0 1121.0 M 367.0 1121.0 L 402.0 1121.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 332.0 943.0 L 343.0 943.0 M 343.0 943.0 L 343.0 1121.0 M 343.0 1121.0 L 402.0 1121.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 402.0 1106.0 L 425.0 1106.0 A 15.0 15.0 0.0 0.0 1.0 425.0 1136.0 L 402.0 1136.0 Z fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+path M 402.0 971.0 L 432.0 981.0 L 432.0 1007.0 L 402.0 1017.0 Z fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+path M 432.0 994.0 L 507.0 994.0 M 507.0 994.0 L 550.0 994.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 440.0 1121.0 L 523.0 1121.0 M 523.0 1121.0 L 523.0 1012.0 M 523.0 1012.0 L 550.0 1012.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 456.0 1179.0 L 531.0 1179.0 M 531.0 1179.0 L 531.0 1152.0 M 531.0 1152.0 L 550.0 1152.0 M 456.0 1179.0 L 531.0 1179.0 M 531.0 1179.0 L 531.0 1246.0 M 531.0 1246.0 L 1009.0 1246.0 M 1009.0 1246.0 L 1009.0 869.0 M 1009.0 869.0 L 1028.0 869.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 550.0 1040.0 L 559.0 1046.0 L 550.0 1052.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 550.0 1176.0 L 559.0 1182.0 L 550.0 1188.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 550.0 156.0 L 559.0 162.0 L 550.0 168.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 550.0 238.0 L 559.0 244.0 L 550.0 250.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 550.0 864.0 L 559.0 870.0 L 550.0 876.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 614.0 134.0 L 711.0 134.0 M 711.0 134.0 L 711.0 335.0 M 711.0 335.0 L 762.0 335.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 614.0 216.0 L 719.0 216.0 M 719.0 216.0 L 719.0 353.0 M 719.0 353.0 L 762.0 353.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 614.0 842.0 L 815.0 842.0 M 815.0 842.0 L 834.0 842.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 614.0 994.0 L 727.0 994.0 M 727.0 994.0 L 727.0 1206.0 M 727.0 1206.0 L 243.0 1206.0 M 243.0 1206.0 L 243.0 1003.0 M 243.0 1003.0 L 278.0 1003.0 M 614.0 994.0 L 727.0 994.0 M 727.0 994.0 L 727.0 1206.0 M 727.0 1206.0 L 351.0 1206.0 M 351.0 1206.0 L 351.0 1179.0 M 351.0 1179.0 L 402.0 1179.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 700.0 1116.0 L 735.0 1116.0 M 735.0 1116.0 L 735.0 1238.0 M 735.0 1238.0 L 251.0 1238.0 M 251.0 1238.0 L 251.0 1063.0 M 251.0 1063.0 L 278.0 1063.0 M 700.0 1116.0 L 735.0 1116.0 M 735.0 1116.0 L 735.0 1238.0 M 735.0 1238.0 L 251.0 1238.0 M 251.0 1238.0 L 251.0 1121.0 M 251.0 1121.0 L 278.0 1121.0 M 700.0 1116.0 L 917.0 1116.0 M 917.0 1116.0 L 917.0 860.0 M 917.0 860.0 L 936.0 860.0 M 700.0 1116.0 L 735.0 1116.0 M 735.0 1116.0 L 735.0 1238.0 M 735.0 1238.0 L 375.0 1238.0 M 375.0 1238.0 L 375.0 1026.0 M 375.0 1026.0 L 417.0 1026.0 M 417.0 1026.0 L 417.0 1012.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 700.0 1134.0 L 1101.0 1134.0 M 1101.0 1134.0 L 1101.0 508.0 M 1101.0 508.0 L 1120.0 508.0 M 700.0 1134.0 L 743.0 1134.0 M 743.0 1134.0 L 743.0 1222.0 M 743.0 1222.0 L 259.0 1222.0 M 259.0 1222.0 L 259.0 943.0 M 259.0 943.0 L 278.0 943.0 M 700.0 1134.0 L 743.0 1134.0 M 743.0 1134.0 L 743.0 1222.0 M 743.0 1222.0 L 259.0 1222.0 M 259.0 1222.0 L 259.0 1121.0 M 259.0 1121.0 L 278.0 1121.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 796.0 344.0 L 807.0 344.0 M 807.0 344.0 L 834.0 344.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 834.0 366.0 L 843.0 372.0 L 834.0 378.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 834.0 864.0 L 843.0 870.0 L 834.0 876.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 898.0 344.0 L 985.0 344.0 M 985.0 344.0 L 985.0 481.0 M 985.0 481.0 L 1028.0 481.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 898.0 842.0 L 909.0 842.0 M 909.0 842.0 L 909.0 1214.0 M 909.0 1214.0 L 1085.0 1214.0 M 1085.0 1214.0 L 1085.0 490.0 M 1085.0 490.0 L 1120.0 490.0 M 898.0 842.0 L 909.0 842.0 M 909.0 842.0 L 909.0 1214.0 M 909.0 1214.0 L 227.0 1214.0 M 227.0 1214.0 L 227.0 1063.0 M 227.0 1063.0 L 278.0 1063.0 M 898.0 842.0 L 909.0 842.0 M 909.0 842.0 L 909.0 1214.0 M 909.0 1214.0 L 483.0 1214.0 M 483.0 1214.0 L 483.0 1134.0 M 483.0 1134.0 L 550.0 1134.0 M 898.0 842.0 L 909.0 842.0 M 909.0 842.0 L 936.0 842.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 936.0 831.0 L 954.0 831.0 A 20.0 20.0 0.0 0.0 1.0 954.0 871.0 L 936.0 871.0 Z fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+path M 974.0 851.0 L 1001.0 851.0 M 1001.0 851.0 L 1028.0 851.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+rect 1114.0 58.0 76.0 1210.0 rx=0.0 fill=#888888 stroke=none sw=- op=0.10 cap=butt
+rect 1120.0 458.0 64.0 76.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 1120.0 846.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 1216.0 58.0 76.0 1210.0 rx=0.0 fill=#888888 stroke=none sw=- op=0.10 cap=butt
+rect 1222.0 618.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 1222.0 700.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 278.0 1050.0 54.0 26.0 rx=4.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 278.0 930.0 54.0 26.0 rx=4.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 402.0 1166.0 54.0 26.0 rx=4.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 544.0 58.0 162.0 1210.0 rx=0.0 fill=#888888 stroke=none sw=- op=0.10 cap=butt
+rect 550.0 1086.0 150.0 106.0 rx=4.0 fill=#fffbe6 stroke=#111111 sw=1.8 op=1.00 cap=butt
+rect 550.0 120.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 550.0 202.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 550.0 828.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 550.0 980.0 64.0 76.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 8.0 290.0 1449.0 118.0 rx=6.0 fill=#ebf6ed stroke=#cccccc sw=1.0 op=1.00 cap=butt
+rect 8.0 418.0 1449.0 150.0 rx=6.0 fill=#fdf4e3 stroke=#cccccc sw=1.0 op=1.00 cap=butt
+rect 8.0 578.0 1449.0 200.0 rx=6.0 fill=#f6ebf5 stroke=#cccccc sw=1.0 op=1.00 cap=butt
+rect 8.0 788.0 1449.0 478.0 rx=6.0 fill=#e8f4f4 stroke=#cccccc sw=1.0 op=1.00 cap=butt
+rect 8.0 80.0 1449.0 200.0 rx=6.0 fill=#eaf2fb stroke=#cccccc sw=1.0 op=1.00 cap=butt
+rect 828.0 58.0 76.0 1210.0 rx=0.0 fill=#888888 stroke=none sw=- op=0.10 cap=butt
+rect 834.0 330.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 834.0 828.0 64.0 52.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+text 1045.0 478.0 anchor=middle size=17.0 bold=0 color=#000000 | +
+text 1079.0 468.0 anchor=start size=9.0 bold=0 color=#333333 | 20
+text 1125.0 476.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 1125.0 494.0 anchor=start size=10.0 bold=0 color=#000000 | CE
+text 1125.0 512.0 anchor=start size=10.0 bold=0 color=#000000 | R
+text 1125.0 864.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 1152.0 454.0 anchor=middle size=11.0 bold=1 color=#000000 | acc_r ⟲
+text 1152.0 545.0 anchor=middle size=9.0 bold=0 color=#555555 | 20b rst=0
+text 1152.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | FF 3段目
+text 1152.0 842.0 anchor=middle size=11.0 bold=1 color=#000000 | v3
+text 1152.0 909.0 anchor=middle size=9.0 bold=0 color=#555555 | 1b
+text 1179.0 476.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 1179.0 864.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 12.0 22.0 anchor=start size=16.0 bold=1 color=#000000 | mac_pipe
+text 12.0 40.0 anchor=start size=11.0 bold=0 color=#444444 | ▷ clk　○ 反転入力　● 分岐　⟲ ループ　▭ ネットラベル　定数
+text 1201.0 468.0 anchor=start size=9.0 bold=0 color=#333333 | 20
+text 1227.0 636.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 1227.0 718.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 1254.0 614.0 anchor=middle size=11.0 bold=1 color=#000000 | out_r
+text 1254.0 681.0 anchor=middle size=9.0 bold=0 color=#555555 | 20b
+text 1254.0 696.0 anchor=middle size=11.0 bold=1 color=#000000 | ov_r
+text 1254.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | FF 4段目
+text 1254.0 763.0 anchor=middle size=9.0 bold=0 color=#555555 | 1b
+text 1281.0 636.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 1281.0 718.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 1303.0 628.0 anchor=start size=9.0 bold=0 color=#333333 | 20
+text 1367.0 636.0 anchor=middle size=11.0 bold=1 color=#000000 | out_data
+text 1369.5 718.0 anchor=middle size=11.0 bold=1 color=#000000 | out_valid
+text 1369.5 72.0 anchor=middle size=11.0 bold=1 color=#000000 | 出力
+text 16.0 308.0 anchor=start size=13.0 bold=1 color=#000000 | u_mul
+text 16.0 436.0 anchor=start size=13.0 bold=1 color=#000000 | acc
+text 16.0 596.0 anchor=start size=13.0 bold=1 color=#000000 | output
+text 16.0 806.0 anchor=start size=13.0 bold=1 color=#000000 | ctrl
+text 16.0 98.0 anchor=start size=13.0 bold=1 color=#000000 | input
+text 173.0 1034.0 anchor=middle size=11.0 bold=1 color=#000000 | rst_n
+text 173.0 138.0 anchor=middle size=11.0 bold=1 color=#000000 | in_a
+text 173.0 220.0 anchor=middle size=11.0 bold=1 color=#000000 | in_b
+text 173.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | 入力
+text 173.0 846.0 anchor=middle size=11.0 bold=1 color=#000000 | in_valid
+text 173.0 947.0 anchor=middle size=11.0 bold=1 color=#000000 | start
+text 233.0 130.0 anchor=start size=9.0 bold=0 color=#333333 | 8
+text 233.0 212.0 anchor=start size=9.0 bold=0 color=#333333 | 8
+text 294.0 1125.0 anchor=middle size=9.0 bold=0 color=#555555 | red
+text 295.0 1009.0 anchor=middle size=17.0 bold=0 color=#000000 | +
+text 305.0 1067.0 anchor=middle size=11.0 bold=0 color=#000000 | != 2'd2
+text 305.0 947.0 anchor=middle size=11.0 bold=0 color=#000000 | != 2'd2
+text 329.0 999.0 anchor=start size=9.0 bold=0 color=#333333 | 3
+text 390.0 988.0 anchor=end size=9.0 bold=0 color=#0066cc | 3'd0
+text 406.0 1006.0 anchor=start size=8.0 bold=0 color=#000000 | 1
+text 406.0 988.0 anchor=start size=8.0 bold=0 color=#000000 | 0
+text 418.0 1125.0 anchor=middle size=9.0 bold=0 color=#555555 | red
+text 429.0 1183.0 anchor=middle size=11.0 bold=0 color=#000000 | == 3'd3
+text 449.0 990.0 anchor=start size=9.0 bold=0 color=#333333 | 3
+text 555.0 1016.0 anchor=start size=10.0 bold=0 color=#000000 | CE
+text 555.0 1034.0 anchor=start size=10.0 bold=0 color=#000000 | CLR
+text 555.0 138.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 555.0 220.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 555.0 846.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 555.0 998.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 556.0 1119.0 anchor=start size=9.0 bold=0 color=#000000 | start
+text 556.0 1137.0 anchor=start size=9.0 bold=0 color=#000000 | v2
+text 556.0 1155.0 anchor=start size=9.0 bold=0 color=#000000 | cnt==3'd3
+text 556.0 1173.0 anchor=start size=9.0 bold=0 color=#000000 | CLR
+text 582.0 1067.0 anchor=middle size=9.0 bold=0 color=#555555 | 3b rst=0
+text 582.0 116.0 anchor=middle size=11.0 bold=1 color=#000000 | a_r
+text 582.0 183.0 anchor=middle size=9.0 bold=0 color=#555555 | 8b
+text 582.0 198.0 anchor=middle size=11.0 bold=1 color=#000000 | b_r
+text 582.0 265.0 anchor=middle size=9.0 bold=0 color=#555555 | 8b
+text 582.0 824.0 anchor=middle size=11.0 bold=1 color=#000000 | v1
+text 582.0 891.0 anchor=middle size=9.0 bold=0 color=#555555 | 1b
+text 582.0 976.0 anchor=middle size=11.0 bold=1 color=#000000 | cnt ⟲
+text 609.0 138.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 609.0 220.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 609.0 846.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 609.0 998.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 625.0 1082.0 anchor=middle size=11.0 bold=1 color=#000000 | state
+text 625.0 1099.0 anchor=middle size=10.0 bold=1 color=#000000 | FSM
+text 625.0 1203.0 anchor=middle size=9.0 bold=0 color=#555555 | IDLE/DONE/RUN（状態遷移図は別図）
+text 625.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | FF 1段目
+text 631.0 130.0 anchor=start size=9.0 bold=0 color=#333333 | 8
+text 631.0 212.0 anchor=start size=9.0 bold=0 color=#333333 | 8
+text 631.0 990.0 anchor=start size=9.0 bold=0 color=#333333 | 3
+text 695.0 1119.0 anchor=end size=9.0 bold=0 color=#000000 | state==RUN
+text 695.0 1137.0 anchor=end size=9.0 bold=0 color=#000000 | state==IDLE
+text 779.0 350.0 anchor=middle size=17.0 bold=0 color=#000000 | ×
+text 813.0 340.0 anchor=start size=9.0 bold=0 color=#333333 | 16
+text 839.0 348.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 839.0 846.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 866.0 326.0 anchor=middle size=11.0 bold=1 color=#000000 | u_mul.prod_r
+text 866.0 393.0 anchor=middle size=9.0 bold=0 color=#555555 | 16b
+text 866.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | FF 2段目
+text 866.0 824.0 anchor=middle size=11.0 bold=1 color=#000000 | v2
+text 866.0 891.0 anchor=middle size=9.0 bold=0 color=#555555 | 1b
+text 893.0 348.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 893.0 846.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 915.0 340.0 anchor=start size=9.0 bold=0 color=#333333 | 16

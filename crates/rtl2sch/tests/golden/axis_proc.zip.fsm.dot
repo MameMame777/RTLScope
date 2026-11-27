@@ -1,0 +1,17 @@
+digraph fsm {
+rankdir=LR; bgcolor="white";
+node [shape=circle, fontname="Helvetica", fontsize=12, width=0.9, fixedsize=true];
+edge [fontname="Helvetica", fontsize=10];
+label="u_ctrl.st"; labelloc=t; fontname="Helvetica"; fontsize=14;
+rst [shape=point, width=0.12];
+S0 [label="IDLE\n00", shape=doublecircle];
+S1 [label="DRAIN\n10"];
+S2 [label="RUN\n01"];
+rst -> S0 [label="reset"];
+S0 -> S0 [label="!start", color="#999999", fontcolor="#777777"];
+S0 -> S2 [label="start", penwidth=1.6];
+S1 -> S0 [label="u_ctrl.beat_last", penwidth=1.6];
+S1 -> S1 [label="!u_ctrl.beat_last", color="#999999", fontcolor="#777777"];
+S2 -> S1 [label="stop", penwidth=1.6];
+S2 -> S2 [label="!stop", color="#999999", fontcolor="#777777"];
+}

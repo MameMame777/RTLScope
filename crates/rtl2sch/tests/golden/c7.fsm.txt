@@ -1,0 +1,76 @@
+fsm	$fsm$\pa$52	pa
+state	0	P0	00
+state	1	P2	10
+state	2	P1	01
+reset	0
+input	0	srst
+input	1	go
+input	2	stop
+inlabel	I0	srst
+inlabel	I1	go
+inlabel	I2	stop
+inlabel	ARST	CLR
+output	O0	busy
+output	O1	pa==P0
+output	O2	pa==P1
+trans	0	-00	0	010
+trans	0	--1	0	010
+trans	0	-10	2	010
+trans	1	1-0	0	001
+trans	1	--1	0	001
+trans	1	0-0	1	001
+trans	2	--1	0	101
+trans	2	--0	1	101
+dot
+digraph fsm {
+rankdir=LR; bgcolor="white";
+node [shape=circle, fontname="Helvetica", fontsize=12, width=0.9, fixedsize=true];
+edge [fontname="Helvetica", fontsize=10];
+label="pa"; labelloc=t; fontname="Helvetica"; fontsize=14;
+rst [shape=point, width=0.12];
+S0 [label="P0\n00", shape=doublecircle];
+S1 [label="P2\n10"];
+S2 [label="P1\n01"];
+rst -> S0 [label="reset"];
+S0 -> S0 [label="!srst & !go |\nsrst", color="#999999", fontcolor="#777777"];
+S0 -> S2 [label="!srst & go", penwidth=1.6];
+S1 -> S0 [label="!srst & stop |\nsrst", penwidth=1.6];
+S1 -> S1 [label="!srst & !stop", color="#999999", fontcolor="#777777"];
+S2 -> S0 [label="srst", penwidth=1.6];
+S2 -> S1 [label="!srst", penwidth=1.6];
+}
+enddot
+fsm	$fsm$\pb$58	pb
+state	0	Q0	00
+state	1	Q2	10
+state	2	Q1	01
+reset	0
+input	0	stop
+input	1	(go&!stop)
+inlabel	I0	stop
+inlabel	I1	(go&!stop)
+inlabel	ARST	CLR
+output	O0	pb==Q1
+trans	0	0-	0	0
+trans	0	1-	2	0
+trans	1	-1	0	0
+trans	1	-0	1	0
+trans	2	--	1	1
+dot
+digraph fsm {
+rankdir=LR; bgcolor="white";
+node [shape=circle, fontname="Helvetica", fontsize=12, width=0.9, fixedsize=true];
+edge [fontname="Helvetica", fontsize=10];
+label="pb"; labelloc=t; fontname="Helvetica"; fontsize=14;
+rst [shape=point, width=0.12];
+S0 [label="Q0\n00", shape=doublecircle];
+S1 [label="Q2\n10"];
+S2 [label="Q1\n01"];
+rst -> S0 [label="reset"];
+S0 -> S0 [label="!(go&!stop)", color="#999999", fontcolor="#777777"];
+S0 -> S2 [label="(go&!stop)", penwidth=1.6];
+S1 -> S0 [label="stop", penwidth=1.6];
+S1 -> S1 [label="!stop", color="#999999", fontcolor="#777777"];
+S2 -> S1 [label="1", penwidth=1.6];
+}
+enddot

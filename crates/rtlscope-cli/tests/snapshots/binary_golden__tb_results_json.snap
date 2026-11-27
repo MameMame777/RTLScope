@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"tb-results\", \"waves/results.xml\", \"--json\"])"
+---
+exit: 1
+--- stdout ---
+{"basis":"The file records how long each test ran, not when it started, so the moments above are those durations added up in the order the file lists them. That holds when the tests ran back to back in one simulation, which is how cocotb runs them.","problems":[],"tests":[{"end_ns":300.0,"file":"tb/test_pipeline3.py","line":21,"module":"test_pipeline3","name":"bursts","outcome":"passed","sim_ns":300.0,"start_ns":0.0,"wall_s":0.026998519897460938},{"end_ns":400.0,"file":"tb/test_pipeline3.py","line":37,"message":"AssertionError: beat 3: out_data 0xfffe, wanted 0x1","module":"test_pipeline3","name":"out_data_is_the_input_plus_one","outcome":"failed","sim_ns":100.0,"start_ns":300.0,"wall_s":0.014404296875}],"ticks":null}
+--- stderr ---

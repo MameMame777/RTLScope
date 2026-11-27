@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(&\n[\"stages\", \"waves/pipeline3.vcd\", \"pipeline3.sv\", \"--count\", \"16\", \"--json\"])"
+---
+exit: 0
+--- stdout ---
+{"clock":"clk","clock_path":"tb.dut.clk","depth":3,"cycles":40,"first":0,"times":[10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160],"rows":[{"stage":0,"registers":2,"matched":2,"basis":{"from":"valid","signal":"valid_d1"},"payload":"data_d1","cells":["busy","busy","busy","busy","idle","idle","idle","idle","busy","busy","busy","busy","idle","idle","idle","idle"],"values":["0x0","0x1","0x2","0x3","0x4","0x5","0x6","0x7","0x8","0x9","0xa","0xb","0xc","0xd","0xe","0xf"],"occupied":8,"held":0},{"stage":1,"registers":2,"matched":2,"basis":{"from":"valid","signal":"valid_d2"},"payload":"data_d2","cells":["idle","busy","busy","busy","busy","idle","idle","idle","idle","busy","busy","busy","busy","idle","idle","idle"],"values":["0x1","0x1","0x2","0x3","0x4","0x5","0x6","0x7","0x8","0x9","0xa","0xb","0xc","0xd","0xe","0xf"],"occupied":8,"held":0},{"stage":2,"registers":2,"matched":2,"basis":{"from":"valid","signal":"valid_d3"},"payload":"data_d3","cells":["idle","idle","busy","busy","busy","busy","idle","idle","idle","idle","busy","busy","busy","busy","idle","idle"],"values":["0xffff","0xfffe","0xfffe","0xfffd","0xfffc","0xfffb","0xfffa","0xfff9","0xfff8","0xfff7","0xfff6","0xfff5","0xfff4","0xfff3","0xfff2","0xfff1"],"occupied":8,"held":0}],"problems":[]}
+--- stderr ---

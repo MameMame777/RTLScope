@@ -1,0 +1,77 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"diagram\", \"adder.sv\"])"
+---
+exit: 0
+--- stdout ---
+<svg xmlns="http://www.w3.org/2000/svg" width="556" height="190" viewBox="0 0 556 190" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
+<title>adder</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<g fill="none" stroke-width="1.2">
+<polyline points="120,51 230,51" stroke="#2b4e6e"><title>a[7:0] — <fixtures>/adder.sv:6:26</title></polyline>
+<text x="175" y="48" fill="#54626f" font-size="9" text-anchor="middle">a[7:0]</text>
+<polyline points="120,139 134,139 134,73 230,73" stroke="#2b4e6e"><title>b[7:0] — <fixtures>/adder.sv:7:26</title></polyline>
+<text x="182" y="70" fill="#54626f" font-size="9" text-anchor="middle">b[7:0]</text>
+<polyline points="326,51 436,51" stroke="#2b4e6e"><title>sum[8:0] — <fixtures>/adder.sv:8:26</title></polyline>
+<text x="381" y="48" fill="#54626f" font-size="9" text-anchor="middle">sum[8:0]</text>
+</g>
+<g>
+<polygon points="48,51 24,24 96,24 120,51 96,78 24,78" fill="#f1f4f6" stroke="#8797a5"/>
+<title>a — <fixtures>/adder.sv:6:26</title>
+<text x="72" y="55" text-anchor="middle" font-weight="600" fill="#14181d">a</text>
+<circle cx="120" cy="51" r="2" fill="#8797a5"/>
+</g>
+<g>
+<polygon points="48,139 24,112 96,112 120,139 96,166 24,166" fill="#f1f4f6" stroke="#8797a5"/>
+<title>b — <fixtures>/adder.sv:7:26</title>
+<text x="72" y="143" text-anchor="middle" font-weight="600" fill="#14181d">b</text>
+<circle cx="120" cy="139" r="2" fill="#8797a5"/>
+</g>
+<g>
+<circle cx="240.5" cy="34.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="240.5" cy="89.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="259.3" cy="34.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="259.3" cy="89.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="278" cy="34.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="278" cy="89.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="296.8" cy="34.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="296.8" cy="89.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="315.5" cy="34.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="315.5" cy="89.5" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="240.5" cy="52.8" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="315.5" cy="52.8" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="240.5" cy="71.2" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="315.5" cy="71.2" r="14" fill="none" stroke="#8797a5"/>
+<circle cx="240.5" cy="34.5" r="13.5" fill="#ffffff"/>
+<circle cx="240.5" cy="89.5" r="13.5" fill="#ffffff"/>
+<circle cx="259.3" cy="34.5" r="13.5" fill="#ffffff"/>
+<circle cx="259.3" cy="89.5" r="13.5" fill="#ffffff"/>
+<circle cx="278" cy="34.5" r="13.5" fill="#ffffff"/>
+<circle cx="278" cy="89.5" r="13.5" fill="#ffffff"/>
+<circle cx="296.8" cy="34.5" r="13.5" fill="#ffffff"/>
+<circle cx="296.8" cy="89.5" r="13.5" fill="#ffffff"/>
+<circle cx="315.5" cy="34.5" r="13.5" fill="#ffffff"/>
+<circle cx="315.5" cy="89.5" r="13.5" fill="#ffffff"/>
+<circle cx="240.5" cy="52.8" r="13.5" fill="#ffffff"/>
+<circle cx="315.5" cy="52.8" r="13.5" fill="#ffffff"/>
+<circle cx="240.5" cy="71.2" r="13.5" fill="#ffffff"/>
+<circle cx="315.5" cy="71.2" r="13.5" fill="#ffffff"/>
+<rect x="240.5" y="34.5" width="75" height="55" fill="#ffffff"/>
+<title>comb — <fixtures>/adder.sv:11:12</title>
+<text x="278" y="36" text-anchor="middle" font-weight="600" fill="#14181d">comb</text>
+<circle cx="230" cy="51" r="2" fill="#8797a5"/>
+<text x="234" y="54" text-anchor="start" font-size="9" fill="#54626f">a</text>
+<circle cx="230" cy="73" r="2" fill="#8797a5"/>
+<text x="234" y="76" text-anchor="start" font-size="9" fill="#54626f">b</text>
+<circle cx="326" cy="51" r="2" fill="#8797a5"/>
+<text x="322" y="54" text-anchor="end" font-size="9" fill="#54626f">sum</text>
+</g>
+<g>
+<polygon points="436,24 508,24 532,51 508,78 436,78" fill="#f1f4f6" stroke="#8797a5"/>
+<title>sum — <fixtures>/adder.sv:8:26</title>
+<text x="472" y="55" text-anchor="middle" font-weight="600" fill="#14181d">sum</text>
+<circle cx="436" cy="51" r="2" fill="#8797a5"/>
+</g>
+</svg>
+
+--- stderr ---

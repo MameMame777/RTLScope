@@ -1,0 +1,43 @@
+size	492	348
+stages	1	2	3
+col	0	0	in	0	130	86
+col	1	1	ff	0	254	64
+col	2	2	out	0	356	86
+lane	0	ctl	80	72	0
+lane	1	dat	214	72	0
+node	in:en	0	dat	port	130	257	86	22	0
+pin	in:en	Y	86	11	out
+node	in:en2	0	ctl	port	130	123	86	22	0
+pin	in:en2	Y	86	11	out
+node	out:oa	2	ctl	port	356	123	86	22	0
+pin	out:oa	A	0	11	in
+node	out:ob	2	dat	port	356	257	86	22	0
+pin	out:ob	A	0	11	in
+node	$auto$ff.cc:337:slice$8	1	dat	ff	254	254	64	58	14
+pin	$auto$ff.cc:337:slice$8	D	0	14	in
+pin	$auto$ff.cc:337:slice$8	EN	0	32	in
+pin	$auto$ff.cc:337:slice$8	Q	64	14	out
+node	$auto$ff.cc:337:slice$9	1	ctl	ff	254	120	64	58	14
+pin	$auto$ff.cc:337:slice$9	D	0	14	in
+pin	$auto$ff.cc:337:slice$9	EN	0	32	in
+pin	$auto$ff.cc:337:slice$9	Q	64	14	out
+net	$auto$ff.cc:337:slice$8	Q	4
+seg	318	268	337	268
+seg	337	268	356	268
+net	$auto$ff.cc:337:slice$9	Q	4
+seg	318	134	329	134
+seg	329	134	356	134
+net	in:en	Y	1
+seg	216	268	235	268
+seg	235	268	254	268
+seg	216	268	235	268
+seg	235	268	235	152
+seg	235	152	254	152
+junction	235	268
+net	in:en2	Y	1
+seg	216	134	227	134
+seg	227	134	227	286
+seg	227	286	254	286
+seg	216	134	227	134
+seg	227	134	254	134
+junction	227	134

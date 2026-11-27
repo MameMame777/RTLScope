@@ -1,0 +1,58 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"depth\", \"in_data\", \"out_data\", \"pipeline3.sv\", \"--json\", \"--pretty\"])"
+---
+exit: 0
+--- stdout ---
+{
+  "cross_check": [],
+  "dynamic": null,
+  "static": {
+    "clock": "clk",
+    "feedback": false,
+    "from": "in_data",
+    "max_stages": 3,
+    "min_stages": 3,
+    "paths": [
+      {
+        "registers": [
+          {
+            "name": "data_d1",
+            "signal": 9,
+            "span": {
+              "col": 19,
+              "file": 0,
+              "len": 7,
+              "line": 17
+            }
+          },
+          {
+            "name": "data_d2",
+            "signal": 10,
+            "span": {
+              "col": 29,
+              "file": 0,
+              "len": 7,
+              "line": 17
+            }
+          },
+          {
+            "name": "data_d3",
+            "signal": 11,
+            "span": {
+              "col": 39,
+              "file": 0,
+              "len": 7,
+              "line": 17
+            }
+          }
+        ],
+        "stages": 3
+      }
+    ],
+    "reconvergent": false,
+    "to": "out_data",
+    "variable_latency": false
+  }
+}
+--- stderr ---

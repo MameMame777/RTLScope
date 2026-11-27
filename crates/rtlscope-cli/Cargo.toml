@@ -26,6 +26,7 @@ rtlscope-spec.workspace = true
 rtlscope-tb.workspace = true
 rtlscope-wave.workspace = true
 rtlscope-yosys.workspace = true
+rtlscope-timing.workspace = true
 dunce.workspace = true
 clap.workspace = true
 serde.workspace = true

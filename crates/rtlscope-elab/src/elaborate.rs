@@ -27,6 +27,15 @@ use rtlscope_ir::{
 use crate::proc::{NameResolver, ProcBuilder};
 use crate::value::{EvalError, Scope, eval};
 
+mod body;
+mod interface;
+mod tops;
+
+use body::{Body, ChildPort};
+use interface::IfaceBinding;
+pub use tops::candidate_tops;
+use tops::{name_specialisations, specialised_name};
+
 /// How deep the instance tree may go before we call it a cycle.
 const MAX_DEPTH: usize = 64;
 
@@ -37,38 +46,14 @@ const MAX_GENERATE_ITERATIONS: i64 = 10_000;
 /// bindings it was elaborated with, sorted so the key is canonical.
 type SpecKey = (String, Vec<(String, i64)>, Vec<IfaceBinding>);
 
-/// What an interface port of a module was connected to: the interface, the
-/// parameters its instance was built with, and the modport when the port
-/// itself named none. Part of the key a module is elaborated under, because
-/// `interface c` is a different set of ports for every interface it is given.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-struct IfaceBinding {
-    port: String,
-    interface: String,
-    params: Vec<(String, i64)>,
-    modport: Option<String>,
-}
-
-/// An interface as it stands inside a module — an instance of one, or one of
-/// the module's own interface ports — with the nets its signals became.
-#[derive(Clone, Debug)]
-struct IfaceInst {
-    interface: String,
-    params: Vec<(String, i64)>,
-    modport: Option<String>,
-    /// Signal name, and the net it is here.
-    members: Vec<(String, NetId)>,
-}
-
-/// One signal of an interface, sized: what an instance declares and what a
-/// port of it unfolds into.
-struct Signal {
-    name: String,
-    written: Option<String>,
-    width: u32,
-    kind: NetKind,
-    type_name: Option<String>,
-    span: Span,
+/// What an instantiation gives a parameter.
+///
+/// `'0` / `'1` has no value of its own: it takes the width of the parameter it
+/// is given to, which only the child's declaration knows.
+#[derive(Debug, Clone, Copy)]
+enum Override {
+    Value(i64),
+    Fill { ones: bool },
 }
 
 /// The width each user-defined type gives a declaration, within one module.
@@ -344,7 +329,7 @@ impl<'a> Elaborator<'a> {
     fn elaborate_module(
         &mut self,
         name: &str,
-        overrides: &[(String, i64)],
+        overrides: &[(String, Override)],
         bindings: &[IfaceBinding],
         instantiation_span: Span,
     ) -> Option<ModuleId> {
@@ -420,7 +405,7 @@ impl<'a> Elaborator<'a> {
 
     /// Evaluates the header parameters in declaration order, so a later default
     /// may refer to an earlier parameter, with instantiation overrides applied.
-    fn evaluate_params(&mut self, umodule: &UModule, overrides: &[(String, i64)]) -> Vec<Param> {
+    fn evaluate_params(&mut self, umodule: &UModule, overrides: &[(String, Override)]) -> Vec<Param> {
         self.evaluate_param_list(
             &umodule.params,
             &umodule.imports,
@@ -435,7 +420,7 @@ impl<'a> Elaborator<'a> {
         &mut self,
         uparams: &[UParam],
         imports: &[UImport],
-        overrides: &[(String, i64)],
+        overrides: &[(String, Override)],
         owner: &str,
         owner_span: Span,
     ) -> Vec<Param> {
@@ -453,11 +438,43 @@ impl<'a> Elaborator<'a> {
         for uparam in uparams {
             let overridden =
                 overrides.iter().find(|(name, _)| *name == uparam.name).map(|(_, value)| *value);
+            let checked = uparam.packed.as_ref().map(|range| self.width_of_checked(range, &scope));
+            let declared_width = checked.map(|width| width.unwrap_or(1));
 
             let value = match overridden {
-                Some(value) if !uparam.is_local => Some(value),
+                Some(Override::Value(value)) if !uparam.is_local => Some(value),
+                Some(Override::Fill { ones }) if !uparam.is_local => {
+                    // The width is the child's own declaration. When it cannot give a
+                    // value, the default would be a plausible wrong number: say so.
+                    let width = self.fill_width(checked, &uparam.packed_more, &scope);
+                    let value = width.and_then(|width| fill_value(ones, width));
+                    if value.is_none() {
+                        self.diags.push(
+                            Diag::error(
+                                DiagCode::ParamNotConstant,
+                                format!(
+                                    "parameter `{}` of `{owner}` is given `'{}`, whose value depends on the declared width, \
+                                     and that width is not a known size of 1 to 64 bits",
+                                    uparam.name,
+                                    u8::from(ones)
+                                ),
+                            )
+                            .at(owner_span),
+                        );
+                    }
+                    value
+                }
                 _ => match &uparam.default {
-                    Some(default) => self.try_eval_param(&uparam.name, default, &scope),
+                    Some(default) => match &*default.kind {
+                        UExprKind::Fill { ones } => {
+                            let width = self.fill_width(checked, &uparam.packed_more, &scope);
+                            match width.and_then(|width| fill_value(*ones, width)) {
+                                Some(value) => Some(value),
+                                None => self.try_eval_param(&uparam.name, default, &scope),
+                            }
+                        }
+                        _ => self.try_eval_param(&uparam.name, default, &scope),
+                    },
                     None => {
                         self.diags.push(
                             Diag::error(
@@ -477,8 +494,7 @@ impl<'a> Elaborator<'a> {
             let value = value.unwrap_or(0);
             // The declared width goes into scope too: a concatenation is where
             // `parameter logic [5:0] DT` differs from a plain integer.
-            let width =
-                uparam.packed.as_ref().map(|range| self.width_of(Some(range), &scope, uparam.span));
+            let width = declared_width;
             match width {
                 Some(width) => scope.bind_sized(&uparam.name, value, width),
                 None => scope.bind(&uparam.name, value),
@@ -789,17 +805,36 @@ impl<'a> Elaborator<'a> {
 
     fn width_of(&mut self, packed: Option<&URange>, scope: &Scope, span: Span) -> u32 {
         let Some(range) = packed else { return 1 };
+        // The range failed to evaluate and was already reported; one bit is
+        // the least misleading placeholder.
+        let _ = span;
+        self.width_of_checked(range, scope).unwrap_or(1)
+    }
+
+    /// The width of one range, or `None` (reported) when it does not evaluate.
+    fn width_of_checked(&mut self, range: &URange, scope: &Scope) -> Option<u32> {
         let msb = self.try_eval(&range.msb, scope);
         let lsb = self.try_eval(&range.lsb, scope);
         match (msb, lsb) {
-            (Some(msb), Some(lsb)) => (msb - lsb).unsigned_abs() as u32 + 1,
-            // The range failed to evaluate and was already reported; one bit is
-            // the least misleading placeholder.
-            _ => {
-                let _ = span;
-                1
-            }
+            (Some(msb), Some(lsb)) => Some((msb - lsb).unsigned_abs() as u32 + 1),
+            _ => None,
         }
+    }
+
+    /// The width a `'0` / `'1` takes from a declaration: the product of every packed
+    /// dimension. `None` when there is no declared range, or any dimension does not
+    /// evaluate, so that the caller does not invent a value.
+    fn fill_width(
+        &mut self,
+        first: Option<Option<u32>>,
+        more: &[URange],
+        scope: &Scope,
+    ) -> Option<u32> {
+        let mut total = u64::from(first??);
+        for range in more {
+            total = total.checked_mul(u64::from(self.width_of_checked(range, scope)?))?;
+        }
+        u32::try_from(total).ok()
     }
 
     fn net_kind_of(&mut self, unpacked: Option<&URange>, scope: &Scope, span: Span) -> NetKind {
@@ -838,15 +873,23 @@ impl<'a> Elaborator<'a> {
         for item in items {
             match item {
                 UItem::Param { param } => {
+                    // The width comes first: `localparam logic [W-1:0] Z = '0`
+                    // takes its width from the declaration, which is the one
+                    // context a constant expression otherwise lacks.
+                    let checked =
+                        param.packed.as_ref().map(|range| self.width_of_checked(range, &scope));
+                    let width = checked.map(|width| width.unwrap_or(1));
                     let value = param
                         .default
                         .as_ref()
-                        .and_then(|default| self.try_eval(default, &scope))
+                        .and_then(|default| match &*default.kind {
+                            UExprKind::Fill { ones } => self
+                                .fill_width(checked, &param.packed_more, &scope)
+                                .and_then(|width| fill_value(*ones, width))
+                                .or_else(|| self.try_eval(default, &scope)),
+                            _ => self.try_eval(default, &scope),
+                        })
                         .unwrap_or(0);
-                    let width = param
-                        .packed
-                        .as_ref()
-                        .map(|range| self.width_of(Some(range), &scope, param.span));
                     match width {
                         Some(width) => scope.bind_sized(&param.name, value, width),
                         None => scope.bind(&param.name, value),
@@ -1115,13 +1158,22 @@ impl<'a> Elaborator<'a> {
         }
     }
 
-    fn parameter_overrides(&mut self, inst: &UInstance, scope: &Scope) -> Vec<(String, i64)> {
+    /// One parameter value of an instantiation. `'0` / `'1` is kept as itself: it takes the
+    /// child's declared width, which is not known here.
+    fn override_of(&mut self, name: &str, expr: &UExpr, scope: &Scope) -> Option<Override> {
+        match &*expr.kind {
+            UExprKind::Fill { ones } => Some(Override::Fill { ones: *ones }),
+            _ => self.try_eval_param(name, expr, scope).map(Override::Value),
+        }
+    }
+
+    fn parameter_overrides(&mut self, inst: &UInstance, scope: &Scope) -> Vec<(String, Override)> {
         match &inst.param_overrides {
             UParamOverrides::Empty => Vec::new(),
             UParamOverrides::Named { values } => values
                 .iter()
                 .filter_map(|(name, expr)| {
-                    self.try_eval_param(name, expr, scope).map(|value| (name.clone(), value))
+                    self.override_of(name, expr, scope).map(|value| (name.clone(), value))
                 })
                 .collect(),
             UParamOverrides::Positional { values } => {
@@ -1158,7 +1210,7 @@ impl<'a> Elaborator<'a> {
                     .into_iter()
                     .zip(values)
                     .filter_map(|(name, expr)| {
-                        self.try_eval_param(&name, expr, scope).map(|value| (name, value))
+                        self.override_of(&name, expr, scope).map(|value| (name, value))
                     })
                     .collect()
             }
@@ -1291,703 +1343,6 @@ impl<'a> Elaborator<'a> {
         resolved
     }
 
-    /// Which interface each interface port of a child is being given.
-    ///
-    /// Read off the connections before the child is elaborated, because the
-    /// child's ports depend on it: `interface c` is whatever `.c(bus)` says.
-    fn interface_bindings(&self, inst: &UInstance, body: &Body) -> Vec<IfaceBinding> {
-        let Some(child) = self.by_name.get(inst.module_name.as_str()) else { return Vec::new() };
-        let mut out = Vec::new();
-        for uport in &child.ports {
-            let Some(iface_port) = &uport.iface else { continue };
-            let named = match &inst.conns {
-                UConns::Named { conns } | UConns::Wildcard { conns } => conns
-                    .iter()
-                    .find(|conn| conn.port == uport.name)
-                    .and_then(|conn| conn.expr.as_ref())
-                    .and_then(ident_name),
-                _ => None,
-            };
-            // `.*` gives the port the interface of the same name, if there is one.
-            let actual = named.or_else(|| {
-                matches!(inst.conns, UConns::Wildcard { .. }).then(|| uport.name.clone())
-            });
-            let Some(actual) = actual else { continue };
-            let Some(found) = body.ifaces.get(&actual) else { continue };
-            if found.interface.is_empty() {
-                continue;
-            }
-            out.push(IfaceBinding {
-                port: uport.name.clone(),
-                interface: found.interface.clone(),
-                params: found.params.clone(),
-                modport: iface_port.modport.clone().or_else(|| found.modport.clone()),
-            });
-        }
-        out.sort();
-        out
-    }
-
-    /// `.bus(b)` where `bus` is an interface port of the child: each of the
-    /// ports it unfolded into is wired to the like-named signal of `b`.
-    #[allow(clippy::too_many_arguments)]
-    fn connect_bundle(
-        &mut self,
-        inst: &UInstance,
-        conn: &UConn,
-        indices: &[usize],
-        child_ports: &[ChildPort],
-        body: &mut Body,
-        resolved: &mut Vec<Conn>,
-        bound: &mut HashSet<usize>,
-    ) {
-        // `.bus()` is an explicit "leave this open", as for a wire.
-        let Some(expr) = &conn.expr else {
-            bound.extend(indices.iter().copied());
-            return;
-        };
-        let Some(actual) = ident_name(expr) else {
-            self.diags.push(
-                Diag::warning(
-                    DiagCode::UnsupportedExpr,
-                    format!(
-                        "`{expr}` is not an interface; port `{}` of `{}` takes one, and is left \
-                         unconnected",
-                        conn.port, inst.name
-                    ),
-                )
-                .at(conn.span),
-            );
-            return;
-        };
-        let Some(found) = body.ifaces.get(&actual).cloned() else {
-            self.diags.push(
-                Diag::warning(
-                    DiagCode::PortNotFound,
-                    format!(
-                        "`{actual}` is not an interface instance or interface port here, so \
-                         port `{}` of `{}` is left unconnected",
-                        conn.port, inst.name
-                    ),
-                )
-                .at(conn.span),
-            );
-            return;
-        };
-        // An interface nobody named: the parent's generic port that had nothing
-        // connected, already reported there.
-        if found.interface.is_empty() {
-            bound.extend(indices.iter().copied());
-            return;
-        }
-        for &index in indices {
-            let port = &child_ports[index];
-            // The child's port is `bus.valid`; the signal is `valid`.
-            let member = port.name.split_once('.').map_or(port.name.as_str(), |(_, m)| m);
-            match found.members.iter().find(|(name, _)| name == member) {
-                Some((_, net)) => {
-                    resolved.push(Conn::new(
-                        PortId(index as u32),
-                        NetRef::Full { net: *net },
-                        conn.span,
-                    ));
-                    bound.insert(index);
-                }
-                None => self.diags.push(
-                    Diag::warning(
-                        DiagCode::PortNotFound,
-                        format!(
-                            "`{actual}` (`{}`) has no signal `{member}` for port `{}` of `{}`",
-                            found.interface, port.name, inst.name
-                        ),
-                    )
-                    .at(conn.span),
-                ),
-            }
-        }
-    }
-
-    /// `.*` binds every remaining port to a net of the same name.
-    fn bind_wildcard(
-        &mut self,
-        inst: &UInstance,
-        child_ports: &[ChildPort],
-        bound: &mut HashSet<usize>,
-        resolved: &mut Vec<Conn>,
-        body: &mut Body,
-    ) {
-        for (index, port) in child_ports.iter().enumerate() {
-            if bound.contains(&index) {
-                continue;
-            }
-            let name = &port.name;
-            match body.lookup(name) {
-                Some(net) => {
-                    // Nothing was written for this port: `.*` bound it. There
-                    // is no text to replace, and `Span::UNKNOWN` is how the
-                    // editor is told that changing it means inserting an
-                    // explicit connection instead.
-                    let id = PortId(index as u32);
-                    let net = NetRef::Full { net };
-                    let conn = Conn::new(id, net, Span::UNKNOWN);
-                    resolved.push(conn);
-                    bound.insert(index);
-                }
-                None => {
-                    self.diags.push(
-                        Diag::warning(
-                            DiagCode::WildcardNoMatch,
-                            format!(
-                                "`.*` on `{}` found no net named `{name}` to bind port `{name}`",
-                                inst.name
-                            ),
-                        )
-                        .at(inst.span),
-                    );
-                }
-            }
-        }
-    }
-
-    /// Resolves a connection expression to something a port can be wired to.
-    fn net_ref_of(
-        &mut self,
-        expr: &UExpr,
-        scope: &Scope,
-        body: &mut Body,
-        inst_name: &str,
-        port: &ChildPort,
-    ) -> Option<NetRef> {
-        match &*expr.kind {
-            UExprKind::Ident { name } => {
-                Some(NetRef::Full { net: body.lookup_or_create(name, expr.span, &mut self.diags) })
-            }
-            UExprKind::Int { .. } | UExprKind::Sized { .. } => {
-                let value = self.try_eval(expr, scope)?;
-                // An unsized constant in a connection takes 32 bits, per IEEE.
-                let width = match &*expr.kind {
-                    UExprKind::Sized { value } => value.width,
-                    _ => 32,
-                };
-                Some(NetRef::Const { value: ConstBits::from_i64(width, value) })
-            }
-            UExprKind::Range { base, msb, lsb } => {
-                let name = ident_name(base)?;
-                let net = body.lookup_or_create(&name, expr.span, &mut self.diags);
-                let msb = self.try_eval(msb, scope)?;
-                let lsb = self.try_eval(lsb, scope)?;
-                Some(NetRef::Slice { net, msb: msb.max(lsb) as u32, lsb: msb.min(lsb) as u32 })
-            }
-            UExprKind::Index { base, index } => {
-                let name = ident_name(base)?;
-                let net = body.lookup_or_create(&name, expr.span, &mut self.diags);
-                let bit = self.try_eval(index, scope)? as u32;
-                Some(NetRef::Slice { net, msb: bit, lsb: bit })
-            }
-            // Anything else is logic written in the connection itself:
-            // `.rst(!rst_n)`, `.lp({p, n})`, `.sel(a ? b : c)`. It becomes the
-            // net it would have been if someone had declared one, driven by a
-            // continuous assignment — which is what synthesis does, and what
-            // keeps the edge in the block diagram instead of an open pin.
-            //
-            // An expression that could not be assigned to can only be feeding
-            // the instance, whatever the port's declared direction says — which
-            // matters for a black box, whose adopted pins have no direction to
-            // go on.
-            _ if port.dir == PortDir::Input || !is_lvalue(expr) => {
-                let name = body.unique_name(&format!("{inst_name}.{}", port.name));
-                let net = body.declare_net(Net {
-                    name: name.clone(),
-                    written: None,
-                    width: port.width,
-                    kind: NetKind::Logic,
-                    type_name: None,
-                    synthesised: true,
-                    span: expr.span,
-                });
-                let lhs = UExpr::new(UExprKind::Ident { name }, expr.span);
-                let process = ProcBuilder {
-                    scope,
-                    names: body,
-                    diags: &mut self.diags,
-                    prelude: Vec::new(),
-                    depth: 0,
-                }
-                .continuous_assign(&lhs, expr, expr.span);
-                body.push_process(process);
-                Some(NetRef::Full { net })
-            }
-            _ => {
-                self.diags.push(
-                    Diag::warning(
-                        DiagCode::UnsupportedExpr,
-                        format!(
-                            "`{expr}` is not a form a port can be connected to yet; \
-                             the port is left unconnected"
-                        ),
-                    )
-                    .at(expr.span),
-                );
-                None
-            }
-        }
-    }
-
-    // ---------------------------------------------------------- interfaces ---
-
-    /// `bus_if #(.W(8)) b ();` inside a module.
-    ///
-    /// An interface is a bundle of nets with logic of its own, so it is walked
-    /// as a generate block named after the instance would be: its declarations
-    /// become the nets `b.data`, `b.valid`, ..., its processes the module's
-    /// own. The names are then bound with the prefix, which is how `b.valid`
-    /// in the module's logic — and in a connection, `.bus(b)` — finds them.
-    fn instantiate_interface(
-        &mut self,
-        inst: &UInstance,
-        scope: &Scope,
-        prefix: &str,
-        body: &mut Body,
-    ) {
-        let Some(iface) = self.interfaces.get(inst.module_name.as_str()).copied() else { return };
-        let overrides = self.parameter_overrides(inst, scope);
-        let params = self.evaluate_param_list(
-            &iface.params,
-            &iface.imports,
-            &overrides,
-            &iface.name,
-            inst.span,
-        );
-        let (iscope, types, functions) = self.interface_scope(iface, &params);
-
-        let name = format!("{prefix}{}", inst.name);
-        let bundle = format!("{name}.");
-        let first = body.nets.len();
-
-        // The interface's own ports — the `clk` of `interface bus_if (input
-        // clk)` — are signals of the bundle too, wired up by the connections
-        // written at the instantiation.
-        let mut own_ports: Vec<(&UPort, NetId)> = Vec::new();
-        for uport in &iface.ports {
-            let width = self.declared_width(
-                uport.packed.as_ref(),
-                uport.net_type,
-                uport.type_name.as_ref(),
-                &types,
-                &iscope,
-                uport.span,
-            );
-            let kind = self.net_kind_of(uport.unpacked.as_ref(), &iscope, uport.span);
-            let id = body.declare_net(Net {
-                name: format!("{bundle}{}", uport.name),
-                written: None,
-                width,
-                kind,
-                type_name: uport.type_name.clone(),
-                synthesised: false,
-                span: uport.span,
-            });
-            own_ports.push((uport, id));
-        }
-
-        // Its functions and typedefs are in reach of its own logic, and of
-        // nothing else.
-        let saved_functions = std::mem::replace(&mut body.functions, functions);
-        let saved_types = std::mem::replace(&mut body.types, types.clone());
-        body.push_scope();
-        for (uport, id) in &own_ports {
-            body.bind_name(&uport.name, *id);
-        }
-        self.walk_items(&iface.items, &iscope, &types, &bundle, None, body);
-        body.pop_scope();
-        body.functions = saved_functions;
-        body.types = saved_types;
-
-        // Everything the walk declared is a signal of the bundle, and is
-        // reachable from the module by its full name.
-        let mut members = Vec::new();
-        let mut nets = Vec::new();
-        let declared: Vec<NetId> = body.nets.indices().skip(first).collect();
-        for id in declared {
-            let net = &body.nets[id];
-            if net.synthesised {
-                continue;
-            }
-            let Some(member) = net.name.strip_prefix(&bundle) else { continue };
-            let (member, full) = (member.to_string(), net.name.clone());
-            members.push((member, id));
-            nets.push(id);
-            body.bind_name(&full, id);
-        }
-
-        self.connect_interface_ports(inst, &own_ports, scope, body);
-
-        let bindings =
-            params.iter().filter(|p| !p.is_local).map(|p| (p.name.clone(), p.value)).collect();
-        body.ifaces.insert(
-            name.clone(),
-            IfaceInst { interface: iface.name.clone(), params: bindings, modport: None, members },
-        );
-        body.iface_insts.push(IfaceInstance {
-            name,
-            written: inst.written.as_ref().map(|written| format!("{prefix}{written}")),
-            interface: iface.name.clone(),
-            nets,
-            span: inst.span,
-        });
-    }
-
-    /// The scope an interface's own declarations are read in: its imports,
-    /// its parameters, its typedefs and its functions.
-    fn interface_scope(
-        &mut self,
-        iface: &UInterface,
-        params: &[Param],
-    ) -> (Scope, TypeWidths, HashMap<String, UFunction>) {
-        let mut scope = Scope::new();
-        let mut types = TypeWidths::new();
-        let mut enums = Vec::new();
-        let mut functions = HashMap::new();
-        self.seed(&iface.imports, &mut scope, &mut types, &mut enums, &mut functions);
-        for param in params {
-            bind(&mut scope, &param.name, param.value, param.width);
-        }
-        types.extend(self.collect_types(&iface.items, &mut scope));
-        collect_functions(&iface.items, &mut functions);
-        (scope, types, functions)
-    }
-
-    /// The connections written at an interface instantiation: `bus_if b
-    /// (.clk(clk))` drives the bundle's own `clk` port, as an assignment.
-    fn connect_interface_ports(
-        &mut self,
-        inst: &UInstance,
-        own_ports: &[(&UPort, NetId)],
-        scope: &Scope,
-        body: &mut Body,
-    ) {
-        let mut pairs: Vec<(usize, &UExpr, Span)> = Vec::new();
-        match &inst.conns {
-            UConns::Empty => {}
-            UConns::Positional { values } => {
-                for (index, value) in values.iter().enumerate() {
-                    if let Some(expr) = value {
-                        pairs.push((index, expr, expr.span));
-                    }
-                }
-            }
-            UConns::Named { conns } | UConns::Wildcard { conns } => {
-                for conn in conns {
-                    let Some(expr) = &conn.expr else { continue };
-                    match own_ports.iter().position(|(port, _)| port.name == conn.port) {
-                        Some(index) => pairs.push((index, expr, conn.span)),
-                        None => self.diags.push(
-                            Diag::warning(
-                                DiagCode::PortNotFound,
-                                format!("`{}` has no port `{}`", inst.module_name, conn.port),
-                            )
-                            .at(conn.span),
-                        ),
-                    }
-                }
-            }
-        }
-        for (index, expr, span) in pairs {
-            let Some((uport, net)) = own_ports.get(index) else {
-                self.diags.push(
-                    Diag::warning(
-                        DiagCode::TooManyConnections,
-                        format!(
-                            "`{}` has {} port(s), and `{}` connects more",
-                            inst.module_name,
-                            own_ports.len(),
-                            inst.name
-                        ),
-                    )
-                    .at(span),
-                );
-                continue;
-            };
-            let here = UExpr::new(UExprKind::Ident { name: body.nets[*net].name.clone() }, span);
-            let (lhs, rhs) = match uport.dir.unwrap_or(PortDir::Input) {
-                PortDir::Input => (&here, expr),
-                PortDir::Output => (expr, &here),
-                PortDir::Inout => {
-                    self.diags.push(
-                        Diag::warning(
-                            DiagCode::UnsupportedConstruct,
-                            format!(
-                                "`{}` is an inout port of `{}`, which a bundle cannot carry yet",
-                                uport.name, inst.module_name
-                            ),
-                        )
-                        .at(span),
-                    );
-                    continue;
-                }
-            };
-            let process = ProcBuilder {
-                scope,
-                names: body,
-                diags: &mut self.diags,
-                prelude: Vec::new(),
-                depth: 0,
-            }
-            .continuous_assign(lhs, rhs, span);
-            body.push_process(process);
-        }
-    }
-
-    /// `bus_if.slave s` on a module: one port per signal the modport lists,
-    /// with the modport's direction — `s.data`, `s.valid`, ... — and the
-    /// bundle that remembers they were one port.
-    ///
-    /// Which interface, and with which parameters, comes from what the
-    /// instantiation connected when there was one, and from the declaration
-    /// otherwise: a top module's `bus_if.slave s` is the interface with its
-    /// defaults.
-    fn unfold_bundle(
-        &mut self,
-        uport: &UPort,
-        iface_port: &UIfacePort,
-        bindings: &[IfaceBinding],
-        ports: &mut Vec<Port>,
-        body: &mut Body,
-    ) {
-        let bound = bindings.iter().find(|binding| binding.port == uport.name);
-        let (iface_name, params, modport) = match (bound, &iface_port.interface) {
-            (Some(binding), _) => (
-                binding.interface.clone(),
-                binding.params.clone(),
-                iface_port.modport.clone().or_else(|| binding.modport.clone()),
-            ),
-            (None, Some(declared)) => (declared.clone(), Vec::new(), iface_port.modport.clone()),
-            (None, None) => {
-                self.diags.push(
-                    Diag::warning(
-                        DiagCode::PortUnconnected,
-                        format!(
-                            "`{}` is a generic `interface` port, and nothing here says which \
-                             interface it is, so it has no signals",
-                            uport.name
-                        ),
-                    )
-                    .at(uport.span),
-                );
-                // Still a name: passing it on to a child, `.b(b)`, is not a
-                // second mistake, and is not reported as one — here, or in
-                // the parent, which finds an empty bundle to connect to.
-                body.ifaces.insert(
-                    uport.name.clone(),
-                    IfaceInst {
-                        interface: String::new(),
-                        params: Vec::new(),
-                        modport: iface_port.modport.clone(),
-                        members: Vec::new(),
-                    },
-                );
-                body.bundles.push(Bundle {
-                    name: uport.name.clone(),
-                    written: uport.written.clone(),
-                    interface: String::new(),
-                    modport: iface_port.modport.clone(),
-                    ports: Vec::new(),
-                    span: uport.span,
-                });
-                return;
-            }
-        };
-        let Some(iface) = self.interfaces.get(iface_name.as_str()).copied() else {
-            self.diags.push(
-                Diag::warning(
-                    DiagCode::ModuleNotFound,
-                    format!(
-                        "no source for interface `{iface_name}`; port `{}` is left without signals",
-                        uport.name
-                    ),
-                )
-                .at(uport.span),
-            );
-            return;
-        };
-        let signals = self.interface_signals(iface, &params);
-        let directions: Option<Vec<(String, PortDir)>> =
-            modport.as_ref().map(|modport| {
-                match iface.modports.iter().find(|m| m.name == *modport) {
-                    Some(found) => found.members.iter().map(|m| (m.name.clone(), m.dir)).collect(),
-                    None => {
-                        self.diags.push(
-                            Diag::warning(
-                                DiagCode::PortNotFound,
-                                format!("`{iface_name}` has no modport `{modport}`"),
-                            )
-                            .at(uport.span),
-                        );
-                        Vec::new()
-                    }
-                }
-            });
-
-        let mut port_ids = Vec::new();
-        let mut members = Vec::new();
-        for signal in signals {
-            // A modport lists the signals it exposes; a port with no modport
-            // sees them all, and can drive or read any of them.
-            let dir = match &directions {
-                Some(list) => match list.iter().find(|(name, _)| *name == signal.name) {
-                    Some((_, dir)) => *dir,
-                    None => continue,
-                },
-                None => PortDir::Inout,
-            };
-            let name = format!("{}.{}", uport.name, signal.name);
-            let written = (uport.written.is_some() || signal.written.is_some()).then(|| {
-                format!(
-                    "{}.{}",
-                    uport.written.as_deref().unwrap_or(&uport.name),
-                    signal.written.as_deref().unwrap_or(&signal.name)
-                )
-            });
-            let net = body.declare_net(Net {
-                name: name.clone(),
-                written: written.clone(),
-                width: signal.width,
-                kind: signal.kind,
-                type_name: signal.type_name.clone(),
-                synthesised: false,
-                // The net is the interface's signal, declared there; the port
-                // is the module's, declared here.
-                span: signal.span,
-            });
-            body.bind_name(&name, net);
-            ports.push(Port { name, written, dir, net, span: uport.span });
-            port_ids.push(PortId((ports.len() - 1) as u32));
-            members.push((signal.name, net));
-        }
-        body.ifaces.insert(
-            uport.name.clone(),
-            IfaceInst {
-                interface: iface_name.clone(),
-                params: params.clone(),
-                modport: modport.clone(),
-                members,
-            },
-        );
-        body.bundles.push(Bundle {
-            name: uport.name.clone(),
-            written: uport.written.clone(),
-            interface: iface_name,
-            modport,
-            ports: port_ids,
-            span: uport.span,
-        });
-    }
-
-    /// The signals of an interface, sized with the given parameters: its own
-    /// ports first, then what its body declares.
-    fn interface_signals(&mut self, iface: &UInterface, params: &[(String, i64)]) -> Vec<Signal> {
-        let evaluated = self.evaluate_param_list(
-            &iface.params,
-            &iface.imports,
-            params,
-            &iface.name,
-            iface.span,
-        );
-        let (scope, types, _functions) = self.interface_scope(iface, &evaluated);
-        let mut out = Vec::new();
-        for uport in &iface.ports {
-            let width = self.declared_width(
-                uport.packed.as_ref(),
-                uport.net_type,
-                uport.type_name.as_ref(),
-                &types,
-                &scope,
-                uport.span,
-            );
-            let kind = self.net_kind_of(uport.unpacked.as_ref(), &scope, uport.span);
-            out.push(Signal {
-                name: uport.name.clone(),
-                written: uport.written.clone(),
-                width,
-                kind,
-                type_name: uport.type_name.clone(),
-                span: uport.span,
-            });
-        }
-        self.collect_signals(&iface.items, &scope, &types, "", &mut out);
-        out
-    }
-
-    /// The nets an item list declares, by name with any generate prefix, and
-    /// nothing else: the declaration pass of `walk_items`, for reading an
-    /// interface's shape without building its logic.
-    ///
-    /// A `generate for` is not unrolled here — its iterations are named by
-    /// index, which is `walk_items`' job — so an interface that declares its
-    /// signals in a loop unfolds into fewer ports than an instance of it has
-    /// nets. Rare enough to leave, and the connection then says which signal
-    /// is missing.
-    fn collect_signals(
-        &mut self,
-        items: &[UItem],
-        scope: &Scope,
-        types: &TypeWidths,
-        prefix: &str,
-        out: &mut Vec<Signal>,
-    ) {
-        let mut scope = scope.clone();
-        for item in items {
-            match item {
-                UItem::Param { param } => {
-                    let value = param
-                        .default
-                        .as_ref()
-                        .and_then(|default| self.try_eval(default, &scope))
-                        .unwrap_or(0);
-                    let width = param
-                        .packed
-                        .as_ref()
-                        .map(|range| self.width_of(Some(range), &scope, param.span));
-                    bind(&mut scope, &param.name, value, width);
-                }
-                UItem::Net { net } => {
-                    let width = self.declared_width(
-                        net.packed.as_ref(),
-                        Some(net.net_type),
-                        net.type_name.as_ref(),
-                        types,
-                        &scope,
-                        net.span,
-                    );
-                    let kind = self.net_kind_of(net.unpacked.as_ref(), &scope, net.span);
-                    out.push(Signal {
-                        name: format!("{prefix}{}", net.name),
-                        written: net.written.as_ref().map(|written| format!("{prefix}{written}")),
-                        width,
-                        kind,
-                        type_name: net.type_name.clone(),
-                        span: net.span,
-                    });
-                }
-                UItem::GenerateBlock { label, items, .. } => {
-                    let nested = match label {
-                        Some(label) => format!("{prefix}{label}."),
-                        None => prefix.to_string(),
-                    };
-                    self.collect_signals(items, &scope, types, &nested, out);
-                }
-                UItem::GenerateIf { cond, then_items, else_items, .. } => {
-                    match self.try_eval(cond, &scope) {
-                        Some(0) => self.collect_signals(else_items, &scope, types, prefix, out),
-                        Some(_) => self.collect_signals(then_items, &scope, types, prefix, out),
-                        None => {}
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-
     // -------------------------------------------------------------- shared ---
 
     /// Evaluates an expression, turning a failure into a diagnostic.
@@ -2031,188 +1386,6 @@ impl<'a> Elaborator<'a> {
     }
 }
 
-/// The nets and names of one module under construction.
-struct Body {
-    nets: Arena<Net>,
-    /// Innermost scope last. A generate block pushes one so its declarations do
-    /// not escape.
-    names: Vec<HashMap<String, NetId>>,
-    insts: Vec<Instance>,
-    procs: Vec<Process>,
-    skipped: Vec<Skipped>,
-    extra_params: Vec<Param>,
-    /// Functions declared in this module, for inlining at their call sites.
-    functions: HashMap<String, UFunction>,
-    /// Distinguishes one call site from the next when naming their nets.
-    call_sites: usize,
-    /// Typedef widths, for sizing the locals of an inlined function.
-    types: TypeWidths,
-    /// Each package's constants, for the body of a function taken from one.
-    package_scopes: HashMap<String, Scope>,
-    /// The interfaces in reach by name: instances of them, and the module's
-    /// own interface ports, each with the nets its signals became.
-    ifaces: HashMap<String, IfaceInst>,
-    bundles: Vec<Bundle>,
-    iface_insts: Vec<IfaceInstance>,
-}
-
-impl NameResolver for Body {
-    fn resolve_net(&mut self, name: &str, span: Span, diags: &mut Diagnostics) -> NetId {
-        self.lookup_or_create(name, span, diags)
-    }
-
-    fn declare_local(&mut self, name: &str, width: u32, span: Span) -> NetId {
-        self.declare_net(Net {
-            name: name.to_string(),
-            written: None,
-            width,
-            kind: NetKind::Logic,
-            type_name: None,
-            synthesised: true,
-            span,
-        })
-    }
-
-    fn function(&self, name: &str) -> Option<UFunction> {
-        self.functions.get(name).cloned()
-    }
-
-    fn next_call_site(&mut self) -> usize {
-        self.call_sites += 1;
-        self.call_sites - 1
-    }
-
-    fn type_width(&self, name: &str) -> Option<u32> {
-        self.types.get(name).copied()
-    }
-
-    fn package_scope(&self, package: &str) -> Option<Scope> {
-        self.package_scopes.get(package).cloned()
-    }
-
-    fn declared_width_of(&self, name: &str) -> Option<u32> {
-        self.lookup(name).map(|net| self.nets[net].width)
-    }
-
-    fn push_scope(&mut self) {
-        Body::push_scope(self);
-    }
-
-    fn pop_scope(&mut self) {
-        Body::pop_scope(self);
-    }
-}
-
-impl Body {
-    /// Adds a process, and records any hole inside its body against the module.
-    ///
-    /// A statement RTLScope could not model lives in the body as
-    /// `StmtKind::Unsupported`, where a GUI counting `Module::skipped` would
-    /// never see it. Copying it out here is what keeps the "N constructs
-    /// skipped" badge honest about process bodies too (D2).
-    fn push_process(&mut self, process: Process) {
-        let mut holes = Vec::new();
-        process.body.for_each_stmt(&mut |stmt| {
-            if let rtlscope_ir::StmtKind::Unsupported { construct } = &stmt.kind {
-                holes.push(Skipped { construct: construct.clone(), span: stmt.span });
-            }
-        });
-        self.skipped.extend(holes);
-        self.procs.push(process);
-    }
-
-    fn declare_net(&mut self, net: Net) -> NetId {
-        let name = net.name.clone();
-        let id = self.nets.alloc(net);
-        if let Some(scope) = self.names.last_mut() {
-            scope.insert(name, id);
-        }
-        id
-    }
-
-    /// Also make a net reachable by an unprefixed name, for references from
-    /// inside the generate block that declared it.
-    fn bind_name(&mut self, name: &str, id: NetId) {
-        if let Some(scope) = self.names.last_mut() {
-            scope.insert(name.to_string(), id);
-        }
-    }
-
-    fn push_scope(&mut self) {
-        self.names.push(HashMap::new());
-    }
-
-    fn pop_scope(&mut self) {
-        self.names.pop();
-    }
-
-    fn lookup(&self, name: &str) -> Option<NetId> {
-        self.names.iter().rev().find_map(|scope| scope.get(name).copied())
-    }
-
-    /// SystemVerilog creates a one-bit net for an undeclared name used in a
-    /// connection. Real tools do it, so RTLScope does too — but says so, because
-    /// it is far more often a typo than an intention.
-    /// A name like `name`, `name#1`, ... that no net in scope has yet.
-    fn unique_name(&self, name: &str) -> String {
-        if self.lookup(name).is_none() {
-            return name.to_string();
-        }
-        (1..).map(|n| format!("{name}#{n}")).find(|c| self.lookup(c).is_none()).unwrap_or_default()
-    }
-
-    fn lookup_or_create(&mut self, name: &str, span: Span, diags: &mut Diagnostics) -> NetId {
-        if let Some(id) = self.lookup(name) {
-            return id;
-        }
-        // `u_sub.count`: a name that reaches into an instance is a hierarchical
-        // reference, which is not a wire and not in the subset. The stand-in
-        // net keeps the rest of the process readable; the message says why
-        // it is there.
-        let into_instance = name
-            .split_once('.')
-            .is_some_and(|(head, _)| self.insts.iter().any(|inst| inst.name == head));
-        if into_instance {
-            diags.push(
-                Diag::warning(
-                    DiagCode::UnsupportedConstruct,
-                    format!(
-                        "`{name}` reaches into an instance; a hierarchical reference is outside \
-                         the subset, so a one-bit net stands in for it"
-                    ),
-                )
-                .at(span),
-            );
-        } else {
-            diags.push(
-                Diag::warning(
-                    DiagCode::ImplicitNet,
-                    format!("`{name}` was never declared; inferring a one-bit net"),
-                )
-                .at(span),
-            );
-        }
-        self.declare_net(Net {
-            name: name.to_string(),
-            written: None,
-            width: 1,
-            kind: NetKind::Logic,
-            type_name: None,
-            synthesised: false,
-            span,
-        })
-    }
-}
-
-/// What elaboration needs to know about a port of the module being instantiated.
-struct ChildPort {
-    name: String,
-    dir: PortDir,
-    /// The width the connection is coerced to, which is the width of the net a
-    /// connection expression needs.
-    width: u32,
-}
-
 /// Whether an expression names storage that could be driven from the far side.
 ///
 /// A concatenation of signals can receive a value; `!rst_n` cannot.
@@ -2240,6 +1413,19 @@ fn qualified(package: &str, name: &str) -> String {
     format!("{package}::{name}")
 }
 
+/// The value of `'0` / `'1` once a declared width gives it one.
+///
+/// `None` when the width is 0 or past the 64 bits the evaluator carries, so
+/// the caller falls back to the ordinary error rather than a wrong number.
+fn fill_value(ones: bool, width: u32) -> Option<i64> {
+    match (ones, width) {
+        (_, 0) | (_, 65..) => None,
+        (false, _) => Some(0),
+        (true, 64) => Some(-1),
+        (true, width) => Some((1i64 << width) - 1),
+    }
+}
+
 fn bind(scope: &mut Scope, name: &str, value: i64, width: Option<u32>) {
     match width {
         Some(width) => scope.bind_sized(name, value, width),
@@ -2262,122 +1448,6 @@ fn collect_functions(items: &[UItem], out: &mut HashMap<String, UFunction>) {
             _ => {}
         }
     }
-}
-
-/// Every module nothing else instantiates.
-///
-/// A design usually has exactly one, which is its top. Several means the file
-/// set holds more than one design — the ordinary case for a project folder,
-/// where a dozen blocks each have their own bench — and a caller has to say
-/// which one is meant. Offered rather than only complained about, so a window
-/// can turn them into buttons instead of asking somebody to retype one.
-///
-/// In declaration order, which is the order they were written in.
-pub fn candidate_tops(uir: &UDesign) -> Vec<String> {
-    let mut instantiated = HashSet::new();
-    for module in &uir.modules {
-        collect_instantiated(&module.items, &mut instantiated);
-    }
-    uir.modules
-        .iter()
-        .filter(|module| !instantiated.contains(module.name.as_str()))
-        .map(|module| module.name.clone())
-        .collect()
-}
-
-/// Collects every module name instantiated anywhere in an item tree.
-fn collect_instantiated<'a>(items: &'a [UItem], out: &mut HashSet<&'a str>) {
-    for item in items {
-        match item {
-            UItem::Inst { inst } => {
-                out.insert(inst.module_name.as_str());
-            }
-            UItem::GenerateFor { body, .. } => collect_instantiated(body, out),
-            UItem::GenerateIf { then_items, else_items, .. } => {
-                collect_instantiated(then_items, out);
-                collect_instantiated(else_items, out);
-            }
-            UItem::GenerateBlock { items, .. } => collect_instantiated(items, out),
-            _ => {}
-        }
-    }
-}
-
-/// Gives every module the shortest name that still tells it apart.
-///
-/// A module elaborated once keeps its plain name, however many parameters it
-/// has. Only when the same module was elaborated with *different* bindings does
-/// it need a suffix, and then only the parameters that actually differ go in
-/// it: `params_sub$W=16` and `params_sub$W=8`.
-///
-/// Measured on a real design, naming by every parameter produced a
-/// 408-character label for a module that had no twin to be told apart from.
-/// The full values are in `Module::params` either way, so nothing is lost.
-fn name_specialisations(modules: &mut Arena<Module>) {
-    // base name -> the parameter bindings each specialisation was built with
-    let mut groups: HashMap<String, Vec<Vec<(String, i64)>>> = HashMap::new();
-    for module in modules.iter() {
-        groups.entry(module.base_name.clone()).or_default().push(bindings_of(module));
-    }
-
-    // Within a group, the parameters worth naming are the ones that vary.
-    let distinguishing: HashMap<String, Vec<String>> = groups
-        .iter()
-        .map(|(base, all)| {
-            if all.len() < 2 {
-                return (base.clone(), Vec::new());
-            }
-            let first = &all[0];
-            let names = first
-                .iter()
-                .filter(|(name, value)| {
-                    all.iter().any(|other| other.iter().any(|(n, v)| n == name && v != value))
-                })
-                .map(|(name, _)| name.clone())
-                .collect();
-            (base.clone(), names)
-        })
-        .collect();
-
-    for module in modules.iter_mut() {
-        let Some(names) = distinguishing.get(&module.base_name) else { continue };
-        if names.is_empty() {
-            module.name = module.base_name.clone();
-            continue;
-        }
-        let suffix: Vec<String> = module
-            .params
-            .iter()
-            .filter(|param| names.contains(&param.name))
-            .map(|param| format!("{}={}", param.name, param.value))
-            .collect();
-        module.name = if suffix.is_empty() {
-            module.base_name.clone()
-        } else {
-            format!("{}${}", module.base_name, suffix.join(","))
-        };
-    }
-}
-
-/// The overridable parameter values a module was elaborated with.
-fn bindings_of(module: &Module) -> Vec<(String, i64)> {
-    module
-        .params
-        .iter()
-        .filter(|param| !param.is_local)
-        .map(|param| (param.name.clone(), param.value))
-        .collect()
-}
-
-/// The name a module is built with, before [`name_specialisations`] shortens
-/// it. Unique by construction, since the key is what made it a distinct module.
-fn specialised_name(base: &str, key: &SpecKey) -> String {
-    if key.1.is_empty() {
-        return base.to_string();
-    }
-    let bindings: Vec<String> =
-        key.1.iter().map(|(name, value)| format!("{name}={value}")).collect();
-    format!("{base}${}", bindings.join(","))
 }
 
 fn code_for(error: &EvalError) -> DiagCode {

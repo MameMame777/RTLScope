@@ -18,4 +18,4 @@ pub use block::{Block, BlockEdge, BlockGraph, BlockNode, WireKind};
 pub use geom::{BoxKind, DiagramGeom, NodeBox, Pin, Point, Rect, Side, Wire};
 pub use route::{diagram, diagram_staged};
 pub use state::{EdgeShape, StateEdge, StateGeom, StateNode, state_diagram};
-pub use svg::{SvgOptions, render, render_states};
+pub use svg::{StateOptions, SvgOptions, render, render_linked, render_states, render_states_with};

@@ -1,0 +1,14 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"dump-ports\", \"adder.sv\", \"--no-such-flag\"])"
+---
+exit: 2
+--- stdout ---
+--- stderr ---
+error: unexpected argument '--no-such-flag' found
+
+  tip: to pass '--no-such-flag' as a value, use '-- --no-such-flag'
+
+Usage: rtlscope.exe dump-ports <FILE>...
+
+For more information, try '--help'.

@@ -1,0 +1,24 @@
+S=2 OUTZ=3
+in:clk	in	clk	0	-	-	-	-
+in:arst_n	in	arst_n	0	-	-	-	top
+in:a	in	a	0	-	-	-	top
+in:b	in	b	0	-	-	-	top
+in:c	in	c	0	-	-	-	top
+in:cnt_in	in	cnt_in	0	-	-	-	top
+out:o_load	out	o_load	3	-	-	-	top
+out:o_notidle	out	o_notidle	3	-	-	-	top
+out:o_mid	out	o_mid	3	-	-	-	top
+out:q	out	q	3	-	-	-	top
+out:qw	out	qw	3	-	-	-	top
+$add$cases/c6.sv:24$18	comb	$add$cases/c6.sv:24$18	2	1	-	-	top
+$auto$ff.cc:337:slice$60	ff	w	1	-	1	0	top
+$eq$cases/c6.sv:13$5	comb	$eq$cases/c6.sv:13$5	1	1	-	-	top
+$fsm$\st$52	ff	st	1	-	1	0	top
+$logic_and$cases/c6.sv:12$4	comb	$logic_and$cases/c6.sv:12$4	1	1	-	-	top
+$logic_and$cases/c6.sv:15$7	comb	$logic_and$cases/c6.sv:15$7	1	3	-	-	top
+$logic_and$cases/c6.sv:15$9	comb	$logic_and$cases/c6.sv:15$9	1	1	-	-	top
+$logic_not$cases/c6.sv:15$8	comb	$logic_not$cases/c6.sv:15$8	1	2	-	-	top
+$lt$cases/c6.sv:14$6	comb	$lt$cases/c6.sv:14$6	1	1	-	-	top
+$or$cases/c6.sv:23$16	comb	$or$cases/c6.sv:23$16	2	1	-	-	top
+$procdff$46	ff	r	2	-	2	0	top
+$xor$cases/c6.sv:17$11	comb	$xor$cases/c6.sv:17$11	1	1	-	-	top

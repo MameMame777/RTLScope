@@ -957,25 +957,17 @@ before reading its cells, and `problems` for what could not be worked out."
             // Deepest first, so without a clock the domain reported is the
             // deepest one the dump actually has.
             let report = pipeline::analyse(design);
-            let found = match &clock {
-                Some(name) => report.domains.iter().find(|domain| {
-                    domain.clock == *name || domain.clock.rsplit('.').next() == Some(name.as_str())
-                }),
-                None => {
-                    report.domains.iter().find(|domain| matches.by_ir_name(&domain.clock).is_some())
-                }
-            };
-            let Some(domain) = found else {
-                let known: Vec<&str> = report.domains.iter().map(|d| d.clock.as_str()).collect();
-                return Err(ErrorData::invalid_params(
-                    format!(
-                        "no clock domain of this design was found in the dump; the design has \
-                         {known:?}. Pass `clock` to name one, or `prefix` if the scope was \
-                         inferred wrongly."
-                    ),
-                    None,
-                ));
-            };
+            let domain = rtlscope_wave::stages::pick_domain(&report, &matches, clock.as_deref())
+                .map_err(|known| {
+                    ErrorData::invalid_params(
+                        format!(
+                            "no clock domain of this design was found in the dump; the design has \
+                             {known:?}. Pass `clock` to name one, or `prefix` if the scope was \
+                             inferred wrongly."
+                        ),
+                        None,
+                    )
+                })?;
 
             let mut layout = rtlscope_wave::Layout::window(first, count);
             layout.valid = stage_pairs(&named)?;
@@ -1334,24 +1326,18 @@ fn json<T: Serialize>(value: T) -> serde_json::Value {
 
 /// `stage=signal` bindings, where the stage is a number and the signal a name.
 fn stage_pairs(given: &[String]) -> Result<Vec<(usize, String)>, ErrorData> {
-    given
-        .iter()
-        .map(|entry| {
-            let Some((stage, signal)) = entry.split_once('=') else {
-                return Err(ErrorData::invalid_params(
-                    format!("`{entry}` is not a binding; write it as `stage=signal`"),
-                    None,
-                ));
-            };
-            let stage: usize = stage.trim().parse().map_err(|_| {
-                ErrorData::invalid_params(
-                    format!("`{entry}` names no stage; the left side is a stage number"),
-                    None,
-                )
-            })?;
-            Ok((stage, signal.to_string()))
-        })
-        .collect()
+    use rtlscope_wave::stages::StagePairError;
+    rtlscope_wave::stages::parse_stage_pairs(given).map_err(|error| {
+        let message = match error {
+            StagePairError::NoEquals(entry) => {
+                format!("`{entry}` is not a binding; write it as `stage=signal`")
+            }
+            StagePairError::NotAStage { entry, .. } => {
+                format!("`{entry}` names no stage; the left side is a stage number")
+            }
+        };
+        ErrorData::invalid_params(message, None)
+    })
 }
 
 /// Opens a dump, turning a missing file into something a caller can act on.

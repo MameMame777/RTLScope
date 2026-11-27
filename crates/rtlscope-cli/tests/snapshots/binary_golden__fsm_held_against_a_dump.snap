@@ -1,0 +1,22 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"fsm\", \"fsm.sv\", \"--wave\", \"waves/fsm.vcd\"])"
+---
+exit: 0
+--- stdout ---
+1 state machine(s)
+
+fsm.state  (3 states, 4 transitions)
+  at      <fixtures>/fsm.sv:18:5
+  clock   clk
+  next    next_state
+  reset   S_IDLE
+  transitions
+    S_IDLE -> S_RUN  when start
+    S_RUN -> S_WAIT
+    S_WAIT -> S_IDLE  when done
+    (any other) -> S_IDLE
+  actions
+    S_RUN: busy = 1
+    S_WAIT: busy = 1
+--- stderr ---

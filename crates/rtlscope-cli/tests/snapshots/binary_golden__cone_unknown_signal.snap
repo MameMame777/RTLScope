@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"cone\", \"nothing_like_it\", \"pipeline3.sv\"])"
+---
+exit: 1
+--- stdout ---
+--- stderr ---
+no signal called `nothing_like_it` in this design

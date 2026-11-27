@@ -1,0 +1,47 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"lint\", \"latch.sv\", \"--top\", \"latch_check\", \"--json\", \"--pretty\"])"
+---
+exit: 0
+--- stdout ---
+{
+  "latches": [
+    {
+      "module": "latch_check",
+      "net": "y_if",
+      "because": "this `if` has no `else`",
+      "span": {
+        "file": 0,
+        "line": 26,
+        "col": 31,
+        "len": 4
+      },
+      "process_span": {
+        "file": 0,
+        "line": 24,
+        "col": 5,
+        "len": 11
+      }
+    },
+    {
+      "module": "latch_check",
+      "net": "y_case",
+      "because": "this `case` has no `default`",
+      "span": {
+        "file": 0,
+        "line": 31,
+        "col": 9,
+        "len": 4
+      },
+      "process_span": {
+        "file": 0,
+        "line": 30,
+        "col": 5,
+        "len": 11
+      }
+    }
+  ],
+  "dead_nets": [],
+  "dead_modules": []
+}
+--- stderr ---

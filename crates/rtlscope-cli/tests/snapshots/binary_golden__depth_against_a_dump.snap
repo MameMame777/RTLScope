@@ -1,0 +1,21 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(&\n[\"depth\", \"in_data\", \"out_data\", \"pipeline3.sv\", \"--dump\",\n\"waves/pipeline3.vcd\"])"
+---
+exit: 0
+--- stdout ---
+in_data -> out_data: 3 clock(s) on clk
+
+1 way(s) through
+  3:
+    data_d1 at <fixtures>/pipeline3.sv:17:19
+    data_d2 at <fixtures>/pipeline3.sv:17:29
+    data_d3 at <fixtures>/pipeline3.sv:17:39
+
+measured over clk
+  38 sample(s): 0 shortest, 1 typical, 1 longest
+     0 cycle(s) #                                1
+     1 cycle(s) ################################ 37
+  note: 1 change(s) of `in_data` had no matching change of `out_data` before the recording ended
+  measured 0, which the structure's 3 does not allow — the pairing matched the wrong changes, or these are not the two signals meant
+--- stderr ---

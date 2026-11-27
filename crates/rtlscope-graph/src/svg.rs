@@ -12,9 +12,9 @@
 
 use std::fmt::Write as _;
 
-use rtlscope_ir::FileTable;
+use rtlscope_ir::{Design, FileTable, Span};
 
-use crate::block::WireKind;
+use crate::block::{BlockNode, WireKind};
 use crate::geom::{BoxKind, DiagramGeom, NodeBox, Rect, Side, Wire};
 use crate::state::{EdgeShape, StateGeom};
 
@@ -26,6 +26,24 @@ pub struct SvgOptions {
 }
 
 pub fn render(geom: &DiagramGeom, files: &FileTable, options: &SvgOptions) -> String {
+    render_inner(geom, files, options, None)
+}
+
+/// The same picture, with each box and wire saying where it was written as
+/// `data-loc="<path>:<line>"`, and each instance which module it is as
+/// `data-module`, for a screen that jumps to the source on a click and into the
+/// module on a double click. Kept apart from [`render`] so a written-out SVG
+/// and its golden tests stay as they were.
+pub fn render_linked(geom: &DiagramGeom, design: &Design, options: &SvgOptions) -> String {
+    render_inner(geom, &design.files, options, Some(design))
+}
+
+fn render_inner(
+    geom: &DiagramGeom,
+    files: &FileTable,
+    options: &SvgOptions,
+    links: Option<&Design>,
+) -> String {
     let mut out = String::new();
 
     let _ = writeln!(
@@ -43,19 +61,57 @@ pub fn render(geom: &DiagramGeom, files: &FileTable, options: &SvgOptions) -> St
         if !options.show_clocks && wire.kind != WireKind::Signal {
             continue;
         }
-        write_wire(&mut out, wire, files);
+        write_wire(&mut out, wire, files, links.is_some());
     }
     let _ = writeln!(out, "</g>");
 
+    let drawn =
+        links.and_then(|design| design.module_by_name(&geom.module).map(|(_, m)| (design, m)));
     for node in &geom.boxes {
-        write_box(&mut out, node, files);
+        let module = match (drawn, &node.node) {
+            (Some((design, here)), BlockNode::Inst(id)) => {
+                here.insts.get(id.0 as usize).map(|inst| design.module(inst.of).name.as_str())
+            }
+            _ => None,
+        };
+        // 画面が「この箱はどのインスタンスか」を引くための名前。畳んだ箱は全員の名前
+        let inst_names = match (drawn, node.kind) {
+            (Some((_, here)), BoxKind::Instance) => instance_names(here, &node.members),
+            _ => String::new(),
+        };
+        write_box(&mut out, node, files, links.is_some(), module, &inst_names);
     }
 
     let _ = writeln!(out, "</svg>");
     out
 }
 
-fn write_wire(out: &mut String, wire: &Wire, files: &FileTable) {
+/// 箱が表すインスタンスの名前（`Instance::name` = `dh-rtl` の `ModuleRow.instance` と同じ）を空白区切りで。
+/// 畳んだ箱（番号付きの並び・generate）は全員。名前は識別子なので空白は入らないが、
+/// 空白区切りを壊さないよう、空白を含む名前（拡張識別子の崩れなど）は入れない
+fn instance_names(here: &rtlscope_ir::Module, members: &[BlockNode]) -> String {
+    let names: Vec<&str> = members
+        .iter()
+        .filter_map(|member| match member {
+            BlockNode::Inst(id) => here.insts.get(id.0 as usize).map(|inst| inst.name.as_str()),
+            _ => None,
+        })
+        .filter(|name| !name.is_empty() && !name.chars().any(char::is_whitespace))
+        .collect();
+    names.join(" ")
+}
+
+/// ` data-loc="<path>:<line>"`, or nothing when the span has no file.
+fn loc_attr(files: &FileTable, span: Span) -> String {
+    match files.path(span.file) {
+        Some(path) => {
+            format!(r#" data-loc="{}:{}""#, escape(&path.display().to_string()), span.line)
+        }
+        None => String::new(),
+    }
+}
+
+fn write_wire(out: &mut String, wire: &Wire, files: &FileTable, links: bool) {
     let points: Vec<String> =
         wire.points.iter().map(|point| format!("{},{}", round(point.x), round(point.y))).collect();
 
@@ -67,9 +123,18 @@ fn write_wire(out: &mut String, wire: &Wire, files: &FileTable) {
         WireKind::Reset => ("#8a6412", r#" stroke-dasharray="2 3""#),
     };
 
+    let loc = match links {
+        true => format!(
+            r#"{} data-net="{}"{}"#,
+            loc_attr(files, wire.span),
+            escape(&wire.label),
+            if wire.decides { r#" data-decides="1""# } else { "" }
+        ),
+        false => String::new(),
+    };
     let _ = writeln!(
         out,
-        r#"<polyline points="{}" stroke="{stroke}"{dash}><title>{} — {}</title></polyline>"#,
+        r#"<polyline points="{}" stroke="{stroke}"{dash}{loc}><title>{} — {}</title></polyline>"#,
         points.join(" "),
         escape(&wire.label),
         escape(&files.render(wire.span))
@@ -98,7 +163,14 @@ fn label_anchor(wire: &Wire) -> Option<(f64, f64)> {
         .map(|pair| ((pair[0].x + pair[1].x) / 2.0, pair[0].y))
 }
 
-fn write_box(out: &mut String, node: &NodeBox, files: &FileTable) {
+fn write_box(
+    out: &mut String,
+    node: &NodeBox,
+    files: &FileTable,
+    links: bool,
+    module: Option<&str>,
+    inst_names: &str,
+) {
     let (fill, stroke) = match node.kind {
         BoxKind::InputPort | BoxKind::OutputPort => ("#f1f4f6", "#8797a5"),
         BoxKind::Instance if node.blackbox => ("#f3e2da", "#a93c0c"),
@@ -109,7 +181,23 @@ fn write_box(out: &mut String, node: &NodeBox, files: &FileTable) {
 
     let port = crate::geom::port(node.kind, &node.rect);
 
-    let _ = writeln!(out, "<g>");
+    match links {
+        true => {
+            let module = module.map_or(String::new(), |m| format!(r#" data-module="{}""#, escape(m)));
+            // インスタンスの箱は data-inst、プロセス・段の箱は data-proc（このモジュールに直接書かれた論理）
+            let who = if !inst_names.is_empty() {
+                format!(r#" data-inst="{}""#, escape(inst_names))
+            } else if node.kind == BoxKind::Process {
+                r#" data-proc="1""#.to_string()
+            } else {
+                String::new()
+            };
+            let _ = writeln!(out, "<g{}{module}{who}>", loc_attr(files, node.span));
+        }
+        false => {
+            let _ = writeln!(out, "<g>");
+        }
+    }
     // A folded row is a stack: a card or two behind, up and to the right, as
     // the window draws it.
     for depth in (1..node.count.min(3)).rev() {
@@ -258,7 +346,32 @@ fn write_shape(
 /// transition carries its guard. Each state and arrow has a `<title>` with
 /// where it was written, as the block diagram's boxes do.
 pub fn render_states(geom: &StateGeom, files: &FileTable) -> String {
+    render_states_with(geom, files, &StateOptions::default())
+}
+
+/// What a state diagram can carry besides its states, for the screen.
+#[derive(Debug, Clone, Default)]
+pub struct StateOptions<'a> {
+    /// `data-loc` on each state and arrow, and `data-state` on each state.
+    pub links: bool,
+    /// What a recording showed the register doing: each move with how many
+    /// times it was made, and the states it was in. With it, an arrow carries
+    /// `×N`, a move never made is dashed, and a state never entered is faint.
+    pub recorded: Option<&'a rtlscope_analyse::fsm::Recorded>,
+    /// The state the register was in at the cursor, ringed.
+    pub at: Option<&'a str>,
+}
+
+/// [`render_states`], with what [`StateOptions`] adds.
+pub fn render_states_with(geom: &StateGeom, files: &FileTable, options: &StateOptions) -> String {
     let mut out = String::new();
+    let taken = |from: &str, to: &str| {
+        options.recorded.map(|r| {
+            r.taken.iter().find(|(f, t, _)| f == from && t == to).map_or(0, |(_, _, n)| *n)
+        })
+    };
+    let entered =
+        |state: &str| options.recorded.map(|r| r.entered.iter().any(|name| name == state));
     // Room on the left for the stubs that come in from outside the picture,
     // long enough that `default` sits on its arrow and clear of the state.
     let stub = 60.0;
@@ -288,20 +401,41 @@ pub fn render_states(geom: &StateGeom, files: &FileTable) -> String {
             EdgeShape::Forward => "#2b4e6e",
             _ => "#8797a5",
         };
+        let names = (geom.states.get(edge.from), geom.states.get(edge.to));
+        let count = match names {
+            (Some(from), Some(to)) => taken(&from.name, &to.name),
+            _ => None,
+        };
+        // A move the recording never made: dashed, so the eye finds it first.
+        let dash = if count == Some(0) { r#" stroke-dasharray="4 3""# } else { "" };
+        let loc = match (options.links, names) {
+            (true, (Some(from), Some(to))) => format!(
+                r#"{} data-from="{}" data-to="{}""#,
+                loc_attr(files, edge.span),
+                escape(&from.name),
+                escape(&to.name)
+            ),
+            _ => String::new(),
+        };
         let _ = writeln!(
             out,
-            r#"<polyline points="{}" fill="none" stroke="{stroke}" stroke-width="1.2" marker-end="url(#arrow)"><title>{} — {}</title></polyline>"#,
+            r#"<polyline points="{}" fill="none" stroke="{stroke}" stroke-width="1.2" marker-end="url(#arrow)"{dash}{loc}><title>{} — {}</title></polyline>"#,
             points.join(" "),
             escape(&edge.label),
             escape(&files.render(edge.span))
         );
-        if !edge.label.is_empty() {
+        let label = match count {
+            Some(n) if edge.label.is_empty() => format!("×{n}"),
+            Some(n) => format!("{} ×{n}", edge.label),
+            None => edge.label.clone(),
+        };
+        if !label.is_empty() {
             let _ = writeln!(
                 out,
                 r##"<text x="{}" y="{}" text-anchor="middle" font-size="9" fill="#54626f">{}</text>"##,
                 round(edge.label_at.x),
                 round(edge.label_at.y - 2.0),
-                escape(&edge.label)
+                escape(&label)
             );
         }
     }
@@ -317,9 +451,29 @@ pub fn render_states(geom: &StateGeom, files: &FileTable) -> String {
         } else {
             ("#ffffff", "#54626f")
         };
+        // A state the recording never entered: faint.
+        let faint = entered(&state.name) == Some(false);
+        let opacity = if faint { r#" opacity="0.45""# } else { "" };
+        let loc = match options.links {
+            true => {
+                format!(r#"{} data-state="{}""#, loc_attr(files, state.span), escape(&state.name))
+            }
+            false => String::new(),
+        };
+        if options.at == Some(state.name.as_str()) {
+            let _ = writeln!(
+                out,
+                r##"<rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="none" stroke="#d97706" stroke-width="2.5"/>"##,
+                round(r.x - 4.0),
+                round(r.y - 4.0),
+                round(r.width + 8.0),
+                round(r.height + 8.0),
+                round(r.height / 2.0 + 4.0)
+            );
+        }
         let _ = writeln!(
             out,
-            r#"<g><rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{fill}" stroke="{stroke}"/><title>{} — {}</title>"#,
+            r#"<g{opacity}{loc}><rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{fill}" stroke="{stroke}"/><title>{} — {}</title>"#,
             round(r.x),
             round(r.y),
             round(r.width),

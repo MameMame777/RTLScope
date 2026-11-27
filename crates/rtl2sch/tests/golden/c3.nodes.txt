@@ -1,0 +1,16 @@
+S=1 OUTZ=2
+in:clk	in	clk	0	-	-	-	top
+in:arst	in	arst	0	-	-	-	top
+in:sel	in	sel	0	-	-	-	top
+in:a	in	a	0	-	-	-	top
+in:b	in	b	0	-	-	-	top
+out:y	out	y	2	-	-	-	top
+out:z	out	z	2	-	-	-	top
+out:k	out	k	2	-	-	-	top
+$add$cases/c3.sv:13$5	comb	$add$cases/c3.sv:13$5	2	1	-	-	top
+$auto$proc_dlatch.cc:439:proc_dlatch$24	comb	$auto$proc_dlatch.cc:439:proc_dlatch$24	1	1	-	-	top
+$procdff$28	ff	r	1	-	1	0	top
+$procmux$10	comb	$procmux$10	2	2	-	-	top
+$procmux$11_CMP0	comb	$procmux$11_CMP0	1	1	-	-	top
+$procmux$12_CMP0	comb	$procmux$12_CMP0	1	1	-	-	top
+$procmux$13_CMP0	comb	$procmux$13_CMP0	1	1	-	-	top

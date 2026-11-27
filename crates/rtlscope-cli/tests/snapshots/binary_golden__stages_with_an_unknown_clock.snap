@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(&\n[\"stages\", \"waves/pipeline3.vcd\", \"pipeline3.sv\", \"--clock\", \"no_such_clock\"])"
+---
+exit: 2
+--- stdout ---
+--- stderr ---
+error: no clock domain of this design was found in the dump; the design has ["clk"].              Pass --clock to name one, or --prefix if the scope was inferred wrongly.

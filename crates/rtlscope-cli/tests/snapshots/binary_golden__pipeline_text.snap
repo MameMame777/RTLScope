@@ -1,0 +1,13 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"pipeline\", \"pipeline3.sv\"])"
+---
+exit: 0
+--- stdout ---
+6 register(s) over 1 clock domain(s)
+
+clk  — 3 stage(s) deep
+  stage   0  data_d1, valid_d1
+  stage   1  data_d2, valid_d2
+  stage   2  data_d3, valid_d3
+--- stderr ---

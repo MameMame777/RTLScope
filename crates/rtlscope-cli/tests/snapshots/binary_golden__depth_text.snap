@@ -1,0 +1,14 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"depth\", \"in_data\", \"out_data\", \"pipeline3.sv\"])"
+---
+exit: 0
+--- stdout ---
+in_data -> out_data: 3 clock(s) on clk
+
+1 way(s) through
+  3:
+    data_d1 at <fixtures>/pipeline3.sv:17:19
+    data_d2 at <fixtures>/pipeline3.sv:17:29
+    data_d3 at <fixtures>/pipeline3.sv:17:39
+--- stderr ---

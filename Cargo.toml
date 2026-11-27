@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# Third-party crates kept in-tree are not members (vendor/sv-parser-parser/VENDORED.md).
+exclude = ["vendor"]
 
 [workspace.package]
 edition = "2024"
@@ -22,6 +24,10 @@ rtlscope-fixtures = { path = "crates/rtlscope-fixtures" }
 rtlscope-veryl = { path = "crates/rtlscope-veryl" }
 rtlscope-read = { path = "crates/rtlscope-read" }
 rtlscope-spec = { path = "crates/rtlscope-spec" }
+rtlscope-timing = { path = "crates/rtlscope-timing" }
+rtl2sch = { path = "crates/rtl2sch" }
+rtl2doc = { path = "crates/rtl2doc" }
+rtlscope-docs = { path = "crates/rtlscope-docs" }
 
 sv-parser = "0.13.5"
 wellen = "0.25.6"
@@ -46,6 +52,18 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "sig
 rfd = "0.17"
 # Source Map v3, for reading the .sv.map a transpiler leaves beside its SystemVerilog.
 sourcemap = "9"
+# rtl2sch: Yosys's JSON tables carry meaning in their order, so they are read in
+# order (serde_json's preserve_order is not used).
+indexmap = { version = "2.14", features = ["serde"] }
+# rtl2doc's index.html: Markdown to HTML, with tables as the only extension.
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+
+# sv-parser-parser keeps its packrat table at a fixed 1024 entries, and a valid
+# expression that overflows it parses as a syntax error. The copy in vendor/
+# differs from upstream by that one line; drop this [patch] and vendor/ once
+# upstream is fixed (vendor/sv-parser-parser/VENDORED.md).
+[patch.crates-io]
+sv-parser-parser = { path = "vendor/sv-parser-parser" }
 
 [profile.release]
 opt-level = 2

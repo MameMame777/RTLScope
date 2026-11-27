@@ -1,0 +1,12 @@
+機能	段	FF
+acc	3	acc_r
+ctrl	1	cnt
+ctrl	1	state
+ctrl	1	v1
+ctrl	2	v2
+ctrl	3	v3
+input	1	a_r
+input	1	b_r
+output	4	out_r
+output	4	ov_r
+u_mul	2	u_mul.prod_r

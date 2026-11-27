@@ -1,0 +1,695 @@
+size	2330	1898
+stages	5	6	16
+col	0	0	in	0	130	86
+col	1	1	comb	6	302	54
+col	2	1	comb	5	394	38
+col	3	1	comb	4	478	38
+col	4	1	comb	3	586	54
+col	5	1	comb	2	742	54
+col	6	1	comb	1	922	38
+col	7	1	ff	0	1102	174
+col	8	2	comb	1	1378	38
+col	9	2	ff	0	1478	64
+col	10	3	comb	1	1580	34
+col	11	3	ff	0	1676	64
+col	12	4	comb	1	1770	38
+col	13	4	ff	0	1878	64
+col	14	5	ff	0	2012	128
+col	15	6	out	0	2194	86
+lane	0	u_slice	80	266	3
+lane	1	u_dp	432	293	5
+lane	2	u_fifo	827	389	6
+lane	3	top	1326	119	1
+lane	4	u_ctrl	1515	273	6
+node	in:rst_n	0	u_dp	port	130	599	86	22	0
+pin	in:rst_n	Y	86	11	out
+node	in:start	0	u_ctrl	port	130	1557	86	22	0
+pin	in:start	Y	86	11	out
+node	in:stop	0	u_ctrl	port	130	1609	86	22	0
+pin	in:stop	Y	86	11	out
+node	in:gain	0	u_dp	port	130	484	86	22	0
+pin	in:gain	Y	86	11	out
+node	in:offset	0	u_dp	port	130	536	86	22	0
+pin	in:offset	Y	86	11	out
+node	in:s_tdata	0	u_slice	port	130	123	86	22	0
+pin	in:s_tdata	Y	86	11	out
+node	in:s_tlast	0	u_slice	port	130	227	86	22	0
+pin	in:s_tlast	Y	86	11	out
+node	in:s_tvalid	0	u_slice	port	130	175	86	22	0
+pin	in:s_tvalid	Y	86	11	out
+node	out:s_tready	15	u_slice	port	2194	130	86	22	0
+pin	out:s_tready	A	0	11	in
+node	out:m_tdata	15	u_fifo	port	2194	1151	86	22	0
+pin	out:m_tdata	A	0	11	in
+node	out:m_tlast	15	u_fifo	port	2194	1203	86	22	0
+pin	out:m_tlast	A	0	11	in
+node	out:m_tvalid	15	u_fifo	port	2194	863	86	22	0
+pin	out:m_tvalid	A	0	11	in
+node	in:m_tready	0	u_fifo	port	130	853	86	22	0
+pin	in:m_tready	Y	86	11	out
+node	out:pkt_cnt	15	u_ctrl	port	2194	1741	86	22	0
+pin	out:pkt_cnt	A	0	11	in
+node	$auto$ff.cc:337:slice$185	7	u_slice	ff	1102	120	64	58	14
+pin	$auto$ff.cc:337:slice$185	D	0	14	in
+pin	$auto$ff.cc:337:slice$185	EN	0	32	in
+pin	$auto$ff.cc:337:slice$185	Q	64	14	out
+node	$auto$ff.cc:337:slice$186	7	u_slice	ff	1102	208	64	58	14
+pin	$auto$ff.cc:337:slice$186	D	0	14	in
+pin	$auto$ff.cc:337:slice$186	EN	0	32	in
+pin	$auto$ff.cc:337:slice$186	Q	64	14	out
+node	$auto$ff.cc:337:slice$187	7	u_slice	ff	1102	296	64	76	14
+pin	$auto$ff.cc:337:slice$187	D	0	14	in
+pin	$auto$ff.cc:337:slice$187	EN	0	32	in
+pin	$auto$ff.cc:337:slice$187	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$187	Q	64	14	out
+node	$auto$ff.cc:337:slice$189	13	u_dp	ff	1878	481	64	76	14
+pin	$auto$ff.cc:337:slice$189	D	0	14	in
+pin	$auto$ff.cc:337:slice$189	EN	0	32	in
+pin	$auto$ff.cc:337:slice$189	SRST	0	50	in
+pin	$auto$ff.cc:337:slice$189	Q	64	14	out
+node	$auto$ff.cc:337:slice$190	11	u_dp	ff	1676	481	64	58	14
+pin	$auto$ff.cc:337:slice$190	D	0	14	in
+pin	$auto$ff.cc:337:slice$190	EN	0	32	in
+pin	$auto$ff.cc:337:slice$190	Q	64	14	out
+node	$auto$ff.cc:337:slice$191	7	u_ctrl	ff	1102	1738	64	76	14
+pin	$auto$ff.cc:337:slice$191	D	0	14	in
+pin	$auto$ff.cc:337:slice$191	EN	0	32	in
+pin	$auto$ff.cc:337:slice$191	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$191	Q	64	14	out
+node	$auto$ff.cc:337:slice$200	7	u_fifo	ff	1102	1166	64	76	14
+pin	$auto$ff.cc:337:slice$200	D	0	14	in
+pin	$auto$ff.cc:337:slice$200	EN	0	32	in
+pin	$auto$ff.cc:337:slice$200	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$200	Q	64	14	out
+node	$auto$ff.cc:337:slice$201	7	u_fifo	ff	1102	1060	64	76	14
+pin	$auto$ff.cc:337:slice$201	D	0	14	in
+pin	$auto$ff.cc:337:slice$201	EN	0	32	in
+pin	$auto$ff.cc:337:slice$201	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$201	Q	64	14	out
+node	$auto$ff.cc:337:slice$202#0	9	u_dp	ff	1478	666	64	58	14
+pin	$auto$ff.cc:337:slice$202#0	D	0	14	in
+pin	$auto$ff.cc:337:slice$202#0	EN	0	32	in
+pin	$auto$ff.cc:337:slice$202#0	Q	64	14	out
+node	$auto$ff.cc:337:slice$202#1	11	u_dp	ff	1676	675	64	58	14
+pin	$auto$ff.cc:337:slice$202#1	D	0	14	in
+pin	$auto$ff.cc:337:slice$202#1	EN	0	32	in
+pin	$auto$ff.cc:337:slice$202#1	Q	64	14	out
+node	$auto$ff.cc:337:slice$202#2	13	u_dp	ff	1878	693	64	58	14
+pin	$auto$ff.cc:337:slice$202#2	D	0	14	in
+pin	$auto$ff.cc:337:slice$202#2	EN	0	32	in
+pin	$auto$ff.cc:337:slice$202#2	Q	64	14	out
+node	$auto$ff.cc:337:slice$203	9	u_dp	ff	1478	472	64	58	14
+pin	$auto$ff.cc:337:slice$203	D	0	14	in
+pin	$auto$ff.cc:337:slice$203	EN	0	32	in
+pin	$auto$ff.cc:337:slice$203	Q	64	14	out
+node	$auto$ff.cc:337:slice$204#0	9	u_dp	ff	1478	560	64	76	14
+pin	$auto$ff.cc:337:slice$204#0	D	0	14	in
+pin	$auto$ff.cc:337:slice$204#0	EN	0	32	in
+pin	$auto$ff.cc:337:slice$204#0	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$204#0	Q	64	14	out
+node	$auto$ff.cc:337:slice$204#1	11	u_dp	ff	1676	569	64	76	14
+pin	$auto$ff.cc:337:slice$204#1	D	0	14	in
+pin	$auto$ff.cc:337:slice$204#1	EN	0	32	in
+pin	$auto$ff.cc:337:slice$204#1	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$204#1	Q	64	14	out
+node	$auto$ff.cc:337:slice$204#2	13	u_dp	ff	1878	587	64	76	14
+pin	$auto$ff.cc:337:slice$204#2	D	0	14	in
+pin	$auto$ff.cc:337:slice$204#2	EN	0	32	in
+pin	$auto$ff.cc:337:slice$204#2	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$204#2	Q	64	14	out
+node	$auto$opt_dff.cc:235:make_patterns_logic$193	5	u_ctrl	cmp	742	1555	54	26	0
+pin	$auto$opt_dff.cc:235:make_patterns_logic$193	A	0	13	in
+pin	$auto$opt_dff.cc:235:make_patterns_logic$193	Y	54	13	out
+node	$auto$opt_dff.cc:235:make_patterns_logic$195	5	u_ctrl	or	742	1611	38	30	0
+pin	$auto$opt_dff.cc:235:make_patterns_logic$195	A	0	15	in
+pin	$auto$opt_dff.cc:235:make_patterns_logic$195	Y	38	15	out
+node	$auto$opt_dff.cc:235:make_patterns_logic$197	5	u_ctrl	cmp	742	1671	54	26	0
+pin	$auto$opt_dff.cc:235:make_patterns_logic$197	A	0	13	in
+pin	$auto$opt_dff.cc:235:make_patterns_logic$197	Y	54	13	out
+node	$auto$opt_dff.cc:252:make_patterns_logic$199	6	u_ctrl	and	922	1669	38	30	0
+pin	$auto$opt_dff.cc:252:make_patterns_logic$199	A	0	15	in
+pin	$auto$opt_dff.cc:252:make_patterns_logic$199	Y	38	15	out
+node	$flatten\u_ctrl.$add$axis_proc.sv:106$39	5	u_ctrl	arith	742	1727	34	34	0
+pin	$flatten\u_ctrl.$add$axis_proc.sv:106$39	A	0	17	in
+pin	$flatten\u_ctrl.$add$axis_proc.sv:106$39	Y	34	17	out
+node	$flatten\u_ctrl.$procmux$99	6	u_ctrl	mux	922	1729	30	46	0
+pin	$flatten\u_ctrl.$procmux$99	A	0	14	in
+pin	$flatten\u_ctrl.$procmux$99	B	0	32	in
+pin	$flatten\u_ctrl.$procmux$99	S	15	41	in
+pin	$flatten\u_ctrl.$procmux$99	Y	30	23	out
+node	$flatten\u_dp.$add$axis_proc.sv:50$73	10	u_dp	arith	1580	478	34	34	0
+pin	$flatten\u_dp.$add$axis_proc.sv:50$73	A	0	8	in
+pin	$flatten\u_dp.$add$axis_proc.sv:50$73	B	0	26	in
+pin	$flatten\u_dp.$add$axis_proc.sv:50$73	Y	34	17	out
+node	$flatten\u_dp.$mul$axis_proc.sv:49$72	8	u_dp	arith	1378	469	34	34	0
+pin	$flatten\u_dp.$mul$axis_proc.sv:49$72	A	0	8	in
+pin	$flatten\u_dp.$mul$axis_proc.sv:49$72	B	0	26	in
+pin	$flatten\u_dp.$mul$axis_proc.sv:49$72	Y	34	17	out
+node	$flatten\u_dp.$ne$axis_proc.sv:51$74	12	u_dp	or	1770	480	38	30	0
+pin	$flatten\u_dp.$ne$axis_proc.sv:51$74	A	0	15	in
+pin	$flatten\u_dp.$ne$axis_proc.sv:51$74	Y	38	15	out
+node	$flatten\u_fifo.$add$axis_proc.sv:81$62	6	u_fifo	arith	922	993	34	34	0
+pin	$flatten\u_fifo.$add$axis_proc.sv:81$62	A	0	17	in
+pin	$flatten\u_fifo.$add$axis_proc.sv:81$62	Y	34	17	out
+node	$flatten\u_fifo.$add$axis_proc.sv:82$65	6	u_fifo	arith	922	1057	34	34	0
+pin	$flatten\u_fifo.$add$axis_proc.sv:82$65	A	0	17	in
+pin	$flatten\u_fifo.$add$axis_proc.sv:82$65	Y	34	17	out
+node	$flatten\u_fifo.$eq$axis_proc.sv:86$67	4	u_fifo	cmp	586	853	54	42	0
+pin	$flatten\u_fifo.$eq$axis_proc.sv:86$67	A	0	12	in
+pin	$flatten\u_fifo.$eq$axis_proc.sv:86$67	B	0	30	in
+pin	$flatten\u_fifo.$eq$axis_proc.sv:86$67	Y	54	21	out
+node	$flatten\u_fifo.$eq$axis_proc.sv:87$68	1	u_fifo	cmp	302	853	54	42	0
+pin	$flatten\u_fifo.$eq$axis_proc.sv:87$68	A	0	12	in
+pin	$flatten\u_fifo.$eq$axis_proc.sv:87$68	B	0	30	in
+pin	$flatten\u_fifo.$eq$axis_proc.sv:87$68	Y	54	21	out
+node	$flatten\u_fifo.$logic_and$axis_proc.sv:81$61	6	u_fifo	and	922	923	38	40	0
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:81$61	A	0	11	in
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:81$61	B	0	29	in
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:81$61	Y	38	20	out
+node	$flatten\u_fifo.$logic_and$axis_proc.sv:82$64	6	u_fifo	and	922	853	38	40	0
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:82$64	A	0	11	in
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:82$64	B	0	29	in
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:82$64	Y	38	20	out
+node	$flatten\u_fifo.$logic_and$axis_proc.sv:87$70	2	u_fifo	and	394	863	38	40	0
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:87$70	A	0	11	in
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:87$70	B	0	29	in
+pin	$flatten\u_fifo.$logic_and$axis_proc.sv:87$70	Y	38	20	out
+node	$flatten\u_fifo.$logic_not$axis_proc.sv:81$60	3	u_fifo	not	478	871	30	24	0
+pin	$flatten\u_fifo.$logic_not$axis_proc.sv:81$60	A	0	12	in
+pin	$flatten\u_fifo.$logic_not$axis_proc.sv:81$60	Y	30	12	out
+node	$flatten\u_fifo.$logic_not$axis_proc.sv:82$63	5	u_fifo	not	742	862	30	24	0
+pin	$flatten\u_fifo.$logic_not$axis_proc.sv:82$63	A	0	12	in
+pin	$flatten\u_fifo.$logic_not$axis_proc.sv:82$63	Y	30	12	out
+node	$flatten\u_fifo.$ne$axis_proc.sv:87$69	1	u_fifo	cmp	302	925	54	42	0
+pin	$flatten\u_fifo.$ne$axis_proc.sv:87$69	A	0	12	in
+pin	$flatten\u_fifo.$ne$axis_proc.sv:87$69	B	0	30	in
+pin	$flatten\u_fifo.$ne$axis_proc.sv:87$69	Y	54	21	out
+node	$flatten\u_slice.$logic_and$axis_proc.sv:23$83	6	u_slice	and	922	130	38	40	0
+pin	$flatten\u_slice.$logic_and$axis_proc.sv:23$83	A	0	11	in
+pin	$flatten\u_slice.$logic_and$axis_proc.sv:23$83	B	0	29	in
+pin	$flatten\u_slice.$logic_and$axis_proc.sv:23$83	Y	38	20	out
+node	$flatten\u_slice.$logic_not$axis_proc.sv:17$78	4	u_slice	not	586	120	30	24	0
+pin	$flatten\u_slice.$logic_not$axis_proc.sv:17$78	A	0	12	in
+pin	$flatten\u_slice.$logic_not$axis_proc.sv:17$78	Y	30	12	out
+node	$flatten\u_slice.$logic_or$axis_proc.sv:17$79	5	u_slice	or	742	121	38	40	0
+pin	$flatten\u_slice.$logic_or$axis_proc.sv:17$79	A	0	11	in
+pin	$flatten\u_slice.$logic_or$axis_proc.sv:17$79	B	0	29	in
+pin	$flatten\u_slice.$logic_or$axis_proc.sv:17$79	Y	38	20	out
+node	$fsm$\u_ctrl.st$177	7	u_ctrl	fsm	1102	1555	174	106	14
+pin	$fsm$\u_ctrl.st$177	I0	0	30	in
+pin	$fsm$\u_ctrl.st$177	I1	0	48	in
+pin	$fsm$\u_ctrl.st$177	I2	0	66	in
+pin	$fsm$\u_ctrl.st$177	ARST	0	84	in
+pin	$fsm$\u_ctrl.st$177	O0	174	30	out
+pin	$fsm$\u_ctrl.st$177	O1	174	48	out
+pin	$fsm$\u_ctrl.st$177	O2	174	66	out
+node	$logic_and$axis_proc.sv:137$42	4	top	and	586	1431	38	40	0
+pin	$logic_and$axis_proc.sv:137$42	A	0	11	in
+pin	$logic_and$axis_proc.sv:137$42	B	0	29	in
+pin	$logic_and$axis_proc.sv:137$42	Y	38	20	out
+node	$logic_and$axis_proc.sv:144$43	8	top	and	1378	1422	38	40	0
+pin	$logic_and$axis_proc.sv:144$43	A	0	11	in
+pin	$logic_and$axis_proc.sv:144$43	B	0	29	in
+pin	$logic_and$axis_proc.sv:144$43	Y	38	20	out
+node	$logic_and$axis_proc.sv:148$44	5	top	and	742	1352	38	40	0
+pin	$logic_and$axis_proc.sv:148$44	A	0	11	in
+pin	$logic_and$axis_proc.sv:148$44	B	0	29	in
+pin	$logic_and$axis_proc.sv:148$44	Y	38	20	out
+node	$logic_and$axis_proc.sv:152$45	3	top	and	478	1352	38	40	0
+pin	$logic_and$axis_proc.sv:152$45	A	0	11	in
+pin	$logic_and$axis_proc.sv:152$45	B	0	29	in
+pin	$logic_and$axis_proc.sv:152$45	Y	38	20	out
+node	$logic_and$axis_proc.sv:152$46	4	top	and	586	1361	38	40	0
+pin	$logic_and$axis_proc.sv:152$46	A	0	11	in
+pin	$logic_and$axis_proc.sv:152$46	B	0	29	in
+pin	$logic_and$axis_proc.sv:152$46	Y	38	20	out
+node	u_fifo.mem	14	u_fifo	mem	2012	1132	128	106	14
+pin	u_fifo.mem	WR_DATA	0	30	in
+pin	u_fifo.mem	WR_ADDR	0	48	in
+pin	u_fifo.mem	WR_EN	0	66	in
+pin	u_fifo.mem	RD_ADDR	0	84	in
+pin	u_fifo.mem	RD_DATA	128	30	out
+net	$auto$ff.cc:337:slice$185	Q	16
+seg	1166	134	1287	134
+seg	1287	134	1287	477
+seg	1287	477	1378	477
+net	$auto$ff.cc:337:slice$186	Q	1
+seg	1166	222	1427	222
+seg	1427	222	1427	680
+seg	1427	680	1478	680
+net	$auto$ff.cc:337:slice$187	Q	1
+seg	1166	310	1295	310
+seg	1295	310	1295	402
+seg	1295	402	527	402
+seg	527	402	527	132
+seg	527	132	586	132
+seg	1166	310	1295	310
+seg	1295	310	1295	1433
+seg	1295	1433	1378	1433
+junction	1295	402
+net	$auto$ff.cc:337:slice$189	Q	16
+seg	1942	495	1953	495
+seg	1953	495	1953	1162
+seg	1953	1162	2012	1162
+net	$auto$ff.cc:337:slice$190	Q	25
+seg	1740	495	1751	495
+seg	1751	495	1751	773
+seg	1751	773	1819	773
+seg	1819	773	1819	495
+seg	1819	495	1878	495
+seg	1740	495	1751	495
+seg	1751	495	1770	495
+junction	1751	495
+net	$auto$ff.cc:337:slice$191	Q	8
+seg	1166	1752	2175	1752
+seg	2175	1752	2194	1752
+seg	1166	1752	1359	1752
+seg	1359	1752	1359	1828
+seg	1359	1828	723	1828
+seg	723	1828	723	1744
+seg	723	1744	742	1744
+junction	1359	1752
+net	$auto$ff.cc:337:slice$200	Q	5
+seg	1166	1180	1319	1180
+seg	1319	1180	1319	1272
+seg	1319	1272	855	1272
+seg	855	1272	855	1010
+seg	855	1010	922	1010
+seg	1166	1180	1319	1180
+seg	1319	1180	1319	1272
+seg	1319	1272	551	1272
+seg	551	1272	551	865
+seg	551	865	586	865
+seg	1166	1180	1319	1180
+seg	1319	1180	1319	1272
+seg	1319	1272	267	1272
+seg	267	1272	267	865
+seg	267	865	302	865
+seg	1166	1180	1319	1180
+seg	1319	1180	1319	1272
+seg	1319	1272	267	1272
+seg	267	1272	267	937
+seg	267	937	302	937
+seg	1166	1180	1993	1180
+seg	1993	1180	2012	1180
+junction	267	937
+junction	551	1272
+junction	855	1272
+junction	1319	1180
+net	$auto$ff.cc:337:slice$201	Q	5
+seg	1166	1074	1311	1074
+seg	1311	1074	1311	1280
+seg	1311	1280	847	1280
+seg	847	1280	847	1074
+seg	847	1074	922	1074
+seg	1166	1074	1311	1074
+seg	1311	1074	1311	1280
+seg	1311	1280	543	1280
+seg	543	1280	543	883
+seg	543	883	586	883
+seg	1166	1074	1311	1074
+seg	1311	1074	1311	1280
+seg	1311	1280	259	1280
+seg	259	1280	259	883
+seg	259	883	302	883
+seg	1166	1074	1311	1074
+seg	1311	1074	1311	1280
+seg	1311	1280	259	1280
+seg	259	1280	259	955
+seg	259	955	302	955
+seg	1166	1074	1985	1074
+seg	1985	1074	1985	1216
+seg	1985	1216	2012	1216
+junction	259	955
+junction	543	1280
+junction	847	1280
+junction	1311	1074
+net	$auto$ff.cc:337:slice$202#0	Q	1
+seg	1542	680	1649	680
+seg	1649	680	1649	689
+seg	1649	689	1676	689
+net	$auto$ff.cc:337:slice$202#1	Q	1
+seg	1740	689	1851	689
+seg	1851	689	1851	707
+seg	1851	707	1878	707
+net	$auto$ff.cc:337:slice$202#2	Q	1
+seg	1942	707	1969	707
+seg	1969	707	1969	797
+seg	1969	797	451	797
+seg	451	797	451	1381
+seg	451	1381	478	1381
+seg	1942	707	1969	707
+seg	1969	707	1969	1162
+seg	1969	1162	2012	1162
+junction	1969	797
+net	$auto$ff.cc:337:slice$203	Q	24
+seg	1542	486	1553	486
+seg	1553	486	1580	486
+net	$auto$ff.cc:337:slice$204#0	Q	1
+seg	1542	574	1633	574
+seg	1633	574	1633	583
+seg	1633	583	1676	583
+net	$auto$ff.cc:337:slice$204#1	Q	1
+seg	1740	583	1835	583
+seg	1835	583	1835	601
+seg	1835	601	1878	601
+net	$auto$ff.cc:337:slice$204#2	Q	1
+seg	1942	601	1961	601
+seg	1961	601	1961	789
+seg	1961	789	659	789
+seg	659	789	659	1363
+seg	659	1363	742	1363
+seg	1942	601	1961	601
+seg	1961	601	1961	789
+seg	1961	789	443	789
+seg	443	789	443	1363
+seg	443	1363	478	1363
+junction	659	789
+net	$auto$opt_dff.cc:235:make_patterns_logic$193	Y	1
+seg	796	1568	871	1568
+seg	871	1568	871	1684
+seg	871	1684	922	1684
+net	$auto$opt_dff.cc:235:make_patterns_logic$195	Y	1
+seg	780	1626	887	1626
+seg	887	1626	887	1684
+seg	887	1684	922	1684
+net	$auto$opt_dff.cc:235:make_patterns_logic$197	Y	1
+seg	796	1684	895	1684
+seg	895	1684	922	1684
+net	$auto$opt_dff.cc:252:make_patterns_logic$199	Y	1
+seg	960	1684	1075	1684
+seg	1075	1684	1075	1770
+seg	1075	1770	1102	1770
+net	$flatten\u_ctrl.$add$axis_proc.sv:106$39	Y	8
+seg	776	1744	903	1744
+seg	903	1744	903	1761
+seg	903	1761	922	1761
+net	$flatten\u_ctrl.$procmux$99	Y	8
+seg	952	1752	1083	1752
+seg	1083	1752	1102	1752
+net	$flatten\u_dp.$add$axis_proc.sv:50$73	Y	25
+seg	1614	495	1625	495
+seg	1625	495	1676	495
+net	$flatten\u_dp.$mul$axis_proc.sv:49$72	Y	24
+seg	1412	486	1435	486
+seg	1435	486	1478	486
+net	$flatten\u_dp.$ne$axis_proc.sv:51$74	Y	1
+seg	1808	495	1827	495
+seg	1827	495	1827	531
+seg	1827	531	1878	531
+net	$flatten\u_fifo.$add$axis_proc.sv:81$62	Y	5
+seg	956	1010	1035	1010
+seg	1035	1010	1035	1180
+seg	1035	1180	1102	1180
+net	$flatten\u_fifo.$add$axis_proc.sv:82$65	Y	5
+seg	956	1074	1043	1074
+seg	1043	1074	1102	1074
+net	$flatten\u_fifo.$eq$axis_proc.sv:86$67	Y	1
+seg	640	874	667	874
+seg	667	874	742	874
+net	$flatten\u_fifo.$eq$axis_proc.sv:87$68	Y	1
+seg	356	874	367	874
+seg	367	874	394	874
+net	$flatten\u_fifo.$logic_and$axis_proc.sv:81$61	Y	1
+seg	960	943	1027	943
+seg	1027	943	1027	1198
+seg	1027	1198	1102	1198
+seg	960	943	1977	943
+seg	1977	943	1977	1198
+seg	1977	1198	2012	1198
+junction	1027	943
+net	$flatten\u_fifo.$logic_and$axis_proc.sv:82$64	Y	1
+seg	960	873	1019	873
+seg	1019	873	1019	1092
+seg	1019	1092	1102	1092
+net	$flatten\u_fifo.$logic_and$axis_proc.sv:87$70	Y	1
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1859	1264
+seg	1859	1264	1859	513
+seg	1859	513	1878	513
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1657	1264
+seg	1657	1264	1657	513
+seg	1657	513	1676	513
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1451	1264
+seg	1451	1264	1451	698
+seg	1451	698	1478	698
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1657	1264
+seg	1657	1264	1657	707
+seg	1657	707	1676	707
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1859	1264
+seg	1859	1264	1859	725
+seg	1859	725	1878	725
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1451	1264
+seg	1451	1264	1451	504
+seg	1451	504	1478	504
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1451	1264
+seg	1451	1264	1451	592
+seg	1451	592	1478	592
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1657	1264
+seg	1657	1264	1657	601
+seg	1657	601	1676	601
+seg	432	883	459	883
+seg	459	883	459	1264
+seg	459	1264	1859	1264
+seg	1859	1264	1859	619
+seg	1859	619	1878	619
+seg	432	883	459	883
+seg	459	883	478	883
+junction	459	883
+junction	1451	592
+junction	1451	698
+junction	1451	1264
+junction	1657	601
+junction	1657	707
+junction	1657	1264
+junction	1859	619
+junction	1859	725
+net	$flatten\u_fifo.$logic_not$axis_proc.sv:81$60	Y	1
+seg	508	883	535	883
+seg	535	883	535	1288
+seg	535	1288	839	1288
+seg	839	1288	839	952
+seg	839	952	922	952
+seg	508	883	535	883
+seg	535	883	535	1442
+seg	535	1442	586	1442
+seg	508	883	535	883
+seg	535	883	535	1288
+seg	535	1288	675	1288
+seg	675	1288	675	1381
+seg	675	1381	742	1381
+seg	508	883	535	883
+seg	535	883	535	1390
+seg	535	1390	586	1390
+junction	535	1288
+junction	535	1390
+junction	675	1288
+net	$flatten\u_fifo.$logic_not$axis_proc.sv:82$63	Y	1
+seg	772	874	831	874
+seg	831	874	831	1256
+seg	831	1256	2159	1256
+seg	2159	1256	2159	874
+seg	2159	874	2194	874
+seg	772	874	831	874
+seg	831	874	831	882
+seg	831	882	922	882
+junction	831	882
+net	$flatten\u_fifo.$ne$axis_proc.sv:87$69	Y	1
+seg	356	946	375	946
+seg	375	946	375	892
+seg	375	892	394	892
+net	$flatten\u_slice.$logic_and$axis_proc.sv:23$83	Y	1
+seg	960	150	987	150
+seg	987	150	987	152
+seg	987	152	1102	152
+seg	960	150	987	150
+seg	987	150	987	240
+seg	987	240	1102	240
+junction	987	152
+net	$flatten\u_slice.$logic_not$axis_proc.sv:17$78	Y	1
+seg	616	132	651	132
+seg	651	132	742	132
+net	$flatten\u_slice.$logic_or$axis_proc.sv:17$79	Y	1
+seg	780	141	807	141
+seg	807	141	807	386
+seg	807	386	2151	386
+seg	2151	386	2151	141
+seg	2151	141	2194	141
+seg	780	141	807	141
+seg	807	141	807	386
+seg	807	386	979	386
+seg	979	386	979	328
+seg	979	328	1102	328
+seg	780	141	807	141
+seg	807	141	922	141
+junction	807	141
+junction	979	386
+net	$fsm$\u_ctrl.st$177	O0	1
+seg	1276	1585	1335	1585
+seg	1335	1585	1335	1868
+seg	1335	1868	567	1868
+seg	567	1868	567	1460
+seg	567	1460	586	1460
+net	$fsm$\u_ctrl.st$177	O1	1
+seg	1276	1603	1343	1603
+seg	1343	1603	1343	1852
+seg	1343	1852	707	1852
+seg	707	1852	707	1626
+seg	707	1626	742	1626
+seg	1276	1603	1343	1603
+seg	1343	1603	1343	1852
+seg	1343	1852	707	1852
+seg	707	1852	707	1684
+seg	707	1684	742	1684
+seg	1276	1603	1343	1603
+seg	1343	1603	1343	1852
+seg	1343	1852	879	1852
+seg	879	1852	879	1784
+seg	879	1784	937	1784
+seg	937	1784	937	1770
+junction	707	1684
+junction	879	1852
+net	$fsm$\u_ctrl.st$177	O2	1
+seg	1276	1621	1351	1621
+seg	1351	1621	1351	1844
+seg	1351	1844	715	1844
+seg	715	1844	715	1568
+seg	715	1568	742	1568
+seg	1276	1621	1351	1621
+seg	1351	1621	1351	1844
+seg	1351	1844	715	1844
+seg	715	1844	715	1626
+seg	715	1626	742	1626
+junction	715	1626
+net	$logic_and$axis_proc.sv:137$42	Y	1
+seg	624	1451	691	1451
+seg	691	1451	691	150
+seg	691	150	742	150
+seg	624	1451	1327	1451
+seg	1327	1451	1378	1451
+junction	691	1451
+net	$logic_and$axis_proc.sv:144$43	Y	1
+seg	1416	1442	1459	1442
+seg	1459	1442	1459	574
+seg	1459	574	1478	574
+net	$logic_and$axis_proc.sv:148$44	Y	1
+seg	780	1372	863	1372
+seg	863	1372	863	934
+seg	863	934	922	934
+net	$logic_and$axis_proc.sv:152$45	Y	1
+seg	516	1372	559	1372
+seg	559	1372	586	1372
+net	$logic_and$axis_proc.sv:152$46	Y	1
+seg	624	1381	683	1381
+seg	683	1381	683	1684
+seg	683	1684	742	1684
+seg	624	1381	683	1381
+seg	683	1381	683	1485
+seg	683	1485	1051	1485
+seg	1051	1485	1051	1621
+seg	1051	1621	1102	1621
+junction	683	1485
+net	in:gain	Y	8
+seg	216	495	1303	495
+seg	1303	495	1378	495
+net	in:m_tready	Y	1
+seg	216	864	251	864
+seg	251	864	251	1296
+seg	251	1296	823	1296
+seg	823	1296	823	864
+seg	823	864	922	864
+net	in:offset	Y	16
+seg	216	547	235	547
+seg	235	547	235	781
+seg	235	781	1561	781
+seg	1561	781	1561	504
+seg	1561	504	1580	504
+net	in:rst_n	Y	1
+seg	216	610	1011	610
+seg	1011	610	1011	346
+seg	1011	346	1102	346
+seg	216	610	1011	610
+seg	1011	610	1011	1788
+seg	1011	1788	1102	1788
+seg	216	610	1011	610
+seg	1011	610	1011	1216
+seg	1011	1216	1102	1216
+seg	216	610	1011	610
+seg	1011	610	1011	1110
+seg	1011	1110	1102	1110
+seg	216	610	1443	610
+seg	1443	610	1478	610
+seg	216	610	243	610
+seg	243	610	243	765
+seg	243	765	1641	765
+seg	1641	765	1641	619
+seg	1641	619	1676	619
+seg	216	610	243	610
+seg	243	610	243	765
+seg	243	765	1843	765
+seg	1843	765	1843	637
+seg	1843	637	1878	637
+seg	216	610	1011	610
+seg	1011	610	1011	1639
+seg	1011	1639	1102	1639
+junction	243	610
+junction	1011	610
+junction	1011	1110
+junction	1011	1216
+junction	1011	1639
+junction	1641	765
+net	in:s_tdata	Y	16
+seg	216	134	227	134
+seg	227	134	227	394
+seg	227	394	971	394
+seg	971	394	971	134
+seg	971	134	1102	134
+net	in:s_tlast	Y	1
+seg	216	238	1003	238
+seg	1003	238	1003	222
+seg	1003	222	1102	222
+net	in:s_tvalid	Y	1
+seg	216	186	995	186
+seg	995	186	995	310
+seg	995	310	1102	310
+seg	216	186	815	186
+seg	815	186	815	159
+seg	815	159	922	159
+junction	815	186
+net	in:start	Y	1
+seg	216	1568	699	1568
+seg	699	1568	742	1568
+seg	216	1568	275	1568
+seg	275	1568	275	1836
+seg	275	1836	1059	1836
+seg	1059	1836	1059	1585
+seg	1059	1585	1102	1585
+junction	275	1568
+net	in:stop	Y	1
+seg	216	1620	283	1620
+seg	283	1620	283	1860
+seg	283	1860	1067	1860
+seg	1067	1860	1067	1603
+seg	1067	1603	1102	1603
+net	u_fifo.mem	RD_DATA	17
+seg	2140	1162	2167	1162
+seg	2167	1162	2194	1162
+seg	2140	1162	2167	1162
+seg	2167	1162	2167	1214
+seg	2167	1214	2194	1214
+junction	2167	1162

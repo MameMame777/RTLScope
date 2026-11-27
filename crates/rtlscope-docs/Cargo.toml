@@ -1,0 +1,23 @@
+[package]
+name = "rtlscope-docs"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Writes a design down twice: the specification (rtlscope-spec, Markdown) and the design document (rtl2doc, Markdown and one HTML page), linked together; and builds the schematic (rtl2sch) both draw on."
+
+[dependencies]
+rtlscope-ir.workspace = true
+rtlscope-read.workspace = true
+rtlscope-analyse.workspace = true
+rtlscope-spec.workspace = true
+rtlscope-timing.workspace = true
+rtlscope-wave.workspace = true
+rtl2sch.workspace = true
+rtl2doc.workspace = true
+serde.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+rtlscope-fixtures.workspace = true
+rtlscope-sv.workspace = true

@@ -34,9 +34,44 @@ pub struct Written {
     pub diagrams: Vec<PathBuf>,
 }
 
+/// What a specification can carry besides what the RTL says, brought by the
+/// caller: timing charts somebody drew or cut from a run, and what a recording
+/// showed each state machine doing.
+#[derive(Debug, Clone, Default)]
+pub struct Extras {
+    pub timing: Vec<TimingChart>,
+    pub recordings: Vec<Recording>,
+}
+
+/// A timing chart, already drawn.
+#[derive(Debug, Clone)]
+pub struct TimingChart {
+    /// The module it belongs to, by any of its names; `None` puts it on the index.
+    pub module: Option<String>,
+    pub title: String,
+    pub svg: String,
+    /// What it was drawn from, said under it.
+    pub source: String,
+}
+
+/// What a recording showed one state machine doing.
+#[derive(Debug, Clone)]
+pub struct Recording {
+    pub module: String,
+    pub state: String,
+    pub recorded: fsm::Recorded,
+    /// The dump, as it is to be named on the page.
+    pub source: String,
+}
+
 /// Writes the specification of a design into a folder: `index.md`, a page
 /// per module under `modules/`, and every diagram under `diagrams/`.
 pub fn write(design: &Design, out: &Path) -> io::Result<Written> {
+    write_with(design, out, &Extras::default())
+}
+
+/// [`write`], with timing charts and recordings in their modules' pages.
+pub fn write_with(design: &Design, out: &Path, extras: &Extras) -> io::Result<Written> {
     let modules = reachable(design);
     let names = file_names(design, &modules);
     let mut comments = Comments::new(&design.files);
@@ -59,7 +94,22 @@ pub fn write(design: &Design, out: &Path) -> io::Result<Written> {
         Ok(())
     };
 
-    let index = index_page(design, &modules, &names, &machines);
+    let mut index = index_page(design, &modules, &names, &machines);
+    // どのモジュールにも当たらないタイミング図は、目次に載せる
+    let belongs = |chart: &TimingChart, id: ModuleId| {
+        let m = design.module(id);
+        chart.module.as_deref().is_some_and(|n| n == m.name || n == m.base_name || n == m.shown())
+    };
+    let loose: Vec<&TimingChart> =
+        extras.timing.iter().filter(|c| !modules.iter().any(|id| belongs(c, *id))).collect();
+    if !loose.is_empty() {
+        let _ = writeln!(index, "## Timing charts\n");
+        for (i, chart) in loose.iter().enumerate() {
+            let file = format!("timing.{}.svg", sanitise(&format!("{i}-{}", chart.title)));
+            save(out.join("diagrams").join(&file), chart.svg.clone(), true)?;
+            let _ = writeln!(index, "### {}\n\n![{}](diagrams/{file})\n\n_From {}._\n", chart.title, chart.title, chart.source);
+        }
+    }
     save(out.join("index.md"), index, false)?;
 
     for id in &modules {
@@ -71,6 +121,24 @@ pub fn write(design: &Design, out: &Path) -> io::Result<Written> {
         let context = Context { design, names: &names, roles: &roles, clock_ports: &clock_ports };
         let mut page = String::new();
         module_page(&mut page, &context, *id, &mut comments, &machines);
+        // 波形と突き合わせた FSM：通過の回数と、通らなかった遷移・入らなかった状態
+        for machine in machines.iter().filter(|m| m.module == *id) {
+            let Some(rec) = extras.recordings.iter().find(|r| r.module == machine.module_name && r.state == machine.state_name) else { continue };
+            let file = format!("{name}.{}.recorded.svg", sanitise(&machine.state_name));
+            let geom = rtlscope_graph::state_diagram(machine);
+            let options = rtlscope_graph::StateOptions { links: false, recorded: Some(&rec.recorded), at: None };
+            save(out.join("diagrams").join(&file), rtlscope_graph::render_states_with(&geom, &design.files, &options), true)?;
+            recording_section(&mut page, machine, rec, &file);
+        }
+        let charts: Vec<&TimingChart> = extras.timing.iter().filter(|c| belongs(c, *id)).collect();
+        if !charts.is_empty() {
+            let _ = writeln!(page, "## Timing\n");
+            for (i, chart) in charts.iter().enumerate() {
+                let file = format!("{name}.timing.{}.svg", sanitise(&format!("{i}-{}", chart.title)));
+                save(out.join("diagrams").join(&file), chart.svg.clone(), true)?;
+                let _ = writeln!(page, "### {}\n\n![{}](../diagrams/{file})\n\n_From {}._\n", chart.title, chart.title, chart.source);
+            }
+        }
 
         if !module.insts.is_empty() || !module.procs.is_empty() {
             let geom = rtlscope_graph::diagram_staged(design, *id, &stages);
@@ -426,6 +494,39 @@ fn module_page(
             }
             out.push('\n');
         }
+    }
+}
+
+/// What a recording showed a machine doing: how often each move was made, and
+/// what it never did.
+fn recording_section(out: &mut String, machine: &fsm::Fsm, rec: &Recording, file: &str) {
+    let _ = writeln!(out, "### `{}` in `{}`\n", machine.state_name, rec.source);
+    let _ = writeln!(out, "![States of {} as recorded](../diagrams/{file})\n", machine.state_name);
+    let _ = writeln!(out, "| From | To | Made |");
+    let _ = writeln!(out, "|---|---|---|");
+    for t in &machine.transitions {
+        let made = match rec.recorded.count(&t.from, &t.to) {
+            Some(0) => "**never**".to_string(),
+            Some(n) => format!("{n}"),
+            None => "—".to_string(),
+        };
+        let _ = writeln!(out, "| `{}` | `{}` | {made} |", t.from, t.to);
+    }
+    out.push('\n');
+    let concerns = fsm::concerns(machine, Some(&rec.recorded));
+    if !concerns.is_empty() {
+        for c in concerns {
+            let line = match c {
+                fsm::Concern::Unreachable { state } => format!("`{state}` is reached only through reset"),
+                fsm::Concern::Terminal { state } => format!("`{state}` has no way out"),
+                fsm::Concern::NoReturn { state, reset } => format!("no path leads from `{state}` back to `{reset}`"),
+                fsm::Concern::NeverTaken { from, to, .. } => format!("`{from}` → `{to}` was never made"),
+                fsm::Concern::NeverEntered { state } => format!("`{state}` was never entered"),
+                fsm::Concern::Unnamed { count } => format!("the register held {count} value(s) no state is named for"),
+            };
+            let _ = writeln!(out, "- {line}");
+        }
+        out.push('\n');
     }
 }
 

@@ -1,0 +1,287 @@
+size	1465	1276
+stages	4	5	11
+col	0	0	in	0	130	86
+col	1	1	comb	2	278	54
+col	2	1	comb	1	402	54
+col	3	1	ff	0	550	150
+col	4	2	comb	1	762	34
+col	5	2	ff	0	834	64
+col	6	3	comb	2	936	38
+col	7	3	comb	1	1028	38
+col	8	3	ff	0	1120	64
+col	9	4	ff	0	1222	64
+col	10	5	out	0	1324	91
+lane	0	input	80	148	0
+lane	1	u_mul	290	66	0
+lane	2	acc	418	90	1
+lane	3	output	578	148	0
+lane	4	ctrl	788	378	6
+node	in:rst_n	0	ctrl	port	130	1019	86	22	0
+pin	in:rst_n	Y	86	11	out
+node	in:start	0	ctrl	port	130	932	86	22	0
+pin	in:start	Y	86	11	out
+node	in:in_valid	0	ctrl	port	130	831	86	22	0
+pin	in:in_valid	Y	86	11	out
+node	in:in_a	0	input	port	130	123	86	22	0
+pin	in:in_a	Y	86	11	out
+node	in:in_b	0	input	port	130	205	86	22	0
+pin	in:in_b	Y	86	11	out
+node	out:out_valid	10	output	port	1324	703	91	22	0
+pin	out:out_valid	A	0	11	in
+node	out:out_data	10	output	port	1324	621	86	22	0
+pin	out:out_data	A	0	11	in
+node	$add$mac_pipe.sv:45$6	1	ctrl	arith	278	986	34	34	0
+pin	$add$mac_pipe.sv:45$6	A	0	17	in
+pin	$add$mac_pipe.sv:45$6	Y	34	17	out
+node	$add$mac_pipe.sv:63$15	7	acc	arith	1028	455	34	34	0
+pin	$add$mac_pipe.sv:63$15	A	0	8	in
+pin	$add$mac_pipe.sv:63$15	B	0	26	in
+pin	$add$mac_pipe.sv:63$15	Y	34	17	out
+node	$auto$ff.cc:337:slice$68	3	ctrl	ff	550	980	64	76	14
+pin	$auto$ff.cc:337:slice$68	D	0	14	in
+pin	$auto$ff.cc:337:slice$68	EN	0	32	in
+pin	$auto$ff.cc:337:slice$68	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$68	Q	64	14	out
+node	$auto$ff.cc:337:slice$78	8	acc	ff	1120	458	64	76	14
+pin	$auto$ff.cc:337:slice$78	D	0	14	in
+pin	$auto$ff.cc:337:slice$78	EN	0	32	in
+pin	$auto$ff.cc:337:slice$78	SRST	0	50	in
+pin	$auto$ff.cc:337:slice$78	Q	64	14	out
+node	$auto$opt_dff.cc:235:make_patterns_logic$70	1	ctrl	cmp	278	930	54	26	0
+pin	$auto$opt_dff.cc:235:make_patterns_logic$70	A	0	13	in
+pin	$auto$opt_dff.cc:235:make_patterns_logic$70	Y	54	13	out
+node	$auto$opt_dff.cc:235:make_patterns_logic$72	1	ctrl	cmp	278	1050	54	26	0
+pin	$auto$opt_dff.cc:235:make_patterns_logic$72	A	0	13	in
+pin	$auto$opt_dff.cc:235:make_patterns_logic$72	Y	54	13	out
+node	$auto$opt_dff.cc:235:make_patterns_logic$74	1	ctrl	or	278	1106	38	30	0
+pin	$auto$opt_dff.cc:235:make_patterns_logic$74	A	0	15	in
+pin	$auto$opt_dff.cc:235:make_patterns_logic$74	Y	38	15	out
+node	$auto$opt_dff.cc:252:make_patterns_logic$76	2	ctrl	and	402	1106	38	30	0
+pin	$auto$opt_dff.cc:252:make_patterns_logic$76	A	0	15	in
+pin	$auto$opt_dff.cc:252:make_patterns_logic$76	Y	38	15	out
+node	$eq$mac_pipe.sv:46$7	2	ctrl	cmp	402	1166	54	26	0
+pin	$eq$mac_pipe.sv:46$7	A	0	13	in
+pin	$eq$mac_pipe.sv:46$7	Y	54	13	out
+node	$flatten\u_mul.$mul$mac_pipe.sv:10$18	4	u_mul	arith	762	327	34	34	0
+pin	$flatten\u_mul.$mul$mac_pipe.sv:10$18	A	0	8	in
+pin	$flatten\u_mul.$mul$mac_pipe.sv:10$18	B	0	26	in
+pin	$flatten\u_mul.$mul$mac_pipe.sv:10$18	Y	34	17	out
+node	$flatten\u_mul.$procdff$62	5	u_mul	ff	834	330	64	52	14
+pin	$flatten\u_mul.$procdff$62	D	0	14	in
+pin	$flatten\u_mul.$procdff$62	Q	64	14	out
+node	$fsm$\state$64	3	ctrl	fsm	550	1086	150	106	14
+pin	$fsm$\state$64	I0	0	30	in
+pin	$fsm$\state$64	I1	0	48	in
+pin	$fsm$\state$64	I2	0	66	in
+pin	$fsm$\state$64	ARST	0	84	in
+pin	$fsm$\state$64	O0	150	30	out
+pin	$fsm$\state$64	O1	150	48	out
+node	$logic_and$mac_pipe.sv:56$10	6	ctrl	and	936	831	38	40	0
+pin	$logic_and$mac_pipe.sv:56$10	A	0	11	in
+pin	$logic_and$mac_pipe.sv:56$10	B	0	29	in
+pin	$logic_and$mac_pipe.sv:56$10	Y	38	20	out
+node	$logic_and$mac_pipe.sv:56$12	7	ctrl	and	1028	840	38	40	0
+pin	$logic_and$mac_pipe.sv:56$12	A	0	11	in
+pin	$logic_and$mac_pipe.sv:56$12	B	0	29	in
+pin	$logic_and$mac_pipe.sv:56$12	Y	38	20	out
+node	$procdff$44	9	output	ff	1222	618	64	52	14
+pin	$procdff$44	D	0	14	in
+pin	$procdff$44	Q	64	14	out
+node	$procdff$45	9	output	ff	1222	700	64	52	14
+pin	$procdff$45	D	0	14	in
+pin	$procdff$45	Q	64	14	out
+node	$procdff$47	3	ctrl	ff	550	828	64	52	14
+pin	$procdff$47	D	0	14	in
+pin	$procdff$47	Q	64	14	out
+node	$procdff$48	5	ctrl	ff	834	828	64	52	14
+pin	$procdff$48	D	0	14	in
+pin	$procdff$48	Q	64	14	out
+node	$procdff$49	8	ctrl	ff	1120	846	64	52	14
+pin	$procdff$49	D	0	14	in
+pin	$procdff$49	Q	64	14	out
+node	$procdff$60	3	input	ff	550	120	64	52	14
+pin	$procdff$60	D	0	14	in
+pin	$procdff$60	Q	64	14	out
+node	$procdff$61	3	input	ff	550	202	64	52	14
+pin	$procdff$61	D	0	14	in
+pin	$procdff$61	Q	64	14	out
+node	$procmux$28	2	ctrl	mux	402	971	30	46	0
+pin	$procmux$28	A	0	14	in
+pin	$procmux$28	B	0	32	in
+pin	$procmux$28	S	15	41	in
+pin	$procmux$28	Y	30	23	out
+net	$add$mac_pipe.sv:45$6	Y	3
+seg	312	1003	359	1003
+seg	359	1003	402	1003
+net	$add$mac_pipe.sv:63$15	Y	20
+seg	1062	472	1077	472
+seg	1077	472	1120	472
+net	$auto$ff.cc:337:slice$68	Q	3
+seg	614	994	727	994
+seg	727	994	727	1206
+seg	727	1206	243	1206
+seg	243	1206	243	1003
+seg	243	1003	278	1003
+seg	614	994	727	994
+seg	727	994	727	1206
+seg	727	1206	351	1206
+seg	351	1206	351	1179
+seg	351	1179	402	1179
+junction	351	1206
+net	$auto$ff.cc:337:slice$78	Q	20
+seg	1184	472	1195	472
+seg	1195	472	1195	548
+seg	1195	548	993	548
+seg	993	548	993	463
+seg	993	463	1028	463
+seg	1184	472	1195	472
+seg	1195	472	1195	632
+seg	1195	632	1222	632
+junction	1195	548
+net	$auto$opt_dff.cc:235:make_patterns_logic$70	Y	1
+seg	332	943	343	943
+seg	343	943	343	1121
+seg	343	1121	402	1121
+net	$auto$opt_dff.cc:235:make_patterns_logic$72	Y	1
+seg	332	1063	367	1063
+seg	367	1063	367	1121
+seg	367	1121	402	1121
+net	$auto$opt_dff.cc:235:make_patterns_logic$74	Y	1
+seg	316	1121	383	1121
+seg	383	1121	402	1121
+net	$auto$opt_dff.cc:252:make_patterns_logic$76	Y	1
+seg	440	1121	523	1121
+seg	523	1121	523	1012
+seg	523	1012	550	1012
+net	$eq$mac_pipe.sv:46$7	Y	1
+seg	456	1179	531	1179
+seg	531	1179	531	1152
+seg	531	1152	550	1152
+seg	456	1179	531	1179
+seg	531	1179	531	1246
+seg	531	1246	1009	1246
+seg	1009	1246	1009	869
+seg	1009	869	1028	869
+junction	531	1179
+net	$flatten\u_mul.$mul$mac_pipe.sv:10$18	Y	16
+seg	796	344	807	344
+seg	807	344	834	344
+net	$flatten\u_mul.$procdff$62	Q	16
+seg	898	344	985	344
+seg	985	344	985	481
+seg	985	481	1028	481
+net	$fsm$\state$64	O0	1
+seg	700	1116	735	1116
+seg	735	1116	735	1238
+seg	735	1238	251	1238
+seg	251	1238	251	1063
+seg	251	1063	278	1063
+seg	700	1116	735	1116
+seg	735	1116	735	1238
+seg	735	1238	251	1238
+seg	251	1238	251	1121
+seg	251	1121	278	1121
+seg	700	1116	917	1116
+seg	917	1116	917	860
+seg	917	860	936	860
+seg	700	1116	735	1116
+seg	735	1116	735	1238
+seg	735	1238	375	1238
+seg	375	1238	375	1026
+seg	375	1026	417	1026
+seg	417	1026	417	1012
+junction	251	1121
+junction	375	1238
+junction	735	1116
+net	$fsm$\state$64	O1	1
+seg	700	1134	1101	1134
+seg	1101	1134	1101	508
+seg	1101	508	1120	508
+seg	700	1134	743	1134
+seg	743	1134	743	1222
+seg	743	1222	259	1222
+seg	259	1222	259	943
+seg	259	943	278	943
+seg	700	1134	743	1134
+seg	743	1134	743	1222
+seg	743	1222	259	1222
+seg	259	1222	259	1121
+seg	259	1121	278	1121
+junction	259	1121
+junction	743	1134
+net	$logic_and$mac_pipe.sv:56$10	Y	1
+seg	974	851	1001	851
+seg	1001	851	1028	851
+net	$logic_and$mac_pipe.sv:56$12	Y	1
+seg	1066	860	1093	860
+seg	1093	860	1120	860
+net	$procdff$44	Q	20
+seg	1286	632	1297	632
+seg	1297	632	1324	632
+net	$procdff$45	Q	1
+seg	1286	714	1305	714
+seg	1305	714	1324	714
+net	$procdff$47	Q	1
+seg	614	842	815	842
+seg	815	842	834	842
+net	$procdff$48	Q	1
+seg	898	842	909	842
+seg	909	842	909	1214
+seg	909	1214	1085	1214
+seg	1085	1214	1085	490
+seg	1085	490	1120	490
+seg	898	842	909	842
+seg	909	842	909	1214
+seg	909	1214	227	1214
+seg	227	1214	227	1063
+seg	227	1063	278	1063
+seg	898	842	909	842
+seg	909	842	909	1214
+seg	909	1214	483	1214
+seg	483	1214	483	1134
+seg	483	1134	550	1134
+seg	898	842	909	842
+seg	909	842	936	842
+junction	483	1214
+junction	909	842
+junction	909	1214
+net	$procdff$49	Q	1
+seg	1184	860	1203	860
+seg	1203	860	1203	714
+seg	1203	714	1222	714
+net	$procdff$60	Q	8
+seg	614	134	711	134
+seg	711	134	711	335
+seg	711	335	762	335
+net	$procdff$61	Q	8
+seg	614	216	719	216
+seg	719	216	719	353
+seg	719	353	762	353
+net	$procmux$28	Y	3
+seg	432	994	507	994
+seg	507	994	550	994
+net	in:in_a	Y	8
+seg	216	134	467	134
+seg	467	134	550	134
+net	in:in_b	Y	8
+seg	216	216	475	216
+seg	475	216	550	216
+net	in:in_valid	Y	1
+seg	216	842	491	842
+seg	491	842	550	842
+net	in:rst_n	Y	1
+seg	216	1030	515	1030
+seg	515	1030	550	1030
+seg	216	1030	515	1030
+seg	515	1030	515	1170
+seg	515	1170	550	1170
+junction	515	1030
+net	in:start	Y	1
+seg	216	943	235	943
+seg	235	943	278	943
+seg	216	943	235	943
+seg	235	943	235	1230
+seg	235	1230	499	1230
+seg	499	1230	499	1116
+seg	499	1116	550	1116
+junction	235	943

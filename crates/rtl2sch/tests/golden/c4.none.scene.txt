@@ -1,0 +1,43 @@
+size 492.0 348.0
+circle 227.0 134.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+circle 235.0 268.0 3.2 fill=#1a1a1a stroke=none sw=- op=1.00 cap=butt
+line 327.0 139.0 333.0 129.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+line 327.0 273.0 333.0 263.0 fill=none stroke=#1a1a1a sw=1.0 op=1.00 cap=butt
+path M 130.0 123.0 L 206.0 123.0 L 216.0 134.0 L 206.0 145.0 L 130.0 145.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 130.0 257.0 L 206.0 257.0 L 216.0 268.0 L 206.0 279.0 L 130.0 279.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 216.0 134.0 L 227.0 134.0 M 227.0 134.0 L 227.0 286.0 M 227.0 286.0 L 254.0 286.0 M 216.0 134.0 L 227.0 134.0 M 227.0 134.0 L 254.0 134.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 216.0 268.0 L 235.0 268.0 M 235.0 268.0 L 254.0 268.0 M 216.0 268.0 L 235.0 268.0 M 235.0 268.0 L 235.0 152.0 M 235.0 152.0 L 254.0 152.0 fill=none stroke=#1a1a1a sw=1.2 op=1.00 cap=square
+path M 254.0 162.0 L 263.0 168.0 L 254.0 174.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 254.0 296.0 L 263.0 302.0 L 254.0 308.0 fill=none stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 318.0 134.0 L 329.0 134.0 M 329.0 134.0 L 356.0 134.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 318.0 268.0 L 337.0 268.0 M 337.0 268.0 L 356.0 268.0 fill=none stroke=#1a1a1a sw=2.6 op=1.00 cap=square
+path M 366.0 123.0 L 442.0 123.0 L 442.0 145.0 L 366.0 145.0 L 356.0 134.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+path M 366.0 257.0 L 442.0 257.0 L 442.0 279.0 L 366.0 279.0 L 356.0 268.0 Z fill=#ffffff stroke=#111111 sw=1.3 op=1.00 cap=butt
+rect 248.0 58.0 76.0 282.0 rx=0.0 fill=#888888 stroke=none sw=- op=0.10 cap=butt
+rect 254.0 120.0 64.0 58.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 254.0 254.0 64.0 58.0 rx=0.0 fill=#ffffff stroke=#111111 sw=1.5 op=1.00 cap=butt
+rect 8.0 214.0 476.0 124.0 rx=6.0 fill=#ebf6ed stroke=#cccccc sw=1.0 op=1.00 cap=butt
+rect 8.0 80.0 476.0 124.0 rx=6.0 fill=#eaf2fb stroke=#cccccc sw=1.0 op=1.00 cap=butt
+text 12.0 22.0 anchor=start size=16.0 bold=1 color=#000000 | top4
+text 12.0 40.0 anchor=start size=11.0 bold=0 color=#444444 | ▷ clk　○ 反転入力　● 分岐　⟲ ループ　▭ ネットラベル　定数
+text 16.0 232.0 anchor=start size=13.0 bold=1 color=#000000 | dat
+text 16.0 98.0 anchor=start size=13.0 bold=1 color=#000000 | ctl
+text 173.0 138.0 anchor=middle size=11.0 bold=1 color=#000000 | en2
+text 173.0 272.0 anchor=middle size=11.0 bold=1 color=#000000 | en
+text 173.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | 入力
+text 259.0 138.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 259.0 156.0 anchor=start size=10.0 bold=0 color=#000000 | CE
+text 259.0 272.0 anchor=start size=10.0 bold=0 color=#000000 | D
+text 259.0 290.0 anchor=start size=10.0 bold=0 color=#000000 | CE
+text 286.0 116.0 anchor=middle size=11.0 bold=1 color=#000000 | ra
+text 286.0 189.0 anchor=middle size=9.0 bold=0 color=#555555 | 4b
+text 286.0 250.0 anchor=middle size=11.0 bold=1 color=#000000 | rb
+text 286.0 323.0 anchor=middle size=9.0 bold=0 color=#555555 | 4b
+text 286.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | FF 1段目
+text 313.0 138.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 313.0 272.0 anchor=end size=10.0 bold=0 color=#000000 | Q
+text 335.0 130.0 anchor=start size=9.0 bold=0 color=#333333 | 4
+text 335.0 264.0 anchor=start size=9.0 bold=0 color=#333333 | 4
+text 399.0 138.0 anchor=middle size=11.0 bold=1 color=#000000 | oa
+text 399.0 272.0 anchor=middle size=11.0 bold=1 color=#000000 | ob
+text 399.0 72.0 anchor=middle size=11.0 bold=1 color=#000000 | 出力

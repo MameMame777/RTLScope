@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"timing\", \"--wave\", \"waves/fsm.vcd\", \"--signals\", \"tb.dut.nothing\"])"
+---
+exit: 2
+--- stdout ---
+--- stderr ---
+error: 波形に tb.dut.nothing が無い

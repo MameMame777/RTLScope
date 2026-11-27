@@ -1,0 +1,14 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"depth\", \"sample_in\", \"sample_out\", \"depth_demo.sv\"])"
+---
+exit: 0
+--- stdout ---
+sample_in -> sample_out: 3 clock(s) on clk
+
+1 way(s) through
+  3:
+    stage1 at <fixtures>/depth_demo.sv:46:18
+    stage2 at <fixtures>/depth_demo.sv:46:26
+    stage3 at <fixtures>/depth_demo.sv:46:34
+--- stderr ---

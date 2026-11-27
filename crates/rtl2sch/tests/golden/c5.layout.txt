@@ -1,0 +1,508 @@
+size	1114	1713
+stages	1	2	7
+col	0	0	in	0	130	86
+col	1	1	comb	2	278	54
+col	2	1	comb	1	450	60
+col	3	1	ff	0	612	64
+col	4	2	comb	2	706	38
+col	5	2	comb	1	782	38
+col	6	2	out	0	978	86
+lane	0	top	80	1531	5
+node	in:arst_n	0	top	port	130	230	86	22	0
+pin	in:arst_n	Y	86	11	out
+node	in:set	0	top	port	130	612	86	22	0
+pin	in:set	Y	86	11	out
+node	in:clr	0	top	port	130	1044	86	22	0
+pin	in:clr	Y	86	11	out
+node	in:load	0	top	port	130	1446	86	22	0
+pin	in:load	Y	86	11	out
+node	in:a	0	top	port	130	107	86	22	0
+pin	in:a	Y	86	11	out
+node	in:b	0	top	port	130	178	86	22	0
+pin	in:b	Y	86	11	out
+node	in:sel	0	top	port	130	418	86	22	0
+pin	in:sel	Y	86	11	out
+node	in:en_n	0	top	port	130	1394	86	22	0
+pin	in:en_n	Y	86	11	out
+node	out:d	6	top	port	978	1482	86	22	0
+pin	out:d	A	0	11	in
+node	out:n	6	top	port	978	168	86	22	0
+pin	out:n	A	0	11	in
+node	out:x1	6	top	port	978	291	86	22	0
+pin	out:x1	A	0	11	in
+node	out:x2	6	top	port	978	958	86	22	0
+pin	out:x2	A	0	11	in
+node	out:x3	6	top	port	978	638	86	22	0
+pin	out:x3	A	0	11	in
+node	out:c1	6	top	port	978	500	86	22	0
+pin	out:c1	A	0	11	in
+node	out:c2	6	top	port	978	108	86	22	0
+pin	out:c2	A	0	11	in
+node	out:c3	6	top	port	978	428	86	22	0
+pin	out:c3	A	0	11	in
+node	out:c4	6	top	port	978	900	86	22	0
+pin	out:c4	A	0	11	in
+node	out:c5	6	top	port	978	356	86	22	0
+pin	out:c5	A	0	11	in
+node	out:p	6	top	port	978	1194	86	22	0
+pin	out:p	A	0	11	in
+node	out:q	6	top	port	978	1564	86	22	0
+pin	out:q	A	0	11	in
+node	out:s	6	top	port	978	1101	86	22	0
+pin	out:s	A	0	11	in
+node	out:l1	6	top	port	978	837	86	22	0
+pin	out:l1	A	0	11	in
+node	out:l2	6	top	port	978	239	86	22	0
+pin	out:l2	A	0	11	in
+node	out:xn	6	top	port	978	767	86	22	0
+pin	out:xn	A	0	11	in
+node	out:c6	6	top	port	978	572	86	22	0
+pin	out:c6	A	0	11	in
+node	$add$cases/c5.sv:30$25	2	top	arith	450	1352	34	34	0
+pin	$add$cases/c5.sv:30$25	A	0	17	in
+pin	$add$cases/c5.sv:30$25	Y	34	17	out
+node	$auto$ff.cc:337:slice$58	3	top	ff	612	1355	64	94	14
+pin	$auto$ff.cc:337:slice$58	D	0	14	in
+pin	$auto$ff.cc:337:slice$58	AD	0	32	in
+pin	$auto$ff.cc:337:slice$58	EN	0	50	in
+pin	$auto$ff.cc:337:slice$58	ALOAD	0	68	in
+pin	$auto$ff.cc:337:slice$58	Q	64	14	out
+node	$auto$proc_dff.cc:74:gen_dffsr_complex$39	1	top	mux	278	582	30	46	0
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$39	A	0	14	in
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$39	B	0	32	in
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$39	S	15	41	in
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$39	Y	30	23	out
+node	$auto$proc_dff.cc:74:gen_dffsr_complex$45	2	top	mux	450	1276	30	46	0
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$45	A	0	14	in
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$45	B	0	32	in
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$45	S	15	41	in
+pin	$auto$proc_dff.cc:74:gen_dffsr_complex$45	Y	30	23	out
+node	$auto$proc_dff.cc:78:gen_dffsr_complex$49	2	top	mux	450	1014	30	46	0
+pin	$auto$proc_dff.cc:78:gen_dffsr_complex$49	A	0	14	in
+pin	$auto$proc_dff.cc:78:gen_dffsr_complex$49	B	0	32	in
+pin	$auto$proc_dff.cc:78:gen_dffsr_complex$49	S	15	41	in
+pin	$auto$proc_dff.cc:78:gen_dffsr_complex$49	Y	30	23	out
+node	$eqx$cases/c5.sv:20$15	2	top	cmp	450	346	54	42	0
+pin	$eqx$cases/c5.sv:20$15	A	0	12	in
+pin	$eqx$cases/c5.sv:20$15	B	0	30	in
+pin	$eqx$cases/c5.sv:20$15	Y	54	21	out
+node	$ge$cases/c5.sv:19$14	2	top	cmp	450	898	54	26	0
+pin	$ge$cases/c5.sv:19$14	A	0	13	in
+pin	$ge$cases/c5.sv:19$14	Y	54	13	out
+node	$gt$cases/c5.sv:18$13	2	top	cmp	450	418	54	42	0
+pin	$gt$cases/c5.sv:18$13	A	0	12	in
+pin	$gt$cases/c5.sv:18$13	B	0	30	in
+pin	$gt$cases/c5.sv:18$13	Y	54	21	out
+node	$le$cases/c5.sv:17$12	2	top	cmp	450	106	54	26	0
+pin	$le$cases/c5.sv:17$12	A	0	13	in
+pin	$le$cases/c5.sv:17$12	Y	54	13	out
+node	$logic_not$cases/c5.sv:21$16	1	top	not	278	106	30	24	0
+pin	$logic_not$cases/c5.sv:21$16	A	0	12	in
+pin	$logic_not$cases/c5.sv:21$16	Y	30	12	out
+node	$logic_or$cases/c5.sv:21$18	2	top	or	450	828	38	40	0
+pin	$logic_or$cases/c5.sv:21$18	A	0	11	in
+pin	$logic_or$cases/c5.sv:21$18	B	0	29	in
+pin	$logic_or$cases/c5.sv:21$18	Y	38	20	out
+node	$lt$cases/c5.sv:16$11	2	top	cmp	450	490	54	42	0
+pin	$lt$cases/c5.sv:16$11	A	0	12	in
+pin	$lt$cases/c5.sv:16$11	B	0	30	in
+pin	$lt$cases/c5.sv:16$11	Y	54	21	out
+node	$ne$cases/c5.sv:12$7	2	top	cmp	450	562	54	42	0
+pin	$ne$cases/c5.sv:12$7	A	0	12	in
+pin	$ne$cases/c5.sv:12$7	B	0	30	in
+pin	$ne$cases/c5.sv:12$7	Y	54	21	out
+node	$neg$cases/c5.sv:10$5	2	top	arith	450	162	34	34	0
+pin	$neg$cases/c5.sv:10$5	A	0	17	in
+pin	$neg$cases/c5.sv:10$5	Y	34	17	out
+node	$or$cases/c5.sv:31$28	5	top	or	782	230	38	40	0
+pin	$or$cases/c5.sv:31$28	A	0	11	in
+pin	$or$cases/c5.sv:31$28	B	0	29	in
+pin	$or$cases/c5.sv:31$28	Y	38	20	out
+node	$procdff$51	3	top	ff	612	1561	64	76	14
+pin	$procdff$51	D	0	14	in
+pin	$procdff$51	SET	0	32	in
+pin	$procdff$51	CLR	0	50	in
+pin	$procdff$51	Q	64	14	out
+node	$procdff$56	3	top	ff	612	165	64	58	14
+pin	$procdff$56	D	0	14	in
+pin	$procdff$56	ARST	0	32	in
+pin	$procdff$56	Q	64	14	out
+node	$procdff$57	3	top	ff	612	1479	64	52	14
+pin	$procdff$57	D	0	14	in
+pin	$procdff$57	Q	64	14	out
+node	$procmux$32	2	top	mux	450	1164	30	82	0
+pin	$procmux$32	A	0	14	in
+pin	$procmux$32	B0	0	32	in
+pin	$procmux$32	B1	0	50	in
+pin	$procmux$32	B2	0	68	in
+pin	$procmux$32	S	15	77	in
+pin	$procmux$32	Y	30	41	out
+node	$procmux$33_CMP0	1	top	cmp	278	416	54	26	0
+pin	$procmux$33_CMP0	A	0	13	in
+pin	$procmux$33_CMP0	Y	54	13	out
+node	$procmux$34_CMP0	1	top	cmp	278	472	54	26	0
+pin	$procmux$34_CMP0	A	0	13	in
+pin	$procmux$34_CMP0	Y	54	13	out
+node	$procmux$35_CMP0	1	top	not	278	528	30	24	0
+pin	$procmux$35_CMP0	A	0	12	in
+pin	$procmux$35_CMP0	Y	30	12	out
+node	$reduce_and$cases/c5.sv:31$26	2	top	and	450	226	38	30	0
+pin	$reduce_and$cases/c5.sv:31$26	A	0	15	in
+pin	$reduce_and$cases/c5.sv:31$26	Y	38	15	out
+node	$reduce_or$cases/c5.sv:21$17	1	top	or	278	230	38	30	0
+pin	$reduce_or$cases/c5.sv:21$17	A	0	15	in
+pin	$reduce_or$cases/c5.sv:21$17	Y	38	15	out
+node	$reduce_xnor$cases/c5.sv:13$8	2	top	xor	450	286	38	30	0
+pin	$reduce_xnor$cases/c5.sv:13$8	A	0	15	in
+pin	$reduce_xnor$cases/c5.sv:13$8	Y	38	15	out
+node	$reduce_xnor$cases/c5.sv:15$10	2	top	xor	450	634	38	30	0
+pin	$reduce_xnor$cases/c5.sv:15$10	A	0	15	in
+pin	$reduce_xnor$cases/c5.sv:15$10	Y	38	15	out
+node	$reduce_xor$cases/c5.sv:14$9	2	top	xor	450	954	38	30	0
+pin	$reduce_xor$cases/c5.sv:14$9	A	0	15	in
+pin	$reduce_xor$cases/c5.sv:14$9	Y	38	15	out
+node	$reduce_xor$cases/c5.sv:31$27	4	top	xor	706	1354	38	30	0
+pin	$reduce_xor$cases/c5.sv:31$27	A	0	15	in
+pin	$reduce_xor$cases/c5.sv:31$27	Y	38	15	out
+node	$shl$cases/c5.sv:25$21	2	top	box	450	1090	60	44	0
+pin	$shl$cases/c5.sv:25$21	A	0	13	in
+pin	$shl$cases/c5.sv:25$21	B	0	31	in
+pin	$shl$cases/c5.sv:25$21	Y	60	22	out
+node	$sub$cases/c5.sv:8$2	2	top	arith	450	694	34	34	0
+pin	$sub$cases/c5.sv:8$2	A	0	8	in
+pin	$sub$cases/c5.sv:8$2	B	0	26	in
+pin	$sub$cases/c5.sv:8$2	Y	34	17	out
+node	$xnor$cases/c5.sv:11$6	2	top	xor	450	758	38	40	0
+pin	$xnor$cases/c5.sv:11$6	A	0	11	in
+pin	$xnor$cases/c5.sv:11$6	B	0	29	in
+pin	$xnor$cases/c5.sv:11$6	Y	38	20	out
+node	$xor$cases/c5.sv:23$20	1	top	xor	278	160	38	40	0
+pin	$xor$cases/c5.sv:23$20	A	0	11	in
+pin	$xor$cases/c5.sv:23$20	B	0	29	in
+pin	$xor$cases/c5.sv:23$20	Y	38	20	out
+net	$add$cases/c5.sv:30$25	Y	8
+seg	484	1369	577	1369
+seg	577	1369	612	1369
+net	$auto$ff.cc:337:slice$58	Q	8
+seg	676	1369	687	1369
+seg	687	1369	687	1651
+seg	687	1651	431	1651
+seg	431	1651	431	1369
+seg	431	1369	450	1369
+seg	676	1369	687	1369
+seg	687	1369	706	1369
+junction	687	1369
+net	$auto$proc_dff.cc:74:gen_dffsr_complex$39	Y	8
+seg	308	605	415	605
+seg	415	605	415	1290
+seg	415	1290	450	1290
+net	$auto$proc_dff.cc:74:gen_dffsr_complex$45	Y	8
+seg	480	1299	569	1299
+seg	569	1299	569	1593
+seg	569	1593	612	1593
+net	$auto$proc_dff.cc:78:gen_dffsr_complex$49	Y	8
+seg	480	1037	561	1037
+seg	561	1037	561	1611
+seg	561	1611	612	1611
+net	$eqx$cases/c5.sv:20$15	Y	1
+seg	504	367	863	367
+seg	863	367	978	367
+net	$ge$cases/c5.sv:19$14	Y	1
+seg	504	911	919	911
+seg	919	911	978	911
+net	$gt$cases/c5.sv:18$13	Y	1
+seg	504	439	871	439
+seg	871	439	978	439
+net	$le$cases/c5.sv:17$12	Y	1
+seg	504	119	831	119
+seg	831	119	978	119
+net	$logic_not$cases/c5.sv:21$16	Y	1
+seg	308	118	351	118
+seg	351	118	351	839
+seg	351	839	450	839
+net	$logic_or$cases/c5.sv:21$18	Y	1
+seg	488	848	911	848
+seg	911	848	978	848
+net	$lt$cases/c5.sv:16$11	Y	1
+seg	504	511	879	511
+seg	879	511	978	511
+net	$ne$cases/c5.sv:12$7	Y	1
+seg	504	583	887	583
+seg	887	583	978	583
+net	$neg$cases/c5.sv:10$5	Y	8
+seg	484	179	529	179
+seg	529	179	612	179
+net	$or$cases/c5.sv:31$28	Y	1
+seg	820	250	847	250
+seg	847	250	978	250
+net	$procdff$51	Q	8
+seg	676	1575	959	1575
+seg	959	1575	978	1575
+net	$procdff$56	Q	8
+seg	676	179	839	179
+seg	839	179	978	179
+net	$procdff$57	Q	8
+seg	676	1493	951	1493
+seg	951	1493	978	1493
+net	$procmux$32	Y	8
+seg	480	1205	943	1205
+seg	943	1205	978	1205
+net	$procmux$33_CMP0	Y	1
+seg	332	429	383	429
+seg	383	429	383	1255
+seg	383	1255	465	1255
+seg	465	1255	465	1241
+net	$procmux$34_CMP0	Y	1
+seg	332	485	399	485
+seg	399	485	399	1255
+seg	399	1255	465	1255
+seg	465	1255	465	1241
+net	$procmux$35_CMP0	Y	1
+seg	308	540	407	540
+seg	407	540	407	1255
+seg	407	1255	465	1255
+seg	465	1255	465	1241
+net	$reduce_and$cases/c5.sv:31$26	Y	1
+seg	488	241	755	241
+seg	755	241	782	241
+net	$reduce_or$cases/c5.sv:21$17	Y	1
+seg	316	245	375	245
+seg	375	245	375	857
+seg	375	857	450	857
+net	$reduce_xnor$cases/c5.sv:13$8	Y	1
+seg	488	301	855	301
+seg	855	301	855	302
+seg	855	302	978	302
+net	$reduce_xnor$cases/c5.sv:15$10	Y	1
+seg	488	649	895	649
+seg	895	649	978	649
+net	$reduce_xor$cases/c5.sv:14$9	Y	1
+seg	488	969	927	969
+seg	927	969	978	969
+net	$reduce_xor$cases/c5.sv:31$27	Y	1
+seg	744	1369	763	1369
+seg	763	1369	763	259
+seg	763	259	782	259
+net	$shl$cases/c5.sv:25$21	Y	8
+seg	510	1112	935	1112
+seg	935	1112	978	1112
+net	$sub$cases/c5.sv:8$2	Y	8
+seg	484	711	553	711
+seg	553	711	553	1493
+seg	553	1493	612	1493
+net	$xnor$cases/c5.sv:11$6	Y	8
+seg	488	778	903	778
+seg	903	778	978	778
+net	$xor$cases/c5.sv:23$20	Y	8
+seg	316	180	359	180
+seg	359	180	359	1196
+seg	359	1196	450	1196
+net	in:a	Y	8
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	358
+seg	343	358	450	358
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	430
+seg	343	430	450	430
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	119
+seg	343	119	450	119
+seg	216	118	227	118
+seg	227	118	278	118
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	502
+seg	343	502	450	502
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	574
+seg	343	574	450	574
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	179
+seg	343	179	450	179
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	521	1667
+seg	521	1667	521	1575
+seg	521	1575	612	1575
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	1232
+seg	343	1232	450	1232
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	241
+seg	343	241	450	241
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	301
+seg	343	301	450	301
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	649
+seg	343	649	450	649
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	1103
+seg	343	1103	450	1103
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	702
+seg	343	702	450	702
+seg	216	118	227	118
+seg	227	118	227	1667
+seg	227	1667	343	1667
+seg	343	1667	343	769
+seg	343	769	450	769
+seg	216	118	227	118
+seg	227	118	227	171
+seg	227	171	278	171
+junction	227	118
+junction	227	171
+junction	343	179
+junction	343	241
+junction	343	301
+junction	343	358
+junction	343	430
+junction	343	502
+junction	343	574
+junction	343	649
+junction	343	702
+junction	343	769
+junction	343	1103
+junction	343	1232
+junction	343	1667
+net	in:arst_n	Y	1
+seg	216	241	243	241
+seg	243	241	243	1675
+seg	243	1675	545	1675
+seg	545	1675	545	197
+seg	545	197	612	197
+net	in:b	Y	8
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	537	1659
+seg	537	1659	537	1387
+seg	537	1387	612	1387
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	376
+seg	367	376	450	376
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	911
+seg	367	911	450	911
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	448
+seg	367	448	450	448
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	520
+seg	367	520	450	520
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	592
+seg	367	592	450	592
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	1214
+seg	367	1214	450	1214
+seg	216	189	235	189
+seg	235	189	235	245
+seg	235	245	278	245
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	649
+seg	367	649	450	649
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	969
+seg	367	969	450	969
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	720
+seg	367	720	450	720
+seg	216	189	235	189
+seg	235	189	235	1659
+seg	235	1659	367	1659
+seg	367	1659	367	787
+seg	367	787	450	787
+seg	216	189	235	189
+seg	235	189	278	189
+junction	235	189
+junction	235	245
+junction	367	448
+junction	367	520
+junction	367	592
+junction	367	649
+junction	367	720
+junction	367	787
+junction	367	911
+junction	367	969
+junction	367	1214
+junction	367	1659
+net	in:clr	Y	1
+seg	216	1055	423	1055
+seg	423	1055	423	1331
+seg	423	1331	465	1331
+seg	465	1331	465	1317
+seg	216	1055	423	1055
+seg	423	1055	423	1069
+seg	423	1069	465	1069
+seg	465	1069	465	1055
+junction	423	1069
+net	in:en_n	Y	1
+seg	216	1405	585	1405
+seg	585	1405	612	1405
+net	in:load	Y	1
+seg	216	1457	593	1457
+seg	593	1457	593	1423
+seg	593	1423	612	1423
+net	in:sel	Y	2
+seg	216	429	251	429
+seg	251	429	278	429
+seg	216	429	251	429
+seg	251	429	251	485
+seg	251	485	278	485
+seg	216	429	251	429
+seg	251	429	251	540
+seg	251	540	278	540
+seg	216	429	251	429
+seg	251	429	251	1683
+seg	251	1683	391	1683
+seg	391	1683	391	1121
+seg	391	1121	450	1121
+junction	251	429
+junction	251	485
+junction	251	540
+net	in:set	Y	1
+seg	216	623	259	623
+seg	259	623	259	637
+seg	259	637	293	637
+seg	293	637	293	623

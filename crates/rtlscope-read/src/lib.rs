@@ -18,6 +18,9 @@
 //! tops it found. Those are three different answers to the same reading, so
 //! what comes back is the reading itself.
 
+mod gather;
+pub use gather::{Gathered, gather, skip_this};
+
 use std::path::PathBuf;
 
 use rtlscope_ir::{Design, Diagnostics, UDesign};

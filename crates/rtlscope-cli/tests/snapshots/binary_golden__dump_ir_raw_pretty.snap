@@ -1,0 +1,195 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"dump-ir\", \"adder.sv\", \"--raw\", \"--pretty\"])"
+---
+exit: 0
+--- stdout ---
+{
+  "modules": [
+    {
+      "name": "adder",
+      "base_name": "adder",
+      "params": [
+        {
+          "name": "W",
+          "value": 8,
+          "is_local": false,
+          "span": {
+            "file": 0,
+            "line": 4,
+            "col": 19,
+            "len": 1
+          }
+        }
+      ],
+      "ports": [
+        {
+          "name": "a",
+          "dir": "input",
+          "net": 0,
+          "span": {
+            "file": 0,
+            "line": 6,
+            "col": 26,
+            "len": 1
+          }
+        },
+        {
+          "name": "b",
+          "dir": "input",
+          "net": 1,
+          "span": {
+            "file": 0,
+            "line": 7,
+            "col": 26,
+            "len": 1
+          }
+        },
+        {
+          "name": "sum",
+          "dir": "output",
+          "net": 2,
+          "span": {
+            "file": 0,
+            "line": 8,
+            "col": 26,
+            "len": 3
+          }
+        }
+      ],
+      "nets": [
+        {
+          "name": "a",
+          "width": 8,
+          "kind": {
+            "kind": "Logic"
+          },
+          "span": {
+            "file": 0,
+            "line": 6,
+            "col": 26,
+            "len": 1
+          }
+        },
+        {
+          "name": "b",
+          "width": 8,
+          "kind": {
+            "kind": "Logic"
+          },
+          "span": {
+            "file": 0,
+            "line": 7,
+            "col": 26,
+            "len": 1
+          }
+        },
+        {
+          "name": "sum",
+          "width": 9,
+          "kind": {
+            "kind": "Logic"
+          },
+          "span": {
+            "file": 0,
+            "line": 8,
+            "col": 26,
+            "len": 3
+          }
+        }
+      ],
+      "insts": [],
+      "procs": [
+        {
+          "kind": {
+            "kind": "Comb"
+          },
+          "reads": [
+            {
+              "kind": "Full",
+              "net": 0
+            },
+            {
+              "kind": "Full",
+              "net": 1
+            }
+          ],
+          "writes": [
+            {
+              "kind": "Full",
+              "net": 2
+            }
+          ],
+          "body": {
+            "stmt": "Assign",
+            "lhs": {
+              "kind": "Full",
+              "net": 2
+            },
+            "rhs": {
+              "node": "Binary",
+              "op": "Add",
+              "lhs": {
+                "node": "Ref",
+                "net": {
+                  "kind": "Full",
+                  "net": 0
+                },
+                "span": {
+                  "file": 0,
+                  "line": 11,
+                  "col": 18,
+                  "len": 1
+                }
+              },
+              "rhs": {
+                "node": "Ref",
+                "net": {
+                  "kind": "Full",
+                  "net": 1
+                },
+                "span": {
+                  "file": 0,
+                  "line": 11,
+                  "col": 22,
+                  "len": 1
+                }
+              },
+              "span": {
+                "file": 0,
+                "line": 11,
+                "col": 20,
+                "len": 1
+              }
+            },
+            "blocking": false,
+            "span": {
+              "file": 0,
+              "line": 11,
+              "col": 12,
+              "len": 3
+            }
+          },
+          "span": {
+            "file": 0,
+            "line": 11,
+            "col": 12,
+            "len": 3
+          }
+        }
+      ],
+      "is_blackbox": false,
+      "span": {
+        "file": 0,
+        "line": 3,
+        "col": 1,
+        "len": 6
+      }
+    }
+  ],
+  "top": 0,
+  "files": [
+    "<fixtures>/adder.sv"
+  ]
+}
+--- stderr ---

@@ -1,0 +1,465 @@
+{
+  "creator": "Yosys 0.66 (git sha1 7f8fdfd8d7bc08c749a2a969388d3425d4f369d5, x86_64-w64-mingw32-g++ 16.1.0 -march=nocona -msahf -mtune=generic -O2 -fstack-protector-strong -O3)",
+  "modules": {
+    "w6": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "wrap/w6.sv:11.1-17.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "rst_n": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 4, 5, 6, 7, 8, 9, 10, 11 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 12, 13, 14, 15, 16, 17, 18, 19 ]
+        },
+        "r": {
+          "direction": "output",
+          "bits": [ 20, 21, 22, 23, 24, 25, 26, 27 ]
+        }
+      },
+      "cells": {
+        "$flatten\\u_wrap.\\u_a.$add$wrap/flat.sv:10$3": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000001000",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000001000",
+            "Y_WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "wrap/flat.sv:10.33-10.43"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 28, 29, 30, 31, 32, 33, 34, 35 ],
+            "B": [ "1", "0", "0", "0", "0", "0", "0", "0" ],
+            "Y": [ 36, 37, 38, 39, 40, 41, 42, 43 ]
+          }
+        },
+        "$flatten\\u_wrap.\\u_a.$auto$opt_expr.cc:702:replace_const_cells$15": {
+          "hide_name": 1,
+          "type": "$not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 44, 45, 46, 47 ],
+            "Y": [ 12, 14, 16, 18 ]
+          }
+        },
+        "$flatten\\u_wrap.\\u_a.$procdff$14": {
+          "hide_name": 1,
+          "type": "$adff",
+          "parameters": {
+            "ARST_POLARITY": "00000000000000000000000000000000",
+            "ARST_VALUE": "00000000",
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "wrap/flat.sv:8.3-11.6"
+          },
+          "port_directions": {
+            "ARST": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "ARST": [ 3 ],
+            "CLK": [ 2 ],
+            "D": [ 36, 37, 38, 39, 40, 41, 42, 43 ],
+            "Q": [ 44, 13, 45, 15, 46, 17, 47, 19 ]
+          }
+        },
+        "$flatten\\u_wrap.\\u_a.$procdff$9": {
+          "hide_name": 1,
+          "type": "$adff",
+          "parameters": {
+            "ARST_POLARITY": "00000000000000000000000000000000",
+            "ARST_VALUE": "00000000",
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "wrap/flat.sv:8.3-11.6"
+          },
+          "port_directions": {
+            "ARST": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "ARST": [ 3 ],
+            "CLK": [ 2 ],
+            "D": [ 4, 5, 6, 7, 8, 9, 10, 11 ],
+            "Q": [ 28, 29, 30, 31, 32, 33, 34, 35 ]
+          }
+        },
+        "$flatten\\u_wrap.\\u_ab.$add$wrap/flat.sv:10$3": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000001000",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000001000",
+            "Y_WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "src": "wrap/flat.sv:10.33-10.43"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 48, 49, 50, 51, 52, 53, 54, 55 ],
+            "B": [ "1", "0", "0", "0", "0", "0", "0", "0" ],
+            "Y": [ 56, 57, 58, 59, 60, 61, 62, 63 ]
+          }
+        },
+        "$flatten\\u_wrap.\\u_ab.$auto$opt_expr.cc:702:replace_const_cells$15": {
+          "hide_name": 1,
+          "type": "$not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 64, 65, 66, 67 ],
+            "Y": [ 20, 22, 24, 26 ]
+          }
+        },
+        "$flatten\\u_wrap.\\u_ab.$procdff$14": {
+          "hide_name": 1,
+          "type": "$adff",
+          "parameters": {
+            "ARST_POLARITY": "00000000000000000000000000000000",
+            "ARST_VALUE": "00000000",
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "wrap/flat.sv:8.3-11.6"
+          },
+          "port_directions": {
+            "ARST": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "ARST": [ 3 ],
+            "CLK": [ 2 ],
+            "D": [ 56, 57, 58, 59, 60, 61, 62, 63 ],
+            "Q": [ 64, 21, 65, 23, 66, 25, 67, 27 ]
+          }
+        },
+        "$flatten\\u_wrap.\\u_ab.$procdff$9": {
+          "hide_name": 1,
+          "type": "$adff",
+          "parameters": {
+            "ARST_POLARITY": "00000000000000000000000000000000",
+            "ARST_VALUE": "00000000",
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000001000"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "wrap/flat.sv:8.3-11.6"
+          },
+          "port_directions": {
+            "ARST": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "ARST": [ 3 ],
+            "CLK": [ 2 ],
+            "D": [ 12, 13, 14, 15, 16, 17, 18, 19 ],
+            "Q": [ 48, 49, 50, 51, 52, 53, 54, 55 ]
+          }
+        },
+        "u_wrap": {
+          "hide_name": 0,
+          "type": "$scopeinfo",
+          "parameters": {
+            "TYPE": "module"
+          },
+          "attributes": {
+            "cell_module_not_derived": "00000000000000000000000000000001",
+            "cell_src": "wrap/w6.sv:16.8-16.19",
+            "module": "pair",
+            "module_src": "wrap/w6.sv:2.1-9.10"
+          },
+          "port_directions": {
+          },
+          "connections": {
+          }
+        },
+        "u_wrap.u_a": {
+          "hide_name": 0,
+          "type": "$scopeinfo",
+          "parameters": {
+            "TYPE": "module"
+          },
+          "attributes": {
+            "cell_module_not_derived": "00000000000000000000000000000001",
+            "cell_src": "wrap/w6.sv:7.8-7.35",
+            "hdlname": "u_wrap u_a",
+            "module": "flat",
+            "module_src": "wrap/flat.sv:2.1-13.10"
+          },
+          "port_directions": {
+          },
+          "connections": {
+          }
+        },
+        "u_wrap.u_ab": {
+          "hide_name": 0,
+          "type": "$scopeinfo",
+          "parameters": {
+            "TYPE": "module"
+          },
+          "attributes": {
+            "cell_module_not_derived": "00000000000000000000000000000001",
+            "cell_src": "wrap/w6.sv:8.8-8.41",
+            "hdlname": "u_wrap u_ab",
+            "module": "flat",
+            "module_src": "wrap/flat.sv:2.1-13.10"
+          },
+          "port_directions": {
+          },
+          "connections": {
+          }
+        }
+      },
+      "netnames": {
+        "$flatten\\u_wrap.\\u_a.$0\\b_r[7:0]": {
+          "hide_name": 1,
+          "bits": [ 36, 37, 38, 39, 40, 41, 42, 43 ],
+          "attributes": {
+            "src": "wrap/flat.sv:8.3-11.6"
+          }
+        },
+        "$flatten\\u_wrap.\\u_ab.$0\\b_r[7:0]": {
+          "hide_name": 1,
+          "bits": [ 56, 57, 58, 59, 60, 61, 62, 63 ],
+          "attributes": {
+            "src": "wrap/flat.sv:8.3-11.6"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "wrap/w6.sv:12.23-12.26"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 4, 5, 6, 7, 8, 9, 10, 11 ],
+          "attributes": {
+            "src": "wrap/w6.sv:13.23-13.24"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 12, 13, 14, 15, 16, 17, 18, 19 ],
+          "attributes": {
+            "src": "wrap/w6.sv:14.23-14.24"
+          }
+        },
+        "r": {
+          "hide_name": 0,
+          "bits": [ 20, 21, 22, 23, 24, 25, 26, 27 ],
+          "attributes": {
+            "src": "wrap/w6.sv:14.26-14.27"
+          }
+        },
+        "rst_n": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "wrap/w6.sv:12.28-12.33"
+          }
+        },
+        "u_wrap.clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "u_wrap clk",
+            "src": "wrap/w6.sv:3.23-3.26"
+          }
+        },
+        "u_wrap.d": {
+          "hide_name": 0,
+          "bits": [ 4, 5, 6, 7, 8, 9, 10, 11 ],
+          "attributes": {
+            "hdlname": "u_wrap d",
+            "src": "wrap/w6.sv:4.23-4.24"
+          }
+        },
+        "u_wrap.q": {
+          "hide_name": 0,
+          "bits": [ 12, 13, 14, 15, 16, 17, 18, 19 ],
+          "attributes": {
+            "hdlname": "u_wrap q",
+            "src": "wrap/w6.sv:5.23-5.24"
+          }
+        },
+        "u_wrap.r": {
+          "hide_name": 0,
+          "bits": [ 20, 21, 22, 23, 24, 25, 26, 27 ],
+          "attributes": {
+            "hdlname": "u_wrap r",
+            "src": "wrap/w6.sv:5.26-5.27"
+          }
+        },
+        "u_wrap.rst_n": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "u_wrap rst_n",
+            "src": "wrap/w6.sv:3.28-3.33"
+          }
+        },
+        "u_wrap.u_a.a_r": {
+          "hide_name": 0,
+          "bits": [ 28, 29, 30, 31, 32, 33, 34, 35 ],
+          "attributes": {
+            "hdlname": "u_wrap u_a a_r",
+            "src": "wrap/flat.sv:7.15-7.18"
+          }
+        },
+        "u_wrap.u_a.b_r": {
+          "hide_name": 0,
+          "bits": [ 44, 13, 45, 15, 46, 17, 47, 19 ],
+          "attributes": {
+            "hdlname": "u_wrap u_a b_r",
+            "src": "wrap/flat.sv:7.20-7.23"
+          }
+        },
+        "u_wrap.u_a.clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "u_wrap u_a clk",
+            "src": "wrap/flat.sv:3.23-3.26"
+          }
+        },
+        "u_wrap.u_a.d": {
+          "hide_name": 0,
+          "bits": [ 4, 5, 6, 7, 8, 9, 10, 11 ],
+          "attributes": {
+            "hdlname": "u_wrap u_a d",
+            "src": "wrap/flat.sv:4.23-4.24"
+          }
+        },
+        "u_wrap.u_a.q": {
+          "hide_name": 0,
+          "bits": [ 12, 13, 14, 15, 16, 17, 18, 19 ],
+          "attributes": {
+            "hdlname": "u_wrap u_a q",
+            "src": "wrap/flat.sv:5.23-5.24"
+          }
+        },
+        "u_wrap.u_a.rst_n": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "u_wrap u_a rst_n",
+            "src": "wrap/flat.sv:3.28-3.33"
+          }
+        },
+        "u_wrap.u_ab.a_r": {
+          "hide_name": 0,
+          "bits": [ 48, 49, 50, 51, 52, 53, 54, 55 ],
+          "attributes": {
+            "hdlname": "u_wrap u_ab a_r",
+            "src": "wrap/flat.sv:7.15-7.18"
+          }
+        },
+        "u_wrap.u_ab.b_r": {
+          "hide_name": 0,
+          "bits": [ 64, 21, 65, 23, 66, 25, 67, 27 ],
+          "attributes": {
+            "hdlname": "u_wrap u_ab b_r",
+            "src": "wrap/flat.sv:7.20-7.23"
+          }
+        },
+        "u_wrap.u_ab.clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "u_wrap u_ab clk",
+            "src": "wrap/flat.sv:3.23-3.26"
+          }
+        },
+        "u_wrap.u_ab.d": {
+          "hide_name": 0,
+          "bits": [ 12, 13, 14, 15, 16, 17, 18, 19 ],
+          "attributes": {
+            "hdlname": "u_wrap u_ab d",
+            "src": "wrap/flat.sv:4.23-4.24"
+          }
+        },
+        "u_wrap.u_ab.q": {
+          "hide_name": 0,
+          "bits": [ 20, 21, 22, 23, 24, 25, 26, 27 ],
+          "attributes": {
+            "hdlname": "u_wrap u_ab q",
+            "src": "wrap/flat.sv:5.23-5.24"
+          }
+        },
+        "u_wrap.u_ab.rst_n": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "u_wrap u_ab rst_n",
+            "src": "wrap/flat.sv:3.28-3.33"
+          }
+        }
+      }
+    }
+  }
+}

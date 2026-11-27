@@ -1,0 +1,44 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(&\n[\"timing\", \"--wave\", \"waves/fsm.vcd\", \"--signals\", \"tb.dut.clk,tb.dut.state\"])"
+---
+exit: 0
+--- stdout ---
+<svg xmlns="http://www.w3.org/2000/svg" width="935" height="90" viewBox="0 0 935 90" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">
+<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#c4ccd3" stroke-width="2"/></pattern><marker id="tarrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="#0e7490"/></marker></defs>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<line x1="59" y1="22" x2="59" y2="82" stroke="#e8ecef"/>
+<text x="59" y="19" text-anchor="middle" font-size="9" fill="#8797a5">0 ns</text>
+<line x1="215.4" y1="22" x2="215.4" y2="82" stroke="#e8ecef"/>
+<text x="215.4" y="19" text-anchor="middle" font-size="9" fill="#8797a5">20 ns</text>
+<line x1="371.7" y1="22" x2="371.7" y2="82" stroke="#e8ecef"/>
+<text x="371.7" y="19" text-anchor="middle" font-size="9" fill="#8797a5">40 ns</text>
+<line x1="528.1" y1="22" x2="528.1" y2="82" stroke="#e8ecef"/>
+<text x="528.1" y="19" text-anchor="middle" font-size="9" fill="#8797a5">60 ns</text>
+<line x1="684.5" y1="22" x2="684.5" y2="82" stroke="#e8ecef"/>
+<text x="684.5" y="19" text-anchor="middle" font-size="9" fill="#8797a5">80 ns</text>
+<line x1="840.8" y1="22" x2="840.8" y2="82" stroke="#e8ecef"/>
+<text x="840.8" y="19" text-anchor="middle" font-size="9" fill="#8797a5">100 ns</text>
+<text x="8" y="43" fill="#14181d">clk</text>
+<polyline points="59,47 134.7,47" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>0 — 0 ns … 10 ns</title></polyline>
+<polyline points="134.7,47 139.7,31 212.9,31" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>1 — 10 ns … 20 ns</title></polyline>
+<polyline points="212.9,31 217.9,47 291,47" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>0 — 20 ns … 30 ns</title></polyline>
+<polyline points="291,47 296,31 369.2,31" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>1 — 30 ns … 40 ns</title></polyline>
+<polyline points="369.2,31 374.2,47 447.4,47" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>0 — 40 ns … 50 ns</title></polyline>
+<polyline points="447.4,47 452.4,31 525.6,31" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>1 — 50 ns … 60 ns</title></polyline>
+<polyline points="525.6,31 530.6,47 603.8,47" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>0 — 60 ns … 70 ns</title></polyline>
+<polyline points="603.8,47 608.8,31 682,31" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>1 — 70 ns … 80 ns</title></polyline>
+<polyline points="682,31 687,47 760.1,47" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>0 — 80 ns … 90 ns</title></polyline>
+<polyline points="760.1,47 765.1,31 838.3,31" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>1 — 90 ns … 100 ns</title></polyline>
+<polyline points="838.3,31 843.3,47 919,47" fill="none" stroke="#2b4e6e" stroke-width="1.2"><title>0 — 100 ns … 110 ns</title></polyline>
+<text x="8" y="71" fill="#14181d">state</text>
+<polygon points="59,67 61.5,59 447.4,59 449.9,67 447.4,75 61.5,75" fill="#ffffff" stroke="#2b4e6e" stroke-width="1.1"><title>0 — 0 ns … 50 ns</title></polygon>
+<text x="254.5" y="71" text-anchor="middle" fill="#14181d">0</text>
+<polygon points="449.9,67 452.4,59 603.8,59 606.3,67 603.8,75 452.4,75" fill="#ffffff" stroke="#2b4e6e" stroke-width="1.1"><title>1 — 50 ns … 70 ns</title></polygon>
+<text x="528.1" y="71" text-anchor="middle" fill="#14181d">1</text>
+<polygon points="606.3,67 608.8,59 760.1,59 762.6,67 760.1,75 608.8,75" fill="#ffffff" stroke="#2b4e6e" stroke-width="1.1"><title>2 — 70 ns … 90 ns</title></polygon>
+<text x="684.5" y="71" text-anchor="middle" fill="#14181d">2</text>
+<polygon points="762.6,67 765.1,59 916.5,59 919,67 916.5,75 765.1,75" fill="#ffffff" stroke="#2b4e6e" stroke-width="1.1"><title>0 — 90 ns … 110 ns</title></polygon>
+<text x="840.8" y="71" text-anchor="middle" fill="#14181d">0</text>
+</svg>
+--- stderr ---

@@ -13,11 +13,11 @@ reproduced in full, because those licences ask for exactly that.
 This file is written by `scripts/third_party_notices.py` from `cargo metadata`
 and the crates' own licence files. Edit the script, not the file.
 
-529 crates, 11 licences.
+535 crates, 11 licences.
 
 ## Contents
 
-- [MIT](#mit) — 473 crate(s)
+- [MIT](#mit) — 479 crate(s)
 - [Apache-2.0](#apache-2-0) — 25 crate(s)
 - [Unicode-3.0](#unicode-3-0) — 20 crate(s)
 - [BSD-3-Clause](#bsd-3-clause) — 5 crate(s)
@@ -310,6 +310,8 @@ and the crates' own licence files. Edit the script, not the file.
 - proc-macro2 1.0.107 — <https://github.com/dtolnay/proc-macro2>
 - proc-macro2-diagnostics 0.10.1 — <https://github.com/SergioBenitez/proc-macro2-diagnostics>
 - profiling 1.0.18 — <https://github.com/aclysma/profiling>
+- pulldown-cmark 0.13.6 — <https://github.com/raphlinus/pulldown-cmark>
+- pulldown-cmark-escape 0.11.0 — <https://github.com/raphlinus/pulldown-cmark>
 - quick-error 2.0.1 — <http://github.com/tailhook/quick-error>
 - quick-xml 0.41.0 — <https://github.com/tafia/quick-xml>
 - quote 1.0.47 — <https://github.com/dtolnay/quote>
@@ -352,6 +354,7 @@ and the crates' own licence files. Edit the script, not the file.
 - serde_derive_internals 0.30.0 — <https://github.com/serde-rs/serde>
 - serde_json 1.0.151 — <https://github.com/serde-rs/json>
 - serde_repr 0.1.21 — <https://github.com/dtolnay/serde-repr>
+- serde_spanned 1.1.3 — <https://github.com/toml-rs/toml>
 - shlex 2.0.1 — <https://github.com/comex/rust-shlex>
 - signal-hook-registry 1.4.8 — <https://github.com/vorner/signal-hook>
 - simd-adler32 0.3.10 — <https://github.com/mcountryman/simd-adler32>
@@ -391,9 +394,11 @@ and the crates' own licence files. Edit the script, not the file.
 - tokio 1.53.1 — <https://github.com/tokio-rs/tokio>
 - tokio-macros 2.7.2 — <https://github.com/tokio-rs/tokio>
 - tokio-util 0.7.19 — <https://github.com/tokio-rs/tokio>
-- toml_datetime 1.1.1+spec-1.1.0 — <https://github.com/toml-rs/toml>
+- toml 1.2.3+spec-1.1.0 — <https://github.com/toml-rs/toml>
+- toml_datetime 1.1.3+spec-1.1.0 — <https://github.com/toml-rs/toml>
 - toml_edit 0.25.13+spec-1.1.0 — <https://github.com/toml-rs/toml>
-- toml_parser 1.1.3+spec-1.1.0 — <https://github.com/toml-rs/toml>
+- toml_parser 1.1.7+spec-1.1.0 — <https://github.com/toml-rs/toml>
+- toml_writer 1.2.0+spec-1.1.0 — <https://github.com/toml-rs/toml>
 - tracing 0.1.44 — <https://github.com/tokio-rs/tracing>
 - tracing-attributes 0.1.31 — <https://github.com/tokio-rs/tracing>
 - tracing-core 0.1.36 — <https://github.com/tokio-rs/tracing>
@@ -402,6 +407,7 @@ and the crates' own licence files. Edit the script, not the file.
 - type-map 0.5.1 — <https://github.com/kardeiz/type-map>
 - ucd-trie 0.1.7 — <https://github.com/BurntSushi/ucd-generate>
 - uds_windows 1.2.1 — <https://github.com/haraldh/rust_uds_windows>
+- unicase 2.10.0 — <https://github.com/seanmonstar/unicase>
 - unicode-id-start 1.4.0 — <https://github.com/Boshen/unicode-id-start>
 - unicode-ident 1.0.24 — <https://github.com/dtolnay/unicode-ident>
 - unicode-segmentation 1.13.3 — <https://github.com/unicode-rs/unicode-segmentation>

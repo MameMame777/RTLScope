@@ -1078,3 +1078,91 @@ endmodule
     assert_eq!(reported.len(), 1, "{diags:?}");
     assert!(reported[0].contains("`u_sub.count`"), "{}", reported[0]);
 }
+
+#[test]
+fn a_fill_literal_takes_its_width_from_the_localparam_it_initialises() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/fill_localparam.sv");
+    let (design, diags) = elaborate_paths(&[path], None);
+
+    let errors: Vec<&str> =
+        diags.iter().filter(|d| d.severity == rtlscope_ir::Severity::Error).map(|d| d.message.as_str()).collect();
+    assert!(errors.is_empty(), "`'0` / `'1` with a declared width are constants: {errors:?}");
+
+    let m = module(&design, "fill_localparam");
+    let value = |name: &str| m.params.iter().find(|p| p.name == name).map(|p| p.value);
+    assert_eq!(value("ZERO"), Some(0));
+    assert_eq!(value("ONES"), Some(0xF), "`'1` in four bits is 4'hF, not 0");
+    assert_eq!(value("H_ZERO"), Some(0));
+    assert_eq!(value("H_ONES"), Some(0xF));
+}
+
+fn data_design(file: &str) -> (Design, Vec<(rtlscope_ir::Severity, String)>) {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(file);
+    let (design, diags) = elaborate_paths(&[path], None);
+    (design, diags.iter().map(|d| (d.severity, d.message.clone())).collect())
+}
+
+fn param_value(design: &Design, module: &str, name: &str) -> Option<i64> {
+    let m = design.modules.iter().find(|m| m.base_name == module)?;
+    m.params.iter().find(|p| p.name == name).map(|p| p.value)
+}
+
+fn errors_of(diags: &[(rtlscope_ir::Severity, String)]) -> Vec<&str> {
+    diags.iter().filter(|(s, _)| *s == rtlscope_ir::Severity::Error).map(|(_, m)| m.as_str()).collect()
+}
+
+#[test]
+fn a_fill_literal_counts_every_packed_dimension_and_keeps_the_bit_pattern() {
+    let (design, diags) = data_design("fill_widths.sv");
+    assert!(errors_of(&diags).is_empty(), "{diags:?}");
+    let v = |n: &str| param_value(&design, "fill_widths", n);
+    assert_eq!(v("MD"), Some(255), "[3:0][1:0] is 8 bits, not the 4 of the first dimension");
+    assert_eq!(v("MZ"), Some(0));
+    assert_eq!(v("M3"), Some((1 << 24) - 1), "[1:0][2:0][3:0] is 24 bits");
+    assert_eq!(v("S"), Some(15), "signed keeps the bit pattern, like the rest of the evaluator");
+    assert_eq!(v("W64"), Some(-1), "64 ones is all bits set in an i64");
+}
+
+#[test]
+fn a_fill_literal_wider_than_64_bits_stays_an_error() {
+    let (design, diags) = data_design("fill_too_wide.sv");
+    let errors = errors_of(&diags);
+    assert_eq!(errors.len(), 2, "W65 and 8x9 bits are out of range: {diags:?}");
+    for name in ["W65", "MULTI72"] {
+        let v = param_value(&design, "fill_too_wide", name);
+        assert_eq!(v, Some(0), "{name} is not given a made-up value");
+    }
+    // 8 x 8 is exactly 64 bits: it fits
+    assert_eq!(param_value(&design, "fill_too_wide", "MULTI64"), Some(-1));
+}
+
+#[test]
+fn a_fill_literal_given_at_the_instantiation_takes_the_childs_declared_width() {
+    let (design, diags) = data_design("fill_override.sv");
+    assert!(errors_of(&diags).is_empty(), "{diags:?}");
+    assert!(!diags.iter().any(|(_, m)| m.contains("not an integer")), "the override is not dropped: {diags:?}");
+    assert_eq!(param_value(&design, "fill_sub", "P"), Some(15), "'1 over the default 0");
+    assert_eq!(param_value(&design, "fill_sub", "Q"), Some(0), "'0 over the default 3");
+    assert_eq!(param_value(&design, "fill_sub", "M"), Some(255), "[3:0][1:0]");
+}
+
+#[test]
+fn a_fill_literal_the_child_cannot_size_is_an_error_not_the_default() {
+    let (design, diags) = data_design("fill_override_unknown.sv");
+    let errors = errors_of(&diags);
+    assert_eq!(errors.len(), 1, "{diags:?}");
+    assert!(errors[0].contains("`P`") && errors[0].contains("'1"), "{}", errors[0]);
+    assert_ne!(param_value(&design, "fill_unsized", "P"), Some(5), "the default is not quietly used");
+}
+
+#[test]
+fn a_fill_literal_in_a_struct_is_not_sized_by_its_members_and_an_enum_keeps_its_base_width() {
+    let (design, diags) = data_design("fill_struct.sv");
+    let errors = errors_of(&diags);
+    let st = param_value(&design, "fill_struct", "ST");
+    assert_ne!(st, Some(65535), "the members' [3:0] are not the declaration's dimensions");
+    assert_ne!(st, Some(15), "nor is the first member's width");
+    assert_eq!(errors.len(), 1, "only the struct is an error: {diags:?}");
+    assert!(errors[0].contains("'1"), "{}", errors[0]);
+    assert_eq!(param_value(&design, "fill_struct", "E"), Some(3), "enum logic [1:0] is 2 bits");
+}

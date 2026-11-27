@@ -737,3 +737,99 @@ pub fn recorded(fsm: &Fsm, values: impl IntoIterator<Item = Option<u64>>) -> Rec
     }
     out
 }
+
+/// Something about a machine worth a second look, found without running it
+/// (the first three) or from a recording of it (the rest).
+///
+/// Data only: what to call each one is the reader's business — the screen and
+/// the command line each say it their own way.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Concern {
+    /// Nothing leads to it but reset.
+    Unreachable { state: String },
+    /// Nothing leads out of it.
+    Terminal { state: String },
+    /// No path of transitions leads from it back to the reset state, so only
+    /// a reset brings the machine back. A terminal state is reported as that
+    /// instead.
+    NoReturn { state: String, reset: String },
+    /// The recording never made this move. A move from a state to itself is
+    /// never reported: the register does not change, so a recording cannot see it.
+    NeverTaken { from: String, to: String, guard: Vec<String>, span: Span },
+    /// The recording never held this state.
+    NeverEntered { state: String },
+    /// The recording held values no state is named for this many times.
+    Unnamed { count: usize },
+}
+
+/// What is worth a second look about a machine, and — given a recording — about what it did.
+pub fn concerns(fsm: &Fsm, recorded: Option<&Recorded>) -> Vec<Concern> {
+    let mut out: Vec<Concern> = Vec::new();
+    out.extend(fsm.unreachable.iter().map(|s| Concern::Unreachable { state: s.clone() }));
+    out.extend(fsm.terminal.iter().map(|s| Concern::Terminal { state: s.clone() }));
+    if let Some(reset) = &fsm.reset_state {
+        for state in no_return(fsm, reset) {
+            if !fsm.terminal.contains(&state) {
+                out.push(Concern::NoReturn { state, reset: reset.clone() });
+            }
+        }
+    }
+    let Some(recorded) = recorded else { return out };
+    let names: Vec<&str> = fsm.states.iter().map(|s| s.name.as_str()).collect();
+    for t in &fsm.transitions {
+        if t.from == t.to {
+            continue;
+        }
+        // The `default:` arm leads from every other state: made if any of them made it.
+        let froms: Vec<&str> = if t.from == ANY_OTHER {
+            names.iter().copied().filter(|n| *n != t.to).collect()
+        } else {
+            vec![t.from.as_str()]
+        };
+        if !froms.iter().any(|from| recorded.count(from, &t.to).is_some_and(|n| n > 0)) {
+            out.push(Concern::NeverTaken {
+                from: t.from.clone(),
+                to: t.to.clone(),
+                guard: t.guard.clone(),
+                span: t.span,
+            });
+        }
+    }
+    for s in &fsm.states {
+        if !recorded.was_entered(&s.name) {
+            out.push(Concern::NeverEntered { state: s.name.clone() });
+        }
+    }
+    if recorded.unnamed > 0 {
+        out.push(Concern::Unnamed { count: recorded.unnamed });
+    }
+    out
+}
+
+/// States from which no path of transitions leads back to `reset`. The
+/// `default:` arm counts as leading out of every state.
+fn no_return(fsm: &Fsm, reset: &str) -> Vec<String> {
+    use std::collections::{HashMap, HashSet, VecDeque};
+    let names: Vec<&str> = fsm.states.iter().map(|s| s.name.as_str()).collect();
+    let mut back: HashMap<&str, Vec<&str>> = HashMap::new();
+    for t in &fsm.transitions {
+        if t.from == ANY_OTHER {
+            for n in &names {
+                back.entry(t.to.as_str()).or_default().push(n);
+            }
+        } else {
+            back.entry(t.to.as_str()).or_default().push(t.from.as_str());
+        }
+    }
+    let mut seen: HashSet<&str> = HashSet::from([reset]);
+    let mut queue = VecDeque::from([reset]);
+    while let Some(n) = queue.pop_front() {
+        for p in back.get(n).into_iter().flatten() {
+            if seen.insert(p) {
+                queue.push_back(p);
+            }
+        }
+    }
+    names.into_iter().filter(|n| !seen.contains(n)).map(str::to_string).collect()
+}

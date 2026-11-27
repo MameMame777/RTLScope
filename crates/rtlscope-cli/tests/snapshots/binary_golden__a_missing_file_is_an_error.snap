@@ -1,0 +1,10 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"dump-ports\", \"there_is_no_such_file.sv\"])"
+---
+exit: 1
+--- stdout ---
+{"files":[],"modules":[]}
+--- stderr ---
+error[RK0102]: there_is_no_such_file.sv: no such file
+1 error(s), 0 warning(s)

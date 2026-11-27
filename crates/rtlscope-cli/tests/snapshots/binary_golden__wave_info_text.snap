@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"wave-info\", \"waves/pipeline3.vcd\", \"pipeline3.sv\"])"
+---
+exit: 0
+--- stdout ---
+12 of 12 signal(s) matched, under `tb.dut`
+--- stderr ---

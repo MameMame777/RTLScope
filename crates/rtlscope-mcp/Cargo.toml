@@ -23,7 +23,7 @@ serde_json.workspace = true
 anyhow.workspace = true
 rmcp.workspace = true
 schemars.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-std", "signal"] }
 
 [dev-dependencies]
 rtlscope-fixtures.workspace = true

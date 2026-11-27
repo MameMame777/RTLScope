@@ -1,0 +1,1087 @@
+{
+  "creator": "Yosys 0.66 (git sha1 7f8fdfd8d7bc08c749a2a969388d3425d4f369d5, x86_64-w64-mingw32-g++ 16.1.0 -march=nocona -msahf -mtune=generic -O2 -fstack-protector-strong -O3)",
+  "modules": {
+    "leaf": {
+      "attributes": {
+        "src": "cases/c1.sv:2.1-10.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "rst_n": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 4, 5, 6, 7 ]
+        },
+        "en": {
+          "direction": "input",
+          "bits": [ 8 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 9, 10, 11, 12 ]
+        },
+        "q2": {
+          "direction": "output",
+          "bits": [ 13, 14, 15, 16 ]
+        }
+      },
+      "cells": {
+        "$add$cases/c1.sv:7$3": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:7.29-7.34"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 4, 5, 6, 7 ],
+            "B": [ 9, 10, 11, 12 ],
+            "Y": [ 17, 18, 19, 20 ]
+          }
+        },
+        "$auto$proc_dff.cc:220:proc_dff$33": {
+          "hide_name": 1,
+          "type": "$not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 3 ],
+            "Y": [ 21 ]
+          }
+        },
+        "$auto$proc_dff.cc:220:proc_dff$38": {
+          "hide_name": 1,
+          "type": "$not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 3 ],
+            "Y": [ 22 ]
+          }
+        },
+        "$logic_not$cases/c1.sv:6$2": {
+          "hide_name": 1,
+          "type": "$logic_not",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:6.9-6.15"
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 3 ],
+            "Y": [ 23 ]
+          }
+        },
+        "$procdff$37": {
+          "hide_name": 1,
+          "type": "$adff",
+          "parameters": {
+            "ARST_POLARITY": "00000000000000000000000000000000",
+            "ARST_VALUE": "0101",
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:5.3-7.62"
+          },
+          "port_directions": {
+            "ARST": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "ARST": [ 3 ],
+            "CLK": [ 2 ],
+            "D": [ 24, 25, 26, 27 ],
+            "Q": [ 9, 10, 11, 12 ]
+          }
+        },
+        "$procdff$42": {
+          "hide_name": 1,
+          "type": "$adff",
+          "parameters": {
+            "ARST_POLARITY": "00000000000000000000000000000000",
+            "ARST_VALUE": "1001",
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:5.3-7.62"
+          },
+          "port_directions": {
+            "ARST": "input",
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "ARST": [ 3 ],
+            "CLK": [ 2 ],
+            "D": [ 4, 13, 14, 15 ],
+            "Q": [ 13, 14, 15, 16 ]
+          }
+        },
+        "$procmux$26": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:7.20-7.22|cases/c1.sv:7.16-7.35"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 9, 10, 11, 12 ],
+            "B": [ 17, 18, 19, 20 ],
+            "S": [ 8 ],
+            "Y": [ 24, 25, 26, 27 ]
+          }
+        }
+      },
+      "netnames": {
+        "$0\\r[3:0]": {
+          "hide_name": 1,
+          "bits": [ 24, 25, 26, 27 ],
+          "attributes": {
+            "src": "cases/c1.sv:5.3-7.62"
+          }
+        },
+        "$0\\sh[3:0]": {
+          "hide_name": 1,
+          "bits": [ 4, 13, 14, 15 ],
+          "attributes": {
+            "src": "cases/c1.sv:5.3-7.62"
+          }
+        },
+        "$add$cases/c1.sv:7$3_Y": {
+          "hide_name": 1,
+          "bits": [ 17, 18, 19, 20 ],
+          "attributes": {
+            "src": "cases/c1.sv:7.29-7.34"
+          }
+        },
+        "$auto$rtlil.cc:3255:Not$34": {
+          "hide_name": 1,
+          "bits": [ 21 ],
+          "attributes": {
+          }
+        },
+        "$auto$rtlil.cc:3255:Not$39": {
+          "hide_name": 1,
+          "bits": [ 22 ],
+          "attributes": {
+          }
+        },
+        "$auto$rtlil.cc:3259:ReduceOr$36": {
+          "hide_name": 1,
+          "bits": [ 21 ],
+          "attributes": {
+          }
+        },
+        "$auto$rtlil.cc:3259:ReduceOr$41": {
+          "hide_name": 1,
+          "bits": [ 22 ],
+          "attributes": {
+          }
+        },
+        "$logic_not$cases/c1.sv:6$2_Y": {
+          "hide_name": 1,
+          "bits": [ 23 ],
+          "attributes": {
+            "src": "cases/c1.sv:6.9-6.15"
+          }
+        },
+        "$procmux$26_Y": {
+          "hide_name": 1,
+          "bits": [ 24, 25, 26, 27 ],
+          "attributes": {
+          }
+        },
+        "$procmux$27_CMP": {
+          "hide_name": 1,
+          "bits": [ 8 ],
+          "attributes": {
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "cases/c1.sv:2.25-2.28"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 4, 5, 6, 7 ],
+          "attributes": {
+            "src": "cases/c1.sv:2.67-2.68"
+          }
+        },
+        "en": {
+          "hide_name": 0,
+          "bits": [ 8 ],
+          "attributes": {
+            "src": "cases/c1.sv:2.82-2.84"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 9, 10, 11, 12 ],
+          "attributes": {
+            "src": "cases/c1.sv:2.105-2.106"
+          }
+        },
+        "q2": {
+          "hide_name": 0,
+          "bits": [ 13, 14, 15, 16 ],
+          "attributes": {
+            "src": "cases/c1.sv:2.127-2.129"
+          }
+        },
+        "r": {
+          "hide_name": 0,
+          "bits": [ 9, 10, 11, 12 ],
+          "attributes": {
+            "src": "cases/c1.sv:3.15-3.16"
+          }
+        },
+        "rst_n": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "cases/c1.sv:2.42-2.47"
+          }
+        },
+        "sh": {
+          "hide_name": 0,
+          "bits": [ 13, 14, 15, 16 ],
+          "attributes": {
+            "src": "cases/c1.sv:4.15-4.17"
+          }
+        }
+      }
+    },
+    "mid": {
+      "attributes": {
+        "src": "cases/c1.sv:12.1-14.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "rst_n": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "d": {
+          "direction": "input",
+          "bits": [ 4, 5, 6, 7 ]
+        },
+        "en": {
+          "direction": "input",
+          "bits": [ 8 ]
+        },
+        "q": {
+          "direction": "output",
+          "bits": [ 9, 10, 11, 12 ]
+        },
+        "q2": {
+          "direction": "output",
+          "bits": [ 13, 14, 15, 16 ]
+        }
+      },
+      "cells": {
+        "u_leaf": {
+          "hide_name": 0,
+          "type": "leaf",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:13.8-13.72"
+          },
+          "port_directions": {
+            "clk": "input",
+            "d": "input",
+            "en": "input",
+            "q": "output",
+            "q2": "output",
+            "rst_n": "input"
+          },
+          "connections": {
+            "clk": [ 2 ],
+            "d": [ 4, 5, 6, 7 ],
+            "en": [ 8 ],
+            "q": [ 9, 10, 11, 12 ],
+            "q2": [ 13, 14, 15, 16 ],
+            "rst_n": [ 3 ]
+          }
+        }
+      },
+      "netnames": {
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "cases/c1.sv:12.24-12.27"
+          }
+        },
+        "d": {
+          "hide_name": 0,
+          "bits": [ 4, 5, 6, 7 ],
+          "attributes": {
+            "src": "cases/c1.sv:12.66-12.67"
+          }
+        },
+        "en": {
+          "hide_name": 0,
+          "bits": [ 8 ],
+          "attributes": {
+            "src": "cases/c1.sv:12.81-12.83"
+          }
+        },
+        "q": {
+          "hide_name": 0,
+          "bits": [ 9, 10, 11, 12 ],
+          "attributes": {
+            "src": "cases/c1.sv:12.104-12.105"
+          }
+        },
+        "q2": {
+          "hide_name": 0,
+          "bits": [ 13, 14, 15, 16 ],
+          "attributes": {
+            "src": "cases/c1.sv:12.126-12.128"
+          }
+        },
+        "rst_n": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "cases/c1.sv:12.41-12.46"
+          }
+        }
+      }
+    },
+    "top": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "cases/c1.sv:16.1-36.10"
+      },
+      "ports": {
+        "clk": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "rst_n": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "a": {
+          "direction": "input",
+          "bits": [ 4, 5, 6, 7 ]
+        },
+        "b": {
+          "direction": "input",
+          "bits": [ 8, 9, 10, 11 ]
+        },
+        "en": {
+          "direction": "input",
+          "bits": [ 12 ]
+        },
+        "raddr": {
+          "direction": "input",
+          "bits": [ 13, 14, 15, 16 ]
+        },
+        "waddr": {
+          "direction": "input",
+          "bits": [ 17, 18, 19, 20 ]
+        },
+        "o1": {
+          "direction": "output",
+          "bits": [ 21, 22, 23, 24 ]
+        },
+        "o2": {
+          "direction": "output",
+          "bits": [ 25, 26, 27, 28 ]
+        },
+        "o3": {
+          "direction": "output",
+          "bits": [ 29, 30, 31, 32 ]
+        },
+        "pass": {
+          "direction": "output",
+          "bits": [ 4, 5, 6, 7 ]
+        },
+        "rd": {
+          "direction": "output",
+          "bits": [ 33, 34, 35, 36 ]
+        },
+        "lp": {
+          "direction": "output",
+          "bits": [ 37 ]
+        }
+      },
+      "cells": {
+        "$add$cases/c1.sv:26$8": {
+          "hide_name": 1,
+          "type": "$add",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:26.35-26.40"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 4, 5, 6, 7 ],
+            "B": [ 8, 9, 10, 11 ],
+            "Y": [ 38, 39, 40, 41 ]
+          }
+        },
+        "$and$cases/c1.sv:22$6": {
+          "hide_name": 1,
+          "type": "$and",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:22.15-22.20"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 37, 42, 43, 44 ],
+            "B": [ 8, 9, 10, 11 ],
+            "Y": [ 45, 46, 47, 48 ]
+          }
+        },
+        "$auto$proc_memwr.cc:45:proc_memwr$43": {
+          "hide_name": 1,
+          "type": "$memwr_v2",
+          "parameters": {
+            "ABITS": "00000000000000000000000000000100",
+            "CLK_ENABLE": "1",
+            "CLK_POLARITY": "1",
+            "MEMID": "\\mem",
+            "PORTID": "00000000000000000000000000000000",
+            "PRIORITY_MASK": "",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:32.13-32.28"
+          },
+          "port_directions": {
+            "ADDR": "input",
+            "CLK": "input",
+            "DATA": "input",
+            "EN": "input"
+          },
+          "connections": {
+            "ADDR": [ 49, 50, 51, 52 ],
+            "CLK": [ 2 ],
+            "DATA": [ 53, 54, 55, 56 ],
+            "EN": [ 57, 58, 59, 60 ]
+          }
+        },
+        "$memrd$\\mem$cases/c1.sv:33$16": {
+          "hide_name": 1,
+          "type": "$memrd",
+          "parameters": {
+            "ABITS": "00000000000000000000000000000100",
+            "CLK_ENABLE": "00000000000000000000000000000000",
+            "CLK_POLARITY": "00000000000000000000000000000000",
+            "MEMID": "\\mem",
+            "TRANSPARENT": "00000000000000000000000000000000",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:33.13-33.16"
+          },
+          "port_directions": {
+            "ADDR": "input",
+            "CLK": "input",
+            "DATA": "output",
+            "EN": "input"
+          },
+          "connections": {
+            "ADDR": [ 13, 14, 15, 16 ],
+            "CLK": [ "x" ],
+            "DATA": [ 61, 62, 63, 64 ],
+            "EN": [ "x" ]
+          }
+        },
+        "$procdff$28": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:31.3-34.6"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 61, 62, 63, 64 ],
+            "Q": [ 33, 34, 35, 36 ]
+          }
+        },
+        "$procdff$29": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:31.3-34.6"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 49, 50, 51, 52 ],
+            "Q": [ 65, 66, 67, 68 ]
+          }
+        },
+        "$procdff$30": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:31.3-34.6"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 53, 54, 55, 56 ],
+            "Q": [ 69, 70, 71, 72 ]
+          }
+        },
+        "$procdff$31": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:31.3-34.6"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 57, 58, 59, 60 ],
+            "Q": [ 73, 74, 75, 76 ]
+          }
+        },
+        "$procdff$32": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "1",
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "always_ff": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:26.3-26.41"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 2 ],
+            "D": [ 38, 39, 40, 41 ],
+            "Q": [ 29, 30, 31, 32 ]
+          }
+        },
+        "$procmux$18": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "full_case": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:32.9-32.11|cases/c1.sv:32.5-32.29"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ "0", "0", "0", "0" ],
+            "B": [ "1", "1", "1", "1" ],
+            "S": [ 12 ],
+            "Y": [ 57, 58, 59, 60 ]
+          }
+        },
+        "$procmux$21": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "full_case": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:32.9-32.11|cases/c1.sv:32.5-32.29"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ "x", "x", "x", "x" ],
+            "B": [ 4, 5, 6, 7 ],
+            "S": [ 12 ],
+            "Y": [ 53, 54, 55, 56 ]
+          }
+        },
+        "$procmux$24": {
+          "hide_name": 1,
+          "type": "$mux",
+          "parameters": {
+            "WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "full_case": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:32.9-32.11|cases/c1.sv:32.5-32.29"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "S": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ "x", "x", "x", "x" ],
+            "B": [ 17, 18, 19, 20 ],
+            "S": [ 12 ],
+            "Y": [ 49, 50, 51, 52 ]
+          }
+        },
+        "$xor$cases/c1.sv:21$5": {
+          "hide_name": 1,
+          "type": "$xor",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000100",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000100",
+            "Y_WIDTH": "00000000000000000000000000000100"
+          },
+          "attributes": {
+            "src": "cases/c1.sv:21.15-21.20"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 45, 46, 47, 48 ],
+            "B": [ 4, 5, 6, 7 ],
+            "Y": [ 37, 42, 43, 44 ]
+          }
+        },
+        "u_mid": {
+          "hide_name": 0,
+          "type": "mid",
+          "parameters": {
+          },
+          "attributes": {
+            "module_not_derived": "00000000000000000000000000000001",
+            "src": "cases/c1.sv:24.7-24.71"
+          },
+          "port_directions": {
+            "clk": "input",
+            "d": "input",
+            "en": "input",
+            "q": "output",
+            "q2": "output",
+            "rst_n": "input"
+          },
+          "connections": {
+            "clk": [ 2 ],
+            "d": [ 37, 42, 43, 44 ],
+            "en": [ 12 ],
+            "q": [ 21, 22, 23, 24 ],
+            "q2": [ 25, 26, 27, 28 ],
+            "rst_n": [ 3 ]
+          }
+        }
+      },
+      "memories": {
+        "mem": {
+          "hide_name": 0,
+          "attributes": {
+            "src": "cases/c1.sv:29.15-29.18"
+          },
+          "width": 4,
+          "start_offset": 0,
+          "size": 16
+        }
+      },
+      "netnames": {
+        "$0$memwr$\\mem$cases/c1.sv:32$4_ADDR[3:0]$10": {
+          "hide_name": 1,
+          "bits": [ 49, 50, 51, 52 ],
+          "attributes": {
+            "src": "cases/c1.sv:31.3-34.6"
+          }
+        },
+        "$0$memwr$\\mem$cases/c1.sv:32$4_DATA[3:0]$11": {
+          "hide_name": 1,
+          "bits": [ 53, 54, 55, 56 ],
+          "attributes": {
+            "src": "cases/c1.sv:31.3-34.6"
+          }
+        },
+        "$0$memwr$\\mem$cases/c1.sv:32$4_EN[3:0]$12": {
+          "hide_name": 1,
+          "bits": [ 57, 58, 59, 60 ],
+          "attributes": {
+            "src": "cases/c1.sv:31.3-34.6"
+          }
+        },
+        "$0\\rd_r[3:0]": {
+          "hide_name": 1,
+          "bits": [ 61, 62, 63, 64 ],
+          "attributes": {
+            "src": "cases/c1.sv:31.3-34.6"
+          }
+        },
+        "$0\\t_r[3:0]": {
+          "hide_name": 1,
+          "bits": [ 38, 39, 40, 41 ],
+          "attributes": {
+            "src": "cases/c1.sv:26.3-26.41"
+          }
+        },
+        "$1$memwr$\\mem$cases/c1.sv:32$4_ADDR[3:0]$13": {
+          "hide_name": 1,
+          "bits": [ 49, 50, 51, 52 ],
+          "attributes": {
+            "src": "cases/c1.sv:31.3-34.6"
+          }
+        },
+        "$1$memwr$\\mem$cases/c1.sv:32$4_DATA[3:0]$14": {
+          "hide_name": 1,
+          "bits": [ 53, 54, 55, 56 ],
+          "attributes": {
+            "src": "cases/c1.sv:31.3-34.6"
+          }
+        },
+        "$1$memwr$\\mem$cases/c1.sv:32$4_EN[3:0]$15": {
+          "hide_name": 1,
+          "bits": [ 57, 58, 59, 60 ],
+          "attributes": {
+            "src": "cases/c1.sv:31.3-34.6"
+          }
+        },
+        "$add$cases/c1.sv:26$8_Y": {
+          "hide_name": 1,
+          "bits": [ 38, 39, 40, 41 ],
+          "attributes": {
+            "src": "cases/c1.sv:26.35-26.40"
+          }
+        },
+        "$and$cases/c1.sv:22$6_Y": {
+          "hide_name": 1,
+          "bits": [ 45, 46, 47, 48 ],
+          "attributes": {
+            "src": "cases/c1.sv:22.15-22.20"
+          }
+        },
+        "$memrd$\\mem$cases/c1.sv:33$16_DATA": {
+          "hide_name": 1,
+          "bits": [ 61, 62, 63, 64 ],
+          "attributes": {
+            "src": "cases/c1.sv:33.13-33.16"
+          }
+        },
+        "$memwr$\\mem$cases/c1.sv:32$4_ADDR": {
+          "hide_name": 1,
+          "bits": [ 65, 66, 67, 68 ],
+          "attributes": {
+            "src": "cases/c1.sv:32.13-32.28"
+          }
+        },
+        "$memwr$\\mem$cases/c1.sv:32$4_DATA": {
+          "hide_name": 1,
+          "bits": [ 69, 70, 71, 72 ],
+          "attributes": {
+            "src": "cases/c1.sv:32.13-32.28"
+          }
+        },
+        "$memwr$\\mem$cases/c1.sv:32$4_EN": {
+          "hide_name": 1,
+          "bits": [ 73, 74, 75, 76 ],
+          "attributes": {
+            "src": "cases/c1.sv:32.13-32.28"
+          }
+        },
+        "$procmux$18_Y": {
+          "hide_name": 1,
+          "bits": [ 57, 58, 59, 60 ],
+          "attributes": {
+          }
+        },
+        "$procmux$19_CMP": {
+          "hide_name": 1,
+          "bits": [ 12 ],
+          "attributes": {
+          }
+        },
+        "$procmux$21_Y": {
+          "hide_name": 1,
+          "bits": [ 53, 54, 55, 56 ],
+          "attributes": {
+          }
+        },
+        "$procmux$22_CMP": {
+          "hide_name": 1,
+          "bits": [ 12 ],
+          "attributes": {
+          }
+        },
+        "$procmux$24_Y": {
+          "hide_name": 1,
+          "bits": [ 49, 50, 51, 52 ],
+          "attributes": {
+          }
+        },
+        "$procmux$25_CMP": {
+          "hide_name": 1,
+          "bits": [ 12 ],
+          "attributes": {
+          }
+        },
+        "$xor$cases/c1.sv:21$5_Y": {
+          "hide_name": 1,
+          "bits": [ 37, 42, 43, 44 ],
+          "attributes": {
+            "src": "cases/c1.sv:21.15-21.20"
+          }
+        },
+        "a": {
+          "hide_name": 0,
+          "bits": [ 4, 5, 6, 7 ],
+          "attributes": {
+            "src": "cases/c1.sv:16.66-16.67"
+          }
+        },
+        "b": {
+          "hide_name": 0,
+          "bits": [ 8, 9, 10, 11 ],
+          "attributes": {
+            "src": "cases/c1.sv:16.87-16.88"
+          }
+        },
+        "clk": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "src": "cases/c1.sv:16.24-16.27"
+          }
+        },
+        "en": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "src": "cases/c1.sv:16.102-16.104"
+          }
+        },
+        "lp": {
+          "hide_name": 0,
+          "bits": [ 37 ],
+          "attributes": {
+            "src": "cases/c1.sv:18.96-18.98"
+          }
+        },
+        "o1": {
+          "hide_name": 0,
+          "bits": [ 21, 22, 23, 24 ],
+          "attributes": {
+            "src": "cases/c1.sv:17.81-17.83"
+          }
+        },
+        "o2": {
+          "hide_name": 0,
+          "bits": [ 25, 26, 27, 28 ],
+          "attributes": {
+            "src": "cases/c1.sv:17.104-17.106"
+          }
+        },
+        "o3": {
+          "hide_name": 0,
+          "bits": [ 29, 30, 31, 32 ],
+          "attributes": {
+            "src": "cases/c1.sv:18.31-18.33"
+          }
+        },
+        "pass": {
+          "hide_name": 0,
+          "bits": [ 4, 5, 6, 7 ],
+          "attributes": {
+            "src": "cases/c1.sv:18.54-18.58"
+          }
+        },
+        "raddr": {
+          "hide_name": 0,
+          "bits": [ 13, 14, 15, 16 ],
+          "attributes": {
+            "src": "cases/c1.sv:17.30-17.35"
+          }
+        },
+        "rd": {
+          "hide_name": 0,
+          "bits": [ 33, 34, 35, 36 ],
+          "attributes": {
+            "src": "cases/c1.sv:18.79-18.81"
+          }
+        },
+        "rd_r": {
+          "hide_name": 0,
+          "bits": [ 33, 34, 35, 36 ],
+          "attributes": {
+            "src": "cases/c1.sv:30.15-30.19"
+          }
+        },
+        "rst_n": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "src": "cases/c1.sv:16.41-16.46"
+          }
+        },
+        "t_r": {
+          "hide_name": 0,
+          "bits": [ 29, 30, 31, 32 ],
+          "attributes": {
+            "func": "tagged",
+            "src": "cases/c1.sv:25.37-25.40"
+          }
+        },
+        "waddr": {
+          "hide_name": 0,
+          "bits": [ 17, 18, 19, 20 ],
+          "attributes": {
+            "src": "cases/c1.sv:17.55-17.60"
+          }
+        },
+        "x": {
+          "hide_name": 0,
+          "bits": [ 37, 42, 43, 44 ],
+          "attributes": {
+            "src": "cases/c1.sv:19.15-19.16"
+          }
+        },
+        "y": {
+          "hide_name": 0,
+          "bits": [ 45, 46, 47, 48 ],
+          "attributes": {
+            "src": "cases/c1.sv:19.18-19.19"
+          }
+        }
+      }
+    }
+  }
+}

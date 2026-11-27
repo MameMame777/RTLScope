@@ -1,0 +1,23 @@
+[package]
+name = "rtl2doc"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Generates a design document (Markdown + HTML) from RTL by rules only, on top of rtl2sch."
+
+[lib]
+name = "rtl2doc"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rtl2doc"
+path = "src/bin/rtl2doc.rs"
+
+[dependencies]
+rtl2sch.workspace = true
+clap.workspace = true
+indexmap.workspace = true
+pulldown-cmark.workspace = true
+thiserror.workspace = true
+toml = "1"

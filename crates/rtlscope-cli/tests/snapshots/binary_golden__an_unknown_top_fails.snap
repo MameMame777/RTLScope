@@ -1,0 +1,9 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"dump-ir\", \"hier.sv\", \"--top\", \"no_such_module\"])"
+---
+exit: 1
+--- stdout ---
+--- stderr ---
+error[RK0201]: no module named `no_such_module` in the given sources
+1 error(s), 0 warning(s)

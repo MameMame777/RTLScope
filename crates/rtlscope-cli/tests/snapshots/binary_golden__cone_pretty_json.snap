@@ -1,0 +1,51 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"cone\", \"out_data\", \"pipeline3.sv\", \"--json\", \"--pretty\"])"
+---
+exit: 0
+--- stdout ---
+{
+  "clipped": 0,
+  "edges": [
+    {
+      "from": "data_d3",
+      "through": "logic",
+      "to": "out_data"
+    },
+    {
+      "from": "data_d2",
+      "through": "a register",
+      "to": "data_d3"
+    },
+    {
+      "from": "data_d1",
+      "through": "a register",
+      "to": "data_d2"
+    }
+  ],
+  "nodes": [
+    {
+      "across_a_register": false,
+      "level": 0,
+      "signal": "out_data"
+    },
+    {
+      "across_a_register": false,
+      "level": 1,
+      "signal": "data_d3"
+    },
+    {
+      "across_a_register": true,
+      "level": 2,
+      "signal": "data_d2"
+    },
+    {
+      "across_a_register": true,
+      "level": 3,
+      "signal": "data_d1"
+    }
+  ],
+  "root": "out_data",
+  "towards": "drivers"
+}
+--- stderr ---

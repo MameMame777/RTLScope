@@ -1,0 +1,225 @@
+size	1222	716
+stages	4	5	9
+col	0	0	in	0	130	86
+col	1	1	comb	3	270	38
+col	2	1	comb	2	346	38
+col	3	1	comb	1	438	34
+col	4	1	ff	0	534	64
+col	5	2	ff	0	676	112
+col	6	3	ff	0	826	64
+col	7	4	ff	0	928	64
+col	8	5	out	0	1086	86
+lane	0	tagged	80	66	0
+lane	1	top	208	140	1
+lane	2	u_mid	418	188	6
+node	in:rst_n	0	u_mid	port	130	541	86	22	0
+pin	in:rst_n	Y	86	11	out
+node	in:a	0	top	port	130	248	86	22	0
+pin	in:a	Y	86	11	out
+node	in:b	0	tagged	port	130	132	86	22	0
+pin	in:b	Y	86	11	out
+node	in:en	0	u_mid	port	130	489	86	22	0
+pin	in:en	Y	86	11	out
+node	in:raddr	0	top	port	130	352	86	22	0
+pin	in:raddr	Y	86	11	out
+node	in:waddr	0	top	port	130	300	86	22	0
+pin	in:waddr	Y	86	11	out
+node	out:o1	8	u_mid	port	1086	514	86	22	0
+pin	out:o1	A	0	11	in
+node	out:o2	8	u_mid	port	1086	577	86	22	0
+pin	out:o2	A	0	11	in
+node	out:o3	8	tagged	port	1086	123	86	22	0
+pin	out:o3	A	0	11	in
+node	out:pass	8	top	port	1086	248	86	22	0
+pin	out:pass	A	0	11	in
+node	out:rd	8	top	port	1086	300	86	22	0
+pin	out:rd	A	0	11	in
+node	out:lp	8	u_mid	port	1086	462	86	22	0
+pin	out:lp	A	0	11	in
+node	$add$cases/c1.sv:26$8	3	tagged	arith	438	117	34	34	0
+pin	$add$cases/c1.sv:26$8	A	0	8	in
+pin	$add$cases/c1.sv:26$8	B	0	26	in
+pin	$add$cases/c1.sv:26$8	Y	34	17	out
+node	$and$cases/c1.sv:22$6	1	u_mid	and	270	444	38	40	0
+pin	$and$cases/c1.sv:22$6	A	0	11	in
+pin	$and$cases/c1.sv:22$6	B	0	29	in
+pin	$and$cases/c1.sv:22$6	Y	38	20	out
+node	$auto$ff.cc:337:slice$51	4	u_mid	ff	534	468	64	76	14
+pin	$auto$ff.cc:337:slice$51	D	0	14	in
+pin	$auto$ff.cc:337:slice$51	EN	0	32	in
+pin	$auto$ff.cc:337:slice$51	ARST	0	50	in
+pin	$auto$ff.cc:337:slice$51	Q	64	14	out
+node	$flatten\u_mid.\u_leaf.$add$cases/c1.sv:7$3	3	u_mid	arith	438	465	34	34	0
+pin	$flatten\u_mid.\u_leaf.$add$cases/c1.sv:7$3	A	0	8	in
+pin	$flatten\u_mid.\u_leaf.$add$cases/c1.sv:7$3	B	0	26	in
+pin	$flatten\u_mid.\u_leaf.$add$cases/c1.sv:7$3	Y	34	17	out
+node	$flatten\u_mid.\u_leaf.$procdff$42#0	4	u_mid	ff	534	574	64	58	14
+pin	$flatten\u_mid.\u_leaf.$procdff$42#0	D	0	14	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#0	ARST	0	32	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#0	Q	64	14	out
+node	$flatten\u_mid.\u_leaf.$procdff$42#1	5	u_mid	ff	676	574	64	58	14
+pin	$flatten\u_mid.\u_leaf.$procdff$42#1	D	0	14	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#1	ARST	0	32	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#1	Q	64	14	out
+node	$flatten\u_mid.\u_leaf.$procdff$42#2	6	u_mid	ff	826	574	64	58	14
+pin	$flatten\u_mid.\u_leaf.$procdff$42#2	D	0	14	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#2	ARST	0	32	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#2	Q	64	14	out
+node	$flatten\u_mid.\u_leaf.$procdff$42#3	7	u_mid	ff	928	574	64	58	14
+pin	$flatten\u_mid.\u_leaf.$procdff$42#3	D	0	14	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#3	ARST	0	32	in
+pin	$flatten\u_mid.\u_leaf.$procdff$42#3	Q	64	14	out
+node	$procdff$32	4	tagged	ff	534	120	64	52	14
+pin	$procdff$32	D	0	14	in
+pin	$procdff$32	Q	64	14	out
+node	$xor$cases/c1.sv:21$5	2	u_mid	xor	346	453	38	40	0
+pin	$xor$cases/c1.sv:21$5	A	0	11	in
+pin	$xor$cases/c1.sv:21$5	B	0	29	in
+pin	$xor$cases/c1.sv:21$5	Y	38	20	out
+node	mem	5	top	mem	676	248	112	106	14
+pin	mem	WR_DATA	0	30	in
+pin	mem	WR_ADDR	0	48	in
+pin	mem	WR_EN	0	66	in
+pin	mem	RD_ADDR	0	84	in
+pin	mem	RD_DATA	112	30	out
+net	$add$cases/c1.sv:26$8	Y	4
+seg	472	134	483	134
+seg	483	134	534	134
+net	$and$cases/c1.sv:22$6	Y	4
+seg	308	464	327	464
+seg	327	464	346	464
+net	$auto$ff.cc:337:slice$51	Q	4
+seg	598	482	1035	482
+seg	1035	482	1035	525
+seg	1035	525	1086	525
+seg	598	482	633	482
+seg	633	482	633	646
+seg	633	646	419	646
+seg	419	646	419	491
+seg	419	491	438	491
+junction	633	482
+net	$flatten\u_mid.\u_leaf.$add$cases/c1.sv:7$3	Y	4
+seg	472	482	499	482
+seg	499	482	534	482
+net	$flatten\u_mid.\u_leaf.$procdff$42#0	Q	1
+seg	598	588	657	588
+seg	657	588	657	654
+seg	657	654	1043	654
+seg	1043	654	1043	588
+seg	1043	588	1086	588
+seg	598	588	657	588
+seg	657	588	676	588
+junction	657	588
+net	$flatten\u_mid.\u_leaf.$procdff$42#1	Q	1
+seg	740	588	807	588
+seg	807	588	807	662
+seg	807	662	1051	662
+seg	1051	662	1051	588
+seg	1051	588	1086	588
+seg	740	588	807	588
+seg	807	588	826	588
+junction	807	588
+net	$flatten\u_mid.\u_leaf.$procdff$42#2	Q	1
+seg	890	588	909	588
+seg	909	588	909	670
+seg	909	670	1059	670
+seg	1059	670	1059	588
+seg	1059	588	1086	588
+seg	890	588	909	588
+seg	909	588	928	588
+junction	909	588
+net	$flatten\u_mid.\u_leaf.$procdff$42#3	Q	1
+seg	992	588	1067	588
+seg	1067	588	1086	588
+net	$procdff$32	Q	4
+seg	598	134	1003	134
+seg	1003	134	1086	134
+net	$xor$cases/c1.sv:21$5	Y	4
+seg	384	473	411	473
+seg	411	473	411	678
+seg	411	678	1027	678
+seg	1027	678	1027	473
+seg	1027	473	1086	473
+seg	384	473	411	473
+seg	411	473	411	678
+seg	411	678	243	678
+seg	243	678	243	455
+seg	243	455	270	455
+seg	384	473	411	473
+seg	411	473	438	473
+seg	384	473	411	473
+seg	411	473	411	678
+seg	411	678	491	678
+seg	491	678	491	588
+seg	491	588	534	588
+junction	411	473
+junction	411	678
+junction	491	678
+net	in:a	Y	4
+seg	216	259	235	259
+seg	235	259	235	388
+seg	235	388	1011	388
+seg	1011	388	1011	259
+seg	1011	259	1086	259
+seg	216	259	403	259
+seg	403	259	403	125
+seg	403	125	438	125
+seg	216	259	319	259
+seg	319	259	319	482
+seg	319	482	346	482
+seg	216	259	609	259
+seg	609	259	609	278
+seg	609	278	676	278
+junction	235	259
+junction	319	259
+junction	403	259
+net	in:b	Y	4
+seg	216	143	395	143
+seg	395	143	438	143
+seg	216	143	227	143
+seg	227	143	227	473
+seg	227	473	270	473
+junction	227	143
+net	in:en	Y	1
+seg	216	500	251	500
+seg	251	500	251	686
+seg	251	686	507	686
+seg	507	686	507	500
+seg	507	500	534	500
+seg	216	500	251	500
+seg	251	500	251	686
+seg	251	686	641	686
+seg	641	686	641	314
+seg	641	314	676	314
+junction	507	686
+net	in:raddr	Y	4
+seg	216	363	625	363
+seg	625	363	625	332
+seg	625	332	676	332
+net	in:rst_n	Y	1
+seg	216	552	515	552
+seg	515	552	515	518
+seg	515	518	534	518
+seg	216	552	515	552
+seg	515	552	515	606
+seg	515	606	534	606
+seg	216	552	649	552
+seg	649	552	649	606
+seg	649	606	676	606
+seg	216	552	799	552
+seg	799	552	799	606
+seg	799	606	826	606
+seg	216	552	901	552
+seg	901	552	901	606
+seg	901	606	928	606
+junction	515	552
+junction	649	552
+junction	799	552
+net	in:waddr	Y	4
+seg	216	311	617	311
+seg	617	311	617	296
+seg	617	296	676	296
+net	mem	RD_DATA	4
+seg	788	278	1019	278
+seg	1019	278	1019	311
+seg	1019	311	1086	311

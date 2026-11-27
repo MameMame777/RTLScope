@@ -1,0 +1,24 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"cdc\", \"cdc.sv\"])"
+---
+exit: 0
+--- stdout ---
+2 clock domain(s) over 2 clocked process(es)
+      1  dst_clk
+      1  src_clk
+
+2 crossing(s): 1 into a two-flop synchroniser, 1 not recognised
+
+no synchroniser recognised
+  src_clk -> dst_clk  count_src [8 bit(s), multi-bit]
+    in u_child at <fixtures>/cdc.sv:18:5
+
+synchronised
+  src_clk -> dst_clk  flag_src [1 bit(s), 2-flop]
+    in u_child at <fixtures>/cdc.sv:18:5
+
+Only the two-flop synchroniser is recognised. An async FIFO, a gray-coded
+pointer or a handshake is correct and will still be listed above: the list is
+what to check, not what is wrong.
+--- stderr ---

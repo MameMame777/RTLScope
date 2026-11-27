@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"wave-diff\", \"waves/fsm.vcd\", \"waves/fsm.vcd\"])"
+---
+exit: 0
+--- stdout ---
+7 shared signal(s), and none of them differ
+--- stderr ---

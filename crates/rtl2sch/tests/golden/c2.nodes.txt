@@ -1,0 +1,22 @@
+S=4 OUTZ=5
+in:clk	in	clk	0	-	-	-	-
+in:srst_n	in	srst_n	0	-	-	-	top
+in:i	in	i	0	-	-	-	top
+in:go	in	go	0	-	-	-	top
+out:o	out	o	5	-	-	-	top
+out:o2	out	o2	5	-	-	-	u_b
+out:busy	out	busy	5	-	-	-	top
+$add$cases/c2.sv:16$9	comb	$add$cases/c2.sv:16$9	4	1	-	-	top
+$and$cases/c2.sv:15$5	comb	$and$cases/c2.sv:15$5	3	2	-	-	top
+$auto$opt_expr.cc:702:replace_const_cells$28	comb	$auto$opt_expr.cc:702:replace_const_cells$28	3	2	-	-	top
+$flatten\u_a.$add$cases/c2.sv:5$2	comb	$flatten\u_a.$add$cases/c2.sv:5$2	2	1	-	-	u_a
+$flatten\u_a.$procdff$26	ff	u_a.s1	1	-	1	0	u_a
+$flatten\u_a.$procdff$27	ff	u_a.s2	2	-	2	0	u_a
+$flatten\u_b.$add$cases/c2.sv:5$2	comb	$flatten\u_b.$add$cases/c2.sv:5$2	4	1	-	-	u_b
+$flatten\u_b.$procdff$26	ff	u_b.s1	3	-	3	0	u_b
+$flatten\u_b.$procdff$27	ff	u_b.s2	4	-	4	0	u_b
+$fsm$\st$32	ff	st	1	-	1	0	top
+$or$cases/c2.sv:15$7	comb	$or$cases/c2.sv:15$7	3	1	-	-	top
+$procdff$24	ff	f1	3	-	3	0	top
+$procdff$25	ff	f2	4	-	4	0	top
+$xor$cases/c2.sv:12$3	comb	$xor$cases/c2.sv:12$3	3	1	-	-	u_b

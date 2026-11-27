@@ -1,0 +1,20 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "format!(\"{shown}files: {files:?}\\n\")"
+---
+exit: 0
+--- stdout ---
+--- stderr ---
+wrote  <out>/test_adder.py
+wrote  <out>/run.py
+wrote  <out>/README.md
+wrote  <out>/rtlscope_site.py
+wrote  <out>/rtlscope_vpi.py
+wrote  <out>/sitecustomize.py
+wrote  <out>/.rtlscope-toolchain/verilator.cmd
+note:  no input of this module clocks anything, so the testbench has no clock to run — pass --clock NAME=PERIOD to drive one anyway
+note:  no input of this module resets anything; nothing will be held at start
+note:  2 input(s) are neither clock nor reset and are tied off: a, b
+
+run it from PowerShell:  <venv>/Scripts/python.exe <out>/run.py
+files: [".rtlscope-toolchain", "README.md", "rtlscope_site.py", "rtlscope_vpi.py", "run.py", "sitecustomize.py", "test_adder.py"]

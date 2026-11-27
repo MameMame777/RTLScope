@@ -1,0 +1,62 @@
+fsm	$fsm$\st$52	st
+state	0	IDLE	000
+state	1	DONE	100
+state	2	RUN	010
+state	3	LOAD	001
+state	4	FLUSH	011
+reset	0
+input	0	a
+input	1	(a&b)
+input	2	cnt_in==4'd9
+input	3	cnt_in<4'd3
+input	4	(a&!(b&c))
+input	5	xor_1
+inlabel	I0	a
+inlabel	I1	(a&b)
+inlabel	I2	cnt_in==4'd9
+inlabel	I3	cnt_in<4'd3
+inlabel	I4	(a&!(b&c))
+inlabel	I5	xor_1
+inlabel	ARST	CLR
+output	O0	o_load
+output	O1	o_notidle
+output	O2	st==RUN
+output	O3	st==FLUSH
+output	O4	st!=DONE
+trans	0	-----1	0	10000
+trans	0	-----0	3	10000
+trans	1	------	0	00010
+trans	2	-10---	1	10110
+trans	2	--1---	2	10110
+trans	2	-00---	4	10110
+trans	3	----1-	2	10011
+trans	3	---00-	3	10011
+trans	3	---10-	4	10011
+trans	4	1-----	1	11010
+trans	4	0-----	4	11010
+dot
+digraph fsm {
+rankdir=LR; bgcolor="white";
+node [shape=circle, fontname="Helvetica", fontsize=12, width=0.9, fixedsize=true];
+edge [fontname="Helvetica", fontsize=10];
+label="st"; labelloc=t; fontname="Helvetica"; fontsize=14;
+rst [shape=point, width=0.12];
+S0 [label="IDLE\n000", shape=doublecircle];
+S1 [label="DONE\n100"];
+S2 [label="RUN\n010"];
+S3 [label="LOAD\n001"];
+S4 [label="FLUSH\n011"];
+rst -> S0 [label="reset"];
+S0 -> S0 [label="a", color="#999999", fontcolor="#777777"];
+S0 -> S3 [label="!a", penwidth=1.6];
+S1 -> S0 [label="1", penwidth=1.6];
+S2 -> S1 [label="!cnt_in<4'd3 & (a&!(b&c))", penwidth=1.6];
+S2 -> S2 [label="cnt_in<4'd3", color="#999999", fontcolor="#777777"];
+S2 -> S4 [label="!cnt_in<4'd3 & !(a&!(b&c))", penwidth=1.6];
+S3 -> S2 [label="(a&b)", penwidth=1.6];
+S3 -> S3 [label="!(a&b) & !cnt_in==4'd9", color="#999999", fontcolor="#777777"];
+S3 -> S4 [label="!(a&b) & cnt_in==4'd9", penwidth=1.6];
+S4 -> S1 [label="xor_1", penwidth=1.6];
+S4 -> S4 [label="!xor_1", color="#999999", fontcolor="#777777"];
+}
+enddot

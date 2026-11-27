@@ -1,0 +1,17 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"dump-ports\", \"unsupported.sv\"])"
+---
+exit: 1
+--- stdout ---
+{"files":["<fixtures>/unsupported.sv"],"modules":[{"name":"unsupported","ansi_header":true,"location":"<fixtures>/unsupported.sv:5:1","params":[],"ports":[{"name":"clk","dir":"input","net_type":"logic","packed":null,"unpacked":null},{"name":"sel","dir":"input","net_type":"logic","packed":"[3:0]","unpacked":null},{"name":"q","dir":"output","net_type":"logic","packed":"[3:0]","unpacked":null}],"nets":[{"name":"shadow","net_type":"logic","packed":"[3:0]","unpacked":null}],"instances":[],"skipped":[]},{"name":"unsupported_child","ansi_header":true,"location":"<fixtures>/unsupported.sv:37:1","params":[{"name":"W","local":false,"default":"8"}],"ports":[{"name":"i","dir":"input","net_type":"logic","packed":"[(W - 1):0]","unpacked":null},{"name":"o","dir":"output","net_type":"logic","packed":"[(W - 1):0]","unpacked":null}],"nets":[],"instances":[],"skipped":[]},{"name":"unsupported_defparam","ansi_header":true,"location":"<fixtures>/unsupported.sv:50:1","params":[],"ports":[{"name":"i","dir":"input","net_type":"logic","packed":"[7:0]","unpacked":null},{"name":"o","dir":"output","net_type":"logic","packed":"[7:0]","unpacked":null}],"nets":[],"instances":[{"module":"unsupported_child","name":"u_c","connection_style":"named","connection_count":2,"param_overrides":[]}],"skipped":["defparam at <fixtures>/unsupported.sv:56:5"]}]}
+--- stderr ---
+warning[RK0103]: `forever` is outside the synthesisable subset and was skipped
+  --> <fixtures>/unsupported.sv:16:9
+warning[RK0103]: `#` is outside the synthesisable subset and was skipped
+  --> <fixtures>/unsupported.sv:23:9
+warning[RK0103]: `casex` is outside the synthesisable subset and was skipped
+  --> <fixtures>/unsupported.sv:28:9
+error[RK0206]: `defparam` is not supported; move the value into the instantiation
+  --> <fixtures>/unsupported.sv:56:5
+1 error(s), 3 warning(s)

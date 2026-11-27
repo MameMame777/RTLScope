@@ -1,0 +1,25 @@
+S=4 OUTZ=5
+in:clk	in	clk	0	-	-	-	-
+in:rst_n	in	rst_n	0	-	-	-	u_mid
+in:a	in	a	0	-	-	-	top
+in:b	in	b	0	-	-	-	tagged
+in:en	in	en	0	-	-	-	u_mid
+in:raddr	in	raddr	0	-	-	-	top
+in:waddr	in	waddr	0	-	-	-	top
+out:o1	out	o1	5	-	-	-	u_mid
+out:o2	out	o2	5	-	-	-	u_mid
+out:o3	out	o3	5	-	-	-	tagged
+out:pass	out	pass	5	-	-	-	top
+out:rd	out	rd	5	-	-	-	top
+out:lp	out	lp	5	-	-	-	u_mid
+$add$cases/c1.sv:26$8	comb	$add$cases/c1.sv:26$8	1	1	-	-	tagged
+$and$cases/c1.sv:22$6	comb	$and$cases/c1.sv:22$6	1	3	-	-	u_mid
+$auto$ff.cc:337:slice$51	ff	u_mid.u_leaf.r	1	-	1	1	u_mid
+$flatten\u_mid.\u_leaf.$add$cases/c1.sv:7$3	comb	$flatten\u_mid.\u_leaf.$add$cases/c1.sv:7$3	1	1	-	-	u_mid
+$flatten\u_mid.\u_leaf.$procdff$42#0	ff	u_mid.u_leaf.sh[0]	1	-	1	0	u_mid
+$flatten\u_mid.\u_leaf.$procdff$42#1	ff	u_mid.u_leaf.sh[1]	2	-	2	0	u_mid
+$flatten\u_mid.\u_leaf.$procdff$42#2	ff	u_mid.u_leaf.sh[2]	3	-	3	0	u_mid
+$flatten\u_mid.\u_leaf.$procdff$42#3	ff	u_mid.u_leaf.sh[3]	4	-	4	0	u_mid
+$procdff$32	ff	t_r	1	-	1	0	tagged
+$xor$cases/c1.sv:21$5	comb	$xor$cases/c1.sv:21$5	1	2	-	-	u_mid
+mem	ff	mem	2	-	2	0	top

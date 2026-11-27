@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"wave-diff\", \"waves/fsm.vcd\", \"waves/pipeline3.vcd\", \"--json\"])"
+---
+exit: 1
+--- stdout ---
+{"a":"fsm.vcd","b":"pipeline3.vcd","differing":[{"a":"0","at":10,"b":"1","path":"tb.dut.rst_n"},{"a":"1","at":15,"b":"0","path":"tb.dut.clk"}],"only_in_a":["tb.dut.busy","tb.dut.done","tb.dut.next_state","tb.dut.start","tb.dut.state"],"only_in_b":["tb.dut.data_d1","tb.dut.data_d2","tb.dut.data_d3","tb.dut.in_data","tb.dut.in_valid","tb.dut.out_data","tb.dut.out_valid","tb.dut.valid_d1","tb.dut.valid_d2","tb.dut.valid_d3"],"problems":[],"shared":2}
+--- stderr ---

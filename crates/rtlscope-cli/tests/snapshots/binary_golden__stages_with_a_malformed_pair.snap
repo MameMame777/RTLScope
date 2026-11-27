@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(&\n[\"stages\", \"waves/pipeline3.vcd\", \"pipeline3.sv\", \"--valid\", \"valid_d1\"])"
+---
+exit: 2
+--- stdout ---
+--- stderr ---
+error: --valid wants STAGE=SIGNAL, got `valid_d1`

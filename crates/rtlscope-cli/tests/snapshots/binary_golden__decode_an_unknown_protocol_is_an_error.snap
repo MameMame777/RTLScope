@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"decode\", \"waves/fsm.vcd\", \"--protocol\", \"nope\"])"
+---
+exit: 2
+--- stdout ---
+--- stderr ---
+error: no protocol `nope`; there is pixel, axis, axi4, i2c

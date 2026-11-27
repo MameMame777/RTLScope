@@ -1,0 +1,16 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"lint\", \"comb_loop.sv\"])"
+---
+exit: 0
+--- stdout ---
+1 combinational loop(s)
+  A value that reaches itself without passing a clock has no settled
+  answer: synthesis refuses it, and simulation reports whichever order
+  it happened to evaluate in.
+
+  knot_a -> knot_b
+    knot_a at <fixtures>/comb_loop.sv:22:11
+    knot_b at <fixtures>/comb_loop.sv:23:11
+
+--- stderr ---

@@ -1,0 +1,142 @@
+size	853	571
+stages	1	2	6
+col	0	0	in	0	130	86
+col	1	1	comb	2	254	30
+col	2	1	comb	1	330	38
+col	3	1	ff	0	446	125
+col	4	2	comb	1	641	30
+col	5	2	out	0	717	86
+lane	0	top	80	397	4
+node	in:srst	0	top	port	130	328	86	22	0
+pin	in:srst	Y	86	11	out
+node	in:arst_n	0	top	port	130	262	86	22	0
+pin	in:arst_n	Y	86	11	out
+node	in:go	0	top	port	130	106	86	22	0
+pin	in:go	Y	86	11	out
+node	in:stop	0	top	port	130	210	86	22	0
+pin	in:stop	Y	86	11	out
+node	out:busy	5	top	port	717	328	86	22	0
+pin	out:busy	A	0	11	in
+node	out:pulse	5	top	port	717	228	86	22	0
+pin	out:pulse	A	0	11	in
+node	out:n	5	top	port	717	448	86	22	0
+pin	out:n	A	0	11	in
+node	$add$cases/c7.sv:33$10	2	top	arith	330	176	34	34	0
+pin	$add$cases/c7.sv:33$10	A	0	17	in
+pin	$add$cases/c7.sv:33$10	Y	34	17	out
+node	$auto$ff.cc:337:slice$63	3	top	ff	446	445	64	58	14
+pin	$auto$ff.cc:337:slice$63	D	0	14	in
+pin	$auto$ff.cc:337:slice$63	EN	0	32	in
+pin	$auto$ff.cc:337:slice$63	Q	64	14	out
+node	$fsm$\pa$52	3	top	fsm	446	309	110	106	14
+pin	$fsm$\pa$52	I0	0	30	in
+pin	$fsm$\pa$52	I1	0	48	in
+pin	$fsm$\pa$52	I2	0	66	in
+pin	$fsm$\pa$52	ARST	0	84	in
+pin	$fsm$\pa$52	O0	110	30	out
+pin	$fsm$\pa$52	O1	110	48	out
+pin	$fsm$\pa$52	O2	110	66	out
+node	$fsm$\pb$58	3	top	fsm	446	191	125	88	14
+pin	$fsm$\pb$58	I0	0	30	in
+pin	$fsm$\pb$58	I1	0	48	in
+pin	$fsm$\pb$58	ARST	0	66	in
+pin	$fsm$\pb$58	O0	125	30	out
+node	$logic_and$cases/c7.sv:19$5	2	top	and	330	106	38	40	0
+pin	$logic_and$cases/c7.sv:19$5	A	0	11	in
+pin	$logic_and$cases/c7.sv:19$5	B	0	29	in
+pin	$logic_and$cases/c7.sv:19$5	Y	38	20	out
+node	$logic_not$cases/c7.sv:19$4	1	top	not	254	209	30	24	0
+pin	$logic_not$cases/c7.sv:19$4	A	0	12	in
+pin	$logic_not$cases/c7.sv:19$4	Y	30	12	out
+node	$procmux$21	4	top	mux	641	207	30	64	0
+pin	$procmux$21	A	0	14	in
+pin	$procmux$21	B0	0	32	in
+pin	$procmux$21	B1	0	50	in
+pin	$procmux$21	S	15	59	in
+pin	$procmux$21	Y	30	32	out
+net	$add$cases/c7.sv:33$10	Y	4
+seg	364	193	395	193
+seg	395	193	395	459
+seg	395	459	446	459
+net	$auto$ff.cc:337:slice$63	Q	4
+seg	510	459	698	459
+seg	698	459	717	459
+seg	510	459	622	459
+seg	622	459	622	517
+seg	622	517	311	517
+seg	311	517	311	193
+seg	311	193	330	193
+junction	622	459
+net	$fsm$\pa$52	O0	1
+seg	556	339	690	339
+seg	690	339	717	339
+net	$fsm$\pa$52	O1	1
+seg	556	357	606	357
+seg	606	357	606	280
+seg	606	280	656	280
+seg	656	280	656	266
+net	$fsm$\pa$52	O2	1
+seg	556	375	614	375
+seg	614	375	614	280
+seg	614	280	656	280
+seg	656	280	656	266
+net	$fsm$\pb$58	O0	1
+seg	571	221	590	221
+seg	590	221	590	525
+seg	590	525	403	525
+seg	403	525	403	477
+seg	403	477	446	477
+net	$logic_and$cases/c7.sv:19$5	Y	1
+seg	368	126	387	126
+seg	387	126	387	239
+seg	387	239	446	239
+net	$logic_not$cases/c7.sv:19$4	Y	1
+seg	284	221	303	221
+seg	303	221	303	135
+seg	303	135	330	135
+net	$procmux$21	Y	1
+seg	671	239	682	239
+seg	682	239	717	239
+net	in:arst_n	Y	1
+seg	216	273	419	273
+seg	419	273	419	257
+seg	419	257	446	257
+net	in:go	Y	1
+seg	216	117	227	117
+seg	227	117	227	533
+seg	227	533	379	533
+seg	379	533	379	357
+seg	379	357	446	357
+seg	216	117	295	117
+seg	295	117	330	117
+seg	216	117	227	117
+seg	227	117	227	533
+seg	227	533	582	533
+seg	582	533	582	257
+seg	582	257	641	257
+junction	227	117
+junction	379	533
+net	in:srst	Y	1
+seg	216	339	427	339
+seg	427	339	446	339
+net	in:stop	Y	1
+seg	216	221	235	221
+seg	235	221	235	541
+seg	235	541	411	541
+seg	411	541	411	375
+seg	411	375	446	375
+seg	216	221	235	221
+seg	235	221	235	541
+seg	235	541	411	541
+seg	411	541	411	221
+seg	411	221	446	221
+seg	216	221	235	221
+seg	235	221	254	221
+seg	216	221	235	221
+seg	235	221	235	541
+seg	235	541	598	541
+seg	598	541	598	221
+seg	598	221	641	221
+junction	235	221
+junction	411	375
+junction	411	541

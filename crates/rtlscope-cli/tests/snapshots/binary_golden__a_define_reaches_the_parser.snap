@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"dump-ports\", \"adder.sv\", \"-D\", \"FOO=1\", \"-I\", \".\"])"
+---
+exit: 0
+--- stdout ---
+{"files":["<fixtures>/adder.sv"],"modules":[{"name":"adder","ansi_header":true,"location":"<fixtures>/adder.sv:3:1","params":[{"name":"W","local":false,"default":"8"}],"ports":[{"name":"a","dir":"input","net_type":"logic","packed":"[(W - 1):0]","unpacked":null},{"name":"b","dir":"input","net_type":"logic","packed":"[(W - 1):0]","unpacked":null},{"name":"sum","dir":"output","net_type":"logic","packed":"[W:0]","unpacked":null}],"nets":[],"instances":[],"skipped":[]}]}
+--- stderr ---

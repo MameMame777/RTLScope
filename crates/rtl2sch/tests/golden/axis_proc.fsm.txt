@@ -1,0 +1,40 @@
+fsm	$fsm$\u_ctrl.st$177	u_ctrl.st
+state	0	IDLE	00
+state	1	DRAIN	10
+state	2	RUN	01
+reset	0
+input	0	start
+input	1	stop
+input	2	u_ctrl.beat_last
+inlabel	I0	start
+inlabel	I1	stop
+inlabel	I2	u_ctrl.beat_last
+inlabel	ARST	CLR
+output	O0	run
+output	O1	st==RUN
+output	O2	st==IDLE
+trans	0	--0	0	100
+trans	0	--1	2	100
+trans	1	1--	0	001
+trans	1	0--	1	001
+trans	2	-1-	1	011
+trans	2	-0-	2	011
+dot
+digraph fsm {
+rankdir=LR; bgcolor="white";
+node [shape=circle, fontname="Helvetica", fontsize=12, width=0.9, fixedsize=true];
+edge [fontname="Helvetica", fontsize=10];
+label="u_ctrl.st"; labelloc=t; fontname="Helvetica"; fontsize=14;
+rst [shape=point, width=0.12];
+S0 [label="IDLE\n00", shape=doublecircle];
+S1 [label="DRAIN\n10"];
+S2 [label="RUN\n01"];
+rst -> S0 [label="reset"];
+S0 -> S0 [label="!start", color="#999999", fontcolor="#777777"];
+S0 -> S2 [label="start", penwidth=1.6];
+S1 -> S0 [label="u_ctrl.beat_last", penwidth=1.6];
+S1 -> S1 [label="!u_ctrl.beat_last", color="#999999", fontcolor="#777777"];
+S2 -> S1 [label="stop", penwidth=1.6];
+S2 -> S2 [label="!stop", color="#999999", fontcolor="#777777"];
+}
+enddot

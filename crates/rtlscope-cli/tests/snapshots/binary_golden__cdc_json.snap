@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"cdc\", \"cdc.sv\", \"--json\"])"
+---
+exit: 0
+--- stdout ---
+{"domains":[{"clock":"dst_clk","flops":1},{"clock":"src_clk","flops":1}],"crossings":[{"signal":"count_src","from":"src_clk","to":"dst_clk","kind":"multi_bit_unsynchronised","width":8,"at":"u_child","span":{"file":0,"line":18,"col":5,"len":9}},{"signal":"flag_src","from":"src_clk","to":"dst_clk","kind":"two_flop_synchroniser","width":1,"at":"u_child","span":{"file":0,"line":18,"col":5,"len":9}}],"flops":2}
+--- stderr ---

@@ -1,0 +1,17 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"depth\", \"in_data\", \"nothing_like_it\", \"pipeline3.sv\"])"
+---
+exit: 1
+--- stdout ---
+E004 no signal `nothing_like_it`
+  did you mean:
+    clk
+    data_d1
+    data_d2
+    data_d3
+    in_data
+    in_valid
+    out_data
+    out_valid
+--- stderr ---

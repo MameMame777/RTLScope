@@ -25,6 +25,6 @@ pub mod role;
 pub use cdc::{Crossing, CrossingKind, Domain, DomainMap, DomainReport};
 pub use depth::{DepthError, DepthPath, DepthReport, DepthWarning, SignalGraph, signal_graph};
 pub use drive::{Driver, Endpoints, Trace, endpoints, trace};
-pub use fsm::{Action, Fsm, FsmState, Recorded, Transition};
+pub use fsm::{Action, Concern, Fsm, FsmState, Recorded, Transition, concerns};
 pub use lint::{CombLoop, DeadNet, Latch, LintReport};
 pub use pipeline::{DomainDepth, PipelineReport, Stage};

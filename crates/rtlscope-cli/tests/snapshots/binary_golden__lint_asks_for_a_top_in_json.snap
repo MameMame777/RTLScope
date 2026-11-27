@@ -1,0 +1,8 @@
+---
+source: crates/rtlscope-cli/tests/binary_golden.rs
+expression: "run(& [\"lint\", \"latch.sv\", \"--diag-format\", \"json\"])"
+---
+exit: 1
+--- stdout ---
+--- stderr ---
+[{"severity":"error","code":"TopAmbiguous","message":"2 modules are not instantiated by anything (latch_check, latch_dead); pass --top to choose"}]

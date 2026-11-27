@@ -189,6 +189,13 @@ pub struct UParam {
     /// known. Dropping the range made every such localparam unevaluable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub packed: Option<URange>,
+    /// The second and later packed dimensions of `logic [3:0][1:0]`, in order.
+    ///
+    /// `packed` holds the first only. Kept so the total width is known where a
+    /// value depends on it (`'1`), and a multi-dimensional one is not mistaken
+    /// for a one-dimensional vector.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub packed_more: Vec<URange>,
     pub default: Option<UExpr>,
     pub span: Span,
 }

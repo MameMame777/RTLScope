@@ -1,0 +1,8 @@
+S=1 OUTZ=2
+in:clk	in	clk	0	-	-	-	-
+in:en	in	en	0	-	-	-	dat
+in:en2	in	en2	0	-	-	-	ctl
+out:oa	out	oa	2	-	-	-	ctl
+out:ob	out	ob	2	-	-	-	dat
+$auto$ff.cc:337:slice$8	ff	rb	1	-	1	0	dat
+$auto$ff.cc:337:slice$9	ff	ra	1	-	1	0	ctl

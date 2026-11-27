@@ -1,0 +1,22 @@
+[package]
+name = "rtl2sch"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Draws SystemVerilog RTL as a circuit schematic: columns are FF stages, rows are functions."
+
+[lib]
+name = "rtl2sch"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rtl2sch"
+path = "src/bin/rtl2sch.rs"
+
+[dependencies]
+clap.workspace = true
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
