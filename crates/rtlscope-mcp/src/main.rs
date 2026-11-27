@@ -215,6 +215,59 @@ struct YosysQuery {
     netlist: String,
 }
 
+/// A design to draw as a schematic.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+struct SchematicQuery {
+    #[serde(flatten)]
+    sources: Sources,
+    /// Instances to draw, rtl2sch's way: `u_a` is the instance with everything
+    /// under it, `u_a.` only the logic written directly in it, `.` the logic
+    /// written in the top itself. Empty draws the whole design.
+    #[serde(default)]
+    only: Vec<String>,
+    /// Absolute path to the Yosys to run. Otherwise `RTL2SCH_YOSYS`, then
+    /// `yosys` and `yowasp-yosys` on PATH.
+    #[serde(default)]
+    yosys: Option<String>,
+}
+
+/// A design to write down.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+struct DesignDocQuery {
+    #[serde(flatten)]
+    sources: Sources,
+    /// Absolute path to the base folder: `docs/spec/` and `docs/design/<top>/`
+    /// go under it, and paths in what is written are made relative to it.
+    out: String,
+    /// Absolute path to a recorded dump (VCD or FST) to play each state
+    /// machine against.
+    #[serde(default)]
+    dump: Option<String>,
+    /// Absolute path to the Yosys to run.
+    #[serde(default)]
+    yosys: Option<String>,
+}
+
+/// A schematic, or why there is none.
+#[derive(Debug, Serialize, JsonSchema)]
+struct SchematicAnswer {
+    /// The SVG, when it could be drawn.
+    svg: Option<String>,
+    /// The functions (lanes), top to bottom.
+    lanes: Vec<String>,
+    /// Every instance `only` can name: its path and its module.
+    instances: Vec<SchematicInstance>,
+    warnings: Vec<String>,
+    /// Why there is no SVG: Yosys missing or failing, or nothing to draw.
+    problem: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+struct SchematicInstance {
+    path: String,
+    module: String,
+}
+
 /// What a testbench run came to.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 struct ResultsQuery {
@@ -1044,6 +1097,112 @@ where to look for what went wrong."
 
     /// A second opinion on the IR.
     #[tool(
+        name = "schematic",
+        description = "\
+Draw the design as a schematic built from a Yosys netlist: flip-flops in \
+columns by how many clocks deep they sit, a lane per function, gates, muxes, \
+memories and state machines as their symbols, and net labels where a wire \
+would cross the drawing. Needs Yosys. `only` narrows it to some instances; \
+`instances` in the answer lists what can be named. Where `diagram` shows how \
+blocks connect, this shows what is inside them."
+    )]
+    async fn schematic(
+        &self,
+        Parameters(query): Parameters<SchematicQuery>,
+    ) -> Result<Json<SchematicAnswer>, ErrorData> {
+        let (sources, _) = query.sources.resolved();
+        let only = query.only;
+        let yosys = query.yosys.map(PathBuf::from);
+        Self::with_read(sources, move |read, root, includes| {
+            let project = rtlscope_docs::Project { root, read, include_dirs: includes };
+            let tools = rtlscope_docs::Tools { yosys, timeout: None };
+            let built = match project.schematic(&tools, false) {
+                Ok(b) => b,
+                Err(f) => {
+                    return SchematicAnswer {
+                        svg: None,
+                        lanes: Vec::new(),
+                        instances: Vec::new(),
+                        warnings: Vec::new(),
+                        problem: Some(f.problem.to_string()),
+                    };
+                }
+            };
+            let sch = &built.schematic;
+            let instances = sch
+                .instances()
+                .iter()
+                .map(|i| SchematicInstance { path: i.path.clone(), module: i.base_module.clone() })
+                .collect();
+            let mut warnings = built.notes.clone();
+            warnings.extend(sch.warnings());
+            let drawn = if only.is_empty() {
+                Ok(sch.svg())
+            } else {
+                sch.svg_of(&rtl2sch::Selection::new(only.iter()))
+            };
+            match drawn {
+                Ok(svg) => SchematicAnswer {
+                    svg: Some(rtlscope_docs::paths::relativize_locs(&svg, root)),
+                    lanes: sch.lanes(),
+                    instances,
+                    warnings,
+                    problem: None,
+                },
+                Err(e) => SchematicAnswer {
+                    svg: None,
+                    lanes: sch.lanes(),
+                    instances,
+                    warnings,
+                    problem: Some(rtlscope_docs::schematic::problem_of(&e, root).to_string()),
+                },
+            }
+        })
+        .await
+        .map(Json)
+    }
+
+    #[tool(
+        name = "design_doc",
+        description = "\
+Write the design down twice, linked, under the folder `out`: the specification \
+(`docs/spec/`: a Markdown page per module with its block diagram, registers, \
+state machines and timing charts from `docs/timing/*.wavedrom.json`) and the \
+design document (`docs/design/<top>/index.md`, and `index.html` with every \
+figure inside it: a chapter per function with its schematic). The design \
+document needs Yosys; when it cannot be made the specification is still \
+written and `problem` says why. The design intent \
+`docs/design/<top>/<top>.intent.md` is a person's to write: only missing \
+sections are ever added to it."
+    )]
+    async fn design_doc(
+        &self,
+        Parameters(query): Parameters<DesignDocQuery>,
+    ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let out = PathBuf::from(&query.out);
+        if !out.is_absolute() {
+            return Err(ErrorData::invalid_params(
+                format!("`out` must be absolute, not `{}`", query.out),
+                None,
+            ));
+        }
+        let (sources, _) = query.sources.resolved();
+        let dump = query.dump.map(PathBuf::from);
+        let yosys = query.yosys.map(PathBuf::from);
+        let written = Self::with_read(sources, move |read, _, includes| {
+            std::fs::create_dir_all(&out)
+                .map_err(|e| format!("cannot make `{}`: {e}", out.display()))?;
+            let project = rtlscope_docs::Project { root: &out, read, include_dirs: includes };
+            let tools = rtlscope_docs::Tools { yosys, timeout: None };
+            rtlscope_docs::write_both(&project, &tools, dump.as_deref(), None)
+                .map_err(|e| format!("{e:#}"))
+        })
+        .await?
+        .map_err(|e| ErrorData::invalid_params(e, None))?;
+        Ok(Json(json(written)))
+    }
+
+    #[tool(
         name = "yosys_check",
         description = "\
 Check RTLScope's reading of a design against a Yosys netlist of the same files: \
@@ -1134,6 +1293,38 @@ impl Server {
             return None;
         }
         Some(rtlscope_sv::Session::read()?.describe())
+    }
+
+    /// Reads the design in full, for the tools that hand it to Yosys as well:
+    /// they need the files it was read from, not only what was built of them.
+    /// Not cached, since Yosys takes far longer than the read. `root` is the
+    /// folder the files share, which paths in the answer are made relative to.
+    async fn with_read<T, F>(sources: Sources, ask: F) -> Result<T, ErrorData>
+    where
+        F: FnOnce(&rtlscope_read::Read, &std::path::Path, &[PathBuf]) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        tokio::task::spawn_blocking(move || {
+            // The same checks and the same refusal as every other tool.
+            sources.elaborate()?;
+            let paths = sources.paths();
+            let options = ParseOptions {
+                defines: rtlscope_read::parse_defines(&sources.defines),
+                include_paths: sources.includes.iter().map(PathBuf::from).collect(),
+            };
+            let read = rtlscope_read::read(
+                &paths,
+                &options,
+                sources.top.as_deref(),
+                rtlscope_read::StaleTop::Keep,
+            );
+            let root = common_folder(&paths);
+            Ok(ask(&read, &root, &options.include_paths))
+        })
+        .await
+        .map_err(|err| {
+            ErrorData::internal_error(format!("reading the design panicked: {err}"), None)
+        })?
     }
 
     async fn with_design<T, F>(&self, sources: Sources, ask: F) -> Result<T, ErrorData>
@@ -1262,6 +1453,21 @@ impl Sources {
             )
         })
     }
+}
+
+/// The deepest folder every one of `paths` is in.
+fn common_folder(paths: &[PathBuf]) -> PathBuf {
+    let mut common: Option<PathBuf> = None;
+    for p in paths {
+        let dir = p.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        common = Some(match common {
+            None => dir,
+            Some(c) => {
+                c.components().zip(dir.components()).take_while(|(a, b)| a == b).map(|(a, _)| a).collect()
+            }
+        });
+    }
+    common.unwrap_or_default()
 }
 
 /// A trace in words, with the locations rendered.

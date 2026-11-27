@@ -57,6 +57,65 @@ pub(super) enum Command {
         /// The folder to write into. Created when it is not there.
         #[arg(short, long, value_name = "DIR", default_value = "spec")]
         out: std::path::PathBuf,
+        /// A folder of WaveDrom files (`*.wavedrom.json`) to draw as timing
+        /// charts. One named `<module>.<title>.wavedrom.json` goes on that
+        /// module's page; any other on the index.
+        #[arg(long, value_name = "DIR")]
+        timing: Option<std::path::PathBuf>,
+        /// A recorded dump (VCD or FST) to play each state machine against:
+        /// the transitions it took go on the module's page.
+        #[arg(long, value_name = "DUMP")]
+        dump: Option<std::path::PathBuf>,
+    },
+
+    /// Write the design down twice, linked: the specification (Markdown, as
+    /// `spec` writes it) and the design document (Markdown and one HTML page
+    /// with the figures inside it, a chapter per function with its schematic).
+    ///
+    /// Everything goes under the base folder, where Decision Hub puts it too:
+    /// `docs/spec/`, `docs/design/<top>/index.md` and `index.html`, the
+    /// design intent `docs/design/<top>/<top>.intent.md` (a person writes it;
+    /// only missing sections are added) and the rules
+    /// `docs/design/rules.toml` (a template is written once when missing).
+    /// Timing charts are read from `docs/timing/*.wavedrom.json`.
+    ///
+    /// The schematic needs Yosys: `--yosys`, then `RTL2SCH_YOSYS`, then
+    /// `yosys` and `yowasp-yosys` on PATH. Exits 0 when both were written,
+    /// 1 when either could not be (the other is still written).
+    Design {
+        #[command(flatten)]
+        sources: SourceArgs,
+        /// Top module. Inferred when exactly one module is instantiated by
+        /// nothing else.
+        #[arg(long)]
+        top: Option<String>,
+        /// The base folder. Paths in what is written are made relative to it.
+        #[arg(short, long, value_name = "DIR", default_value = ".")]
+        out: std::path::PathBuf,
+        /// A recorded dump (VCD or FST) to play each state machine against.
+        #[arg(long, value_name = "DUMP")]
+        dump: Option<std::path::PathBuf>,
+        /// The Yosys to run.
+        #[arg(long, value_name = "PATH")]
+        yosys: Option<std::path::PathBuf>,
+        /// Print the result as JSON.
+        #[arg(long)]
+        json: bool,
+        /// Indent the JSON.
+        #[arg(long)]
+        pretty: bool,
+    },
+
+    /// Draw the design as a schematic: flip-flops in columns by how many
+    /// clocks deep they sit, a lane per function, built from a Yosys netlist.
+    ///
+    /// The arguments are rtl2sch's own (`rtlscope sch --help` lists them):
+    /// `rtlscope sch a.sv b.sv --top t -o t.svg`, `--only u_a` to draw one
+    /// instance, `--list-instances` to see what can be chosen.
+    #[command(disable_help_flag = true)]
+    Sch {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, value_name = "ARGS")]
+        args: Vec<std::ffi::OsString>,
     },
 
     /// Draw a module as a block diagram.

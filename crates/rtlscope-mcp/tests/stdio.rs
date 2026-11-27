@@ -123,6 +123,7 @@ fn every_view_is_offered_as_a_tool() {
             "clock_domains",
             "cone",
             "decode",
+            "design_doc",
             "diagnostics",
             "diagram",
             "drivers",
@@ -133,6 +134,7 @@ fn every_view_is_offered_as_a_tool() {
             "path_latency",
             "pipeline_depth",
             "protocols",
+            "schematic",
             "signals",
             "stage_cycles",
             "state_machines",
@@ -171,6 +173,8 @@ fn every_view_is_offered_as_a_tool() {
             // optional, because a moment in nanoseconds is useful without one.
             "test_results" => assert!(required.contains(&"results"), "{name}: {required:?}"),
             "yosys_check" => assert!(required.contains(&"netlist"), "{name}: {required:?}"),
+            // Where to write is the one thing it cannot guess.
+            "design_doc" => assert!(required.contains(&"out"), "{name}: {required:?}"),
             _ => {}
         }
         let names_a_module = matches!(name, "module" | "diagram" | "buses" | "drivers");
@@ -529,4 +533,68 @@ fn the_second_opinion_comes_back_as_a_verdict() {
     assert!(report["checked"].as_u64().is_some_and(|n| n > 50), "{report}");
     // What could not be compared is part of the answer, not a footnote.
     assert!(report["notes"].as_array().is_some_and(|n| !n.is_empty()), "{report}");
+}
+
+/// The axis_proc design rtl2doc's tests use, copied somewhere of its own.
+fn axis_proc_copy(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("rtlscope-mcp-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("rtl")).unwrap();
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtl2doc/tests/fixtures/axis_proc.sv");
+    std::fs::copy(source, dir.join("rtl/axis_proc.sv")).unwrap();
+    dir
+}
+
+fn yosys_here() -> bool {
+    let found = rtl2sch::frontend::yosys::locate(None).is_some();
+    if !found {
+        eprintln!("skipping: yosys not found (set RTL2SCH_YOSYS or put yosys on PATH)");
+    }
+    found
+}
+
+#[test]
+fn a_schematic_comes_back_as_svg_with_the_instances_it_can_be_narrowed_to() {
+    if !yosys_here() {
+        return;
+    }
+    let dir = axis_proc_copy("sch");
+    let file = dir.join("rtl/axis_proc.sv").display().to_string();
+    let mut server = Server::start();
+    let whole = server.result("schematic", serde_json::json!({ "files": [file], "top": "axis_proc" }));
+    assert!(whole["problem"].is_null(), "{whole}");
+    assert!(whole["svg"].as_str().is_some_and(|s| s.contains("<svg")));
+    let paths: Vec<&str> = whole["instances"].as_array().unwrap().iter().filter_map(|i| i["path"].as_str()).collect();
+    assert!(paths.contains(&"u_dp"), "{paths:?}");
+
+    let one = server.result("schematic", serde_json::json!({ "files": [file], "top": "axis_proc", "only": ["u_dp"] }));
+    let narrowed = one["svg"].as_str().expect("svg");
+    assert!(narrowed.len() < whole["svg"].as_str().unwrap().len(), "narrowing drew no less");
+
+    let none = server.result("schematic", serde_json::json!({ "files": [file], "top": "axis_proc", "only": ["u_nope"] }));
+    assert!(none["svg"].is_null() && none["problem"].as_str().is_some_and(|p| p.contains("u_nope")), "{none}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_design_doc_is_written_even_when_yosys_is_not_there() {
+    let dir = axis_proc_copy("doc");
+    let file = dir.join("rtl/axis_proc.sv").display().to_string();
+    let mut server = Server::start();
+    let written = server.result(
+        "design_doc",
+        serde_json::json!({
+            "files": [file],
+            "top": "axis_proc",
+            "out": dir.display().to_string(),
+            "yosys": dir.join("no-such-yosys.exe").display().to_string(),
+        }),
+    );
+    assert_eq!(written["problem"]["kind"], "no_yosys", "{written}");
+    assert!(written["spec"]["pages"].as_u64().is_some_and(|n| n > 0), "{written}");
+    assert!(dir.join("docs/spec/index.md").is_file());
+
+    let relative = server.call("design_doc", serde_json::json!({ "files": [file], "out": "docs" }));
+    assert!(relative.get("error").is_some(), "a relative `out` was accepted: {relative}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

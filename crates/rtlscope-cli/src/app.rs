@@ -18,6 +18,7 @@ use rtlscope_ir::{Diagnostics, Severity};
 use rtlscope_sv::ParseOptions;
 
 mod args;
+mod docs;
 mod misc;
 mod tb;
 mod wave;
@@ -34,15 +35,33 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    let cli = Cli::parse_from(args);
-    match run(cli) {
-        Ok(code) => code,
+    let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    // On its own thread with room to spare: in a debug build, the parser clap
+    // derives for this many commands, and `run`'s one frame for all of them,
+    // outgrow the 1 MiB Windows gives the main thread — `--version` alone
+    // overflowed it once `design` and `sch` were added.
+    let worker = std::thread::Builder::new().name("rtlscope".into()).stack_size(MAIN_STACK).spawn(move || {
+        let cli = Cli::parse_from(args);
+        match run(cli) {
+            Ok(code) => code,
+            Err(error) => {
+                eprintln!("error: {error:#}");
+                ExitCode::from(2)
+            }
+        }
+    });
+    match worker.map(|w| w.join()) {
+        Ok(Ok(code)) => code,
+        Ok(Err(panic)) => std::panic::resume_unwind(panic),
         Err(error) => {
-            eprintln!("error: {error:#}");
+            eprintln!("error: could not start: {error}");
             ExitCode::from(2)
         }
     }
 }
+
+/// The stack [`main_from`] runs on.
+const MAIN_STACK: usize = 16 * 1024 * 1024;
 
 fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     match cli.command {
@@ -77,20 +96,45 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             finish(&diags, &design.files, &sources)
         }
 
-        Command::Spec { sources, top, out } => {
+        Command::Spec { sources, top, out, timing, dump } => {
             let (design, diags) = elaborate_sources(&sources, top.as_deref())?;
             let Some(design) = design else {
                 return no_design(&diags.1, &diags.0, &sources);
             };
-            let written = rtlscope_spec::write(&design, &out)?;
-            println!(
-                "wrote {} page(s) and {} diagram(s) to {}",
-                written.pages.len(),
-                written.diagrams.len(),
-                out.display()
-            );
+            if timing.is_none() && dump.is_none() {
+                let written = rtlscope_spec::write(&design, &out)?;
+                println!(
+                    "wrote {} page(s) and {} diagram(s) to {}",
+                    written.pages.len(),
+                    written.diagrams.len(),
+                    out.display()
+                );
+            } else {
+                let root = std::env::current_dir()?;
+                let written = rtlscope_docs::spec::write(&design, &root, &out, timing.as_deref(), dump.as_deref())?;
+                println!("wrote {} page(s) and {} diagram(s) to {}", written.pages, written.diagrams, out.display());
+                println!("  {} timing chart(s), {} state machine(s) played against the dump", written.timing, written.recorded);
+                for line in written.skipped.iter().chain(&written.warnings) {
+                    eprintln!("warning: {line}");
+                }
+            }
             println!("  start at {}", out.join("index.md").display());
             finish(&diags.1, &design.files, &sources)
+        }
+
+        Command::Design { sources, top, out, dump, yosys, json, pretty } => {
+            let read = sources.read(top.as_deref())?;
+            if read.design.is_none() {
+                return no_design(&read.diags, &read.uir.files, &sources);
+            }
+            let code = docs::run_design(&read, &sources.include_paths, &out, dump.as_deref(), yosys, json, pretty)?;
+            report_diagnostics(&read.diags, &read.uir.files, sources.diag_format)?;
+            Ok(code)
+        }
+
+        Command::Sch { args } => {
+            let argv = std::iter::once(OsString::from("rtlscope sch")).chain(args);
+            Ok(ExitCode::from(rtl2sch::cli::run_from(argv)))
         }
 
         Command::Fsm { sources, top, module, json, pretty, wave, signal, svg } => {
@@ -410,7 +454,7 @@ fn elaborate_sources(sources: &SourceArgs, top: Option<&str>) -> anyhow::Result<
 }
 
 /// JSON を標準出力に 1 行で書く。`pretty` なら整形して書く。
-fn print_json<T: serde::Serialize + ?Sized>(value: &T, pretty: bool) -> anyhow::Result<()> {
+pub(super) fn print_json<T: serde::Serialize + ?Sized>(value: &T, pretty: bool) -> anyhow::Result<()> {
     let json = if pretty {
         serde_json::to_string_pretty(value)?
     } else {
