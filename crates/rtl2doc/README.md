@@ -171,6 +171,18 @@ Yosys の JSON を持たない `Schematic`（`rtl2sch::from_netlist`）からも
 
 ## アプリからの使われ方
 
+### RTLScope から
+
+`rtlscope-docs`（このリポジトリ）が、仕様書（`rtlscope-spec`）とこのクレートの設計書を組み合わせて書きます。入口は 3 つで、中身は同じです。
+
+- **CLI**：`rtlscope design <ファイル…> [--top <top>] [--dump <波形>] [--yosys <path>] [-o <基準のフォルダ>] [--json]`。終わりの値は、0＝両方書けた・1＝どちらかを書けなかった（書けたほうは書いてある）・2＝それ以外の失敗
+- **GUI**：「設計書を書く…」で基準のフォルダを選ぶ。Schematic タブで作った回路図があれば、Yosys を回し直さずにそれを使う。書けたら `index.html` を開く
+- **MCP**：`design_doc`（`out` に基準のフォルダの絶対パス）
+
+置き場所・設計意図・ルール・作れなかったときの扱いは、下の Decision Hub と同じです（同じ設計を両方から作り直せる）。「変わったか」の印は Decision Hub の画面のためのもので、RTLScope は書きません。
+
+### Decision Hub から
+
 Decision Hub の画面「コード」の「設計書」（RTL のプロジェクトだけ）と、CLI `decision-hub rtl design` が、このクレートを使う（`crates/dh-rtl/src/design.rs`）。
 押す操作は 1 つ「設計書を作る」で、**設計書（`docs/design/<top>/`）と仕様書（`docs/spec/`。RTLScope 由来のモジュールごとのページ）の両方を書く**。
 設計書の機能ごとの章の「ポート（module X）」の X は、仕様書にあるモジュールのページへのリンクにする（`DocOptions::links`）。

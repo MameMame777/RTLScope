@@ -1,12 +1,13 @@
 # RTLScope
 
-> **このツールは引退した（2026-11-07）。** GUI 以外の中身は Decision Hub（`E:\Nautilus\workspace\RustWork\DecisionHub`）に移った。
-> 新しい変更は Decision Hub に入れる。このリポジトリは記録として残す（最後のコミットは 9bcd4cb）。
+> **2026-11-28 に、Decision Hub からこのリポジトリへ戻した。正本はここ。**
+> 2026-11-07 から 11-28 までは、GUI 以外の中身が Decision Hub（`RustWork/DecisionHub`）にあり、そこで足された次のものも、すべてここへ戻した（Decision Hub の 9613150 から）。
 >
-> - 移した先：`crates/rtlscope-*`（ir・sv・veryl・elab・read・analyse・graph・wave・tb・yosys・spec・cli・mcp・fixtures）と、試験の材料 `tests/fixtures/`。GUI（egui）は移していない
-> - 画面：Decision Hub の RTL のプロジェクトの「コード」に、ブロック図・FSM・波形がある（React で作り直した）
-> - CLI：`decision-hub rtl <コマンド>`（中身は同じ `rtlscope`。`cargo build -p rtlscope-cli` で `rtlscope` もできる）
-> - 足したもの：タイミング図（`rtlscope-timing`。WaveDrom と波形）、`fsm --wave`・`timing`・`wavedrom` のコマンド、仕様書にタイミング図と FSM の通過の表
+> - 回路図（`rtl2sch`）：Yosys のネットリストから、FF の段数を列・機能をレーンにした回路図を描く
+> - 設計書（`rtl2doc`）：回路図の上に、機能ごとの章を持つ設計書（`index.md` と、図を埋め込んだ1枚の `index.html`）をルールだけで作る
+> - タイミング図（`rtlscope-timing`）、仕様書のタイミング図と FSM の通過の表、`fsm --wave`・`timing`・`wavedrom` のコマンド、sv-parser の写し（`vendor/sv-parser-parser`）
+>
+> Decision Hub はこれらのクレートを `path = "../RTLDesign/crates/…"` で参照している。クレートを変えるときは、Decision Hub のビルドも通ることを確かめる。
 
 合成可能な SystemVerilog を読んで、ブロック図・状態遷移図・波形・各種解析を1つの画面で見るツールです。
 
@@ -44,6 +45,10 @@ VCD か FST をドロップすると波形が開き、設計と突き合わせ�
 シミュレーションも回せます。Stim タブで波形を描くとテストベンチが生成され、Verilator か Icarus Verilog で走って結果が戻ります。自分で書いたテストベンチがあればそちらをそのまま実行し、その波形を読みます。
 
 ![counter サンプル: 左の Stim タブで描いた刺激と、右に走らせた結果の波形](docs/screenshots/22_stim_run.png)
+
+![axis_proc の u_dp だけの回路図。FF の段ごとの列、乗算・加算・飽和、範囲の外とのつながりはネットラベル](docs/screenshots/25_schematic_u_dp.png)
+
+Yosys があれば、回路図も描けます。FF をクロックの段数で列に、機能（インスタンス）ごとに行に並べ、ゲート・MUX・メモリ・FSM をそれぞれの記号で描きます。機能をまたぐ制御や遠い帰還の線は、線を引き回さずにネットラベル（旗）で描きます。ブロック図で選んだブロックだけに絞ることもできます。その回路図の上に、設計書を書き出せます。機能ごとの章に回路図・ポート・記憶素子・入出力の表を並べたもので、`index.md` と、図を埋め込んだ1枚の `index.html` になります。モジュールごとの仕様書（Markdown）も一緒に書き、設計書から仕様書のページへリンクします。
 
 同じ解析結果は MCP サーバ経由で LLM にも渡せます。窓で開いている設計について、Claude や他のエージェントが `cone` や `state_machines` を呼んで答えを得られます。
 
@@ -126,6 +131,7 @@ pwsh scripts/package.ps1
 |---|---|
 | Hierarchy | モジュールはどう入れ子になっているか。テストベンチを読み込むと `simulation source` の節が増える |
 | Diagram | このモジュールの中はどう繋がっているか |
+| Schematic | 中身はどんな回路か。FF の段数を列・機能を行にした回路図（Yosys が要る）。`follow the diagram` が入っていれば、Diagram で選んだブロック（入っているインスタンス）だけに絞る。設計を読み直すか `rebuild` を押したときだけ Yosys を回す |
 | Source | その行はどこか。信号名をクリックすると図で光り、波形に載る |
 | Wave | 録音で何が起きたか。`←` `→` で選んだ信号のエッジへ、`M` でマーカー。行は名前をドラッグするか `alt` `↑` `↓` で並べ替え |
 | FSM | 状態遷移図。状態をクリックすると `case` のアームがソースで指される |
@@ -135,6 +141,8 @@ pwsh scripts/package.ps1
 | Stim | 波形を描いてシミュレーションにかける |
 
 どのビューの `file:line` も Source タブに繋がっています。操作の一覧は `help` メニューにあります。
+
+`tools` メニューの `design document…` は、選んだフォルダの下に仕様書と設計書を書き（コマンドラインの `design` と同じもの）、書けたら `index.html` をブラウザで開きます。Schematic タブで作った回路図があればそれを使い、開いている波形があれば FSM と突き合わせます。Yosys は `settings` のシミュレータのフォルダにあればそれを、無ければ `RTL2SCH_YOSYS`・PATH の順に探します。
 
 ### コマンドライン
 
@@ -149,11 +157,28 @@ rtlscope cone out cpu/*.sv --top cpu             # `out` は何から決まる�
 rtlscope sim cpu cpu/*.sv --top cpu              # ランダム刺激で走らせて波形を開く
 rtlscope sim cpu cpu/*.sv --top cpu --testbench cpu_tb.sv
 rtlscope spec cpu/*.sv --top cpu -o spec/        # 仕様書（Markdown + SVG）
+rtlscope sch cpu/*.sv --top cpu -o cpu.sch.svg    # 回路図（Yosys が要る）
+rtlscope sch cpu/*.sv --top cpu --only u_datapath -o dp.svg
+rtlscope design cpu/*.sv --top cpu -o .           # 仕様書と設計書（docs/ の下）
 ```
 
-`spec` は設計を仕様書として書き出します。`spec/index.md` に階層・モジュール一覧・クロックと乗り換え・Lint の指摘が、`spec/modules/` にモジュールごとのポート表（データ／制御の区別付き）・ブロック図・レジスタ表・状態遷移図と状態ごとの処理が並びます。文章はソースの作者のコメントだけを使い、コメントの無い「目的」などは人が書く欄として空けておきます。GUI では `tools` メニューの `export spec…` から同じものを書き出せます。
+`spec` は設計を仕様書として書き出します。`spec/index.md` に階層・モジュール一覧・クロックと乗り換え・Lint の指摘が、`spec/modules/` にモジュールごとのポート表（データ／制御の区別付き）・ブロック図・レジスタ表・状態遷移図と状態ごとの処理が並びます。文章はソースの作者のコメントだけを使い、コメントの無い「目的」などは人が書く欄として空けておきます。GUI では `tools` メニューの `export spec…` から同じものを書き出せます。`--timing <フォルダ>` を付けると、そのフォルダの `*.wavedrom.json` をタイミング図として載せ（`<モジュール>.<題>.wavedrom.json` はそのモジュールのページに）、`--dump <波形>` を付けると、FSM ごとに波形で通った遷移の表を載せます。
 
-コマンドは18個あります。`rtlscope --help` で一覧、`--diag-format json` で診断を機械可読に出せます。
+`sch` は回路図を描きます。引数は単体の `rtl2sch` と同じで、`rtlscope sch --help` に一覧があります。`--list-instances` で選べるインスタンスの名前が出て、`--only u_a` はその下も含めて、`--only u_a.` はそこに直接書かれた論理だけを描きます。
+
+`design` は、仕様書と設計書をまとめて、基準のフォルダ（`-o`。既定は今のフォルダ）の下に書きます。置き場所は Decision Hub の「設計書を作る」と同じです。
+
+| 置き場所 | 中身 |
+|---|---|
+| `docs/spec/` | 仕様書（`spec` と同じもの。`docs/timing/` のタイミング図と、`--dump` の波形との突き合わせ付き） |
+| `docs/design/<top>/index.md`・`index.html`・`img/` | 設計書。`index.html` は図を埋め込んだ1枚で、そのまま配れる |
+| `docs/design/<top>/<top>.intent.md` | 設計意図。人が書く。作り直しても中身は変えず、足りない節だけを足す |
+| `docs/design/rules.toml` | 作り方のルール（機能の並び・旗のしきい値・名前の出し方・章の並び）。無ければ雛形を1回だけ書く |
+| `docs/timing/*.wavedrom.json` | 仕様書に載せるタイミング図。人が書く |
+
+出力の中のファイルの場所は、基準のフォルダからの相対パスにするので、置き場所が変わっても中身は同じです。Yosys が無いか読めないときも仕様書は書き、終わりの値を 1 にして理由を出します（Yosys の出力は `docs/design/<top>/<top>.yosys.log`）。`--json` で結果を JSON で出します。
+
+コマンドは22個あります。`rtlscope --help` で一覧、`--diag-format json` で診断を機械可読に出せます。
 
 ### MCP サーバ
 
@@ -163,7 +188,7 @@ rtlscope spec cpu/*.sv --top cpu -o spec/        # 仕様書（Markdown + SVG）
 rtlscope-mcp    # stdio で待ち受け
 ```
 
-ツールは19個。`modules` / `diagram` / `state_machines` / `cone` / `drivers` / `lint` / `pipeline_depth` / `path_latency` / `decode` / `yosys_check` など、GUI の各タブに対応します。
+ツールは21個。`modules` / `diagram` / `state_machines` / `cone` / `drivers` / `lint` / `pipeline_depth` / `path_latency` / `decode` / `yosys_check` など、GUI の各タブに対応します。`schematic` は回路図の SVG と、`only` で絞れるインスタンスの一覧を返し、`design_doc` は `out` のフォルダの下に `design` と同じものを書きます。
 
 ## 特徴
 
@@ -194,7 +219,8 @@ Veryl のプロジェクトも開けます。Veryl が出力する `.sv.map`（�
 | Verilator | シミュレーション（既定）。MSYS2 ucrt64 の `pacman -S mingw-w64-ucrt-x86_64-verilator` |
 | Icarus Verilog | `--engine icarus`。フィクスチャの合法性チェックにも使う |
 | cocotb | 生成したハーネスの実行。`.venv-cocotb` に入れる（Verilator には ucrt64 の Python が必要） |
-| Yosys | `yosys-check` で IR とネットリストを突き合わせるときだけ |
+| Yosys | 回路図と設計書（`sch`・`design`・GUI の Schematic タブ）と、`yosys-check`。探す順は `--yosys`（GUI はシミュレータのフォルダ）→ 環境変数 `RTL2SCH_YOSYS` → PATH の `yosys` → `yowasp-yosys`。MSYS2 ucrt64 の `pacman -S mingw-w64-ucrt-x86_64-yosys` |
+| Graphviz（`dot`） | 回路図と設計書の状態遷移図を SVG にするときだけ。無ければ表だけにして、そう書く。`RTL2SCH_DOT` で場所を指定できる |
 | Veryl | `.veryl` プロジェクトを開くときだけ |
 
 Windows では、cocotb から Verilator に届くまでに詰まりどころがいくつかあります。どのシミュレータを使ったかは実行のたびに `[rtlscope] verilator: <path>` と出るので、見つからない・別のものが見つかった場合はその行で分かります。
@@ -203,6 +229,8 @@ Windows では、cocotb から Verilator に届くまでに詰まりどころが
 
 - `tests/fixtures/` — 検証用の SystemVerilog 26本と、サンプルの元になっている設計
 - `docs/screenshots/` — この README の画面写真
+- `crates/rtl2sch/README.md`・`crates/rtl2doc/README.md` — 回路図の描き方（列・レーン・旗・配線）と、設計書の章・ルール・設計意図の決まり
+- `vendor/sv-parser-parser/VENDORED.md` — sv-parser の写しを置いた理由と、消す条件
 - 各クレートの `src/` — 何をどう決めたかはコードのドキュメントコメントに書いてあります
 
 ## 開発
@@ -215,7 +243,9 @@ cargo fmt --all
 
 `cargo test` はどのシェルからでも同じように走ります。シミュレータや cocotb が無い環境ではそのテストだけがスキップされ、理由が表示されます。
 
-クレートは `rtlscope-ir`（型定義だけ）を底に、`sv`（パース）→ `elab`（エラボレーション）→ `analyse` / `graph` / `wave` / `tb`（解析・描画・波形・テストベンチ）→ `cli` / `gui` / `mcp`（入口）と積んであり、下の層は上の層を知りません。
+クレートは `rtlscope-ir`（型定義だけ）を底に、`sv`（パース）→ `elab`（エラボレーション）→ `analyse` / `graph` / `wave` / `tb`（解析・描画・波形・テストベンチ）→ `cli` / `gui` / `mcp`（入口）と積んであり、下の層は上の層を知りません。回路図の `rtl2sch` と設計書の `rtl2doc` は RTLScope の IR を使わず、Yosys のネットリストから作ります。`rtlscope-docs` が、仕様書（IR から）と設計書（ネットリストから）を組み合わせて書く所で、3つの入口はここを呼びます。
+
+Decision Hub がこのリポジトリのクレートを path で参照しているので、クレートの公開の API を変えたら Decision Hub（`RustWork/DecisionHub`）でも `cargo check --workspace` を通してください。
 
 ## ライセンス
 
@@ -223,4 +253,4 @@ MIT License と Apache License 2.0 のデュアルライセンスです。どち
 
 バイナリに含まれる Rust クレートとそのライセンスは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に列挙し、各ライセンスの本文を再掲しています。コピーレフトのものは含みません。`rtlscope-gui` には egui 既定のフォント（Ubuntu Light、Noto Emoji、Hack、emoji-icon-font）が埋め込まれていて、それぞれ Ubuntu Font Licence 1.0、SIL Open Font License 1.1、MIT の下にあります。帰属表示は同じファイルの末尾です。
 
-上に挙げた外部ツールは Verilator が LGPL-3.0 / Artistic-2.0、Icarus Verilog が GPL-2.0、cocotb が BSD-3-Clause、Yosys が ISC、Veryl が MIT / Apache-2.0 です。
+上に挙げた外部ツールは Verilator が LGPL-3.0 / Artistic-2.0、Icarus Verilog が GPL-2.0、cocotb が BSD-3-Clause、Yosys が ISC、Graphviz が EPL-1.0、Veryl が MIT / Apache-2.0 です。

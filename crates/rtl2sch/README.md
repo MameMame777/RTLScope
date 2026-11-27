@@ -4,7 +4,8 @@ SystemVerilog の RTL を、Yosys のネットリスト経由で「列 = FF の�
 enum 型のレジスタは FSM として読み、状態遷移図（Graphviz の dot / SVG）も出します。Rust のライブラリと CLI の両方があります。
 Python の試作ツール（`rtl2sch.py`。2026-11-23 に渡された、ネットラベルとレーンの並びを足した新しい版を含む）の移植で、
 ライブラリは画面や MCP に組み込めるよう、図を「図形のリスト（Scene）」として取り出せます。
-Decision Hub は、ブロック図の画面の回路図（`crates/dh-rtl` の `schematic.rs`）と、設計書の生成（[`rtl2doc`](../rtl2doc/README.md)）で、このライブラリを使います。
+RTLScope では、`rtlscope sch`・GUI の Schematic タブ・MCP の `schematic` と、設計書の生成（[`rtl2doc`](../rtl2doc/README.md)。`rtlscope-docs` が組み合わせる）で、このライブラリを使います。
+Decision Hub（`RustWork/DecisionHub`）もこのクレートを path で参照し、ブロック図の画面の回路図（`crates/dh-rtl` の `schematic.rs`）と設計書で使います。正本はこのリポジトリです（2026-11-28 に Decision Hub から戻した）。
 
 ## 回路図の読み方
 
@@ -227,7 +228,7 @@ FF・FSM・メモリが 1 つも無いあいだ、その 1 つのインスタン
 ## 選んだインスタンスだけを描く
 
 設計が大きいと配線が混んで読めなくなるので、インスタンス（ブロック図のブロックに当たるもの）を選んで、その部品だけの回路図を描けます。
-複数選べます。ライブラリと CLI のほか、アプリのブロック図の画面が、ブロックを選ぶたびに呼びます（`crates/dh-rtl` の `schematic.rs`）。
+複数選べます。ライブラリと CLI のほか、RTLScope の GUI の Schematic タブ（ブロック図で選んだブロックに絞る）と、Decision Hub のブロック図の画面（`crates/dh-rtl` の `schematic.rs`）が、ブロックを選ぶたびに呼びます。
 
 ```
 rtl2sch axis_proc.sv --top axis_proc --list-instances            # 選べる名前（階層名とモジュール名）
@@ -451,8 +452,8 @@ Rust 版の座標は、メモリの枠の幅・旗の幅（` [16]` を含める�
 - 旗を付けると、図が横に広がる。myGPU の `u_gpu_draw.u_raster` は、線だけ（`labels = none`）で 10,447 px、旗を付けると約 22,000 px（実装の側の実測）。
   チャネルごとに旗の幅が足されるため。名前を短くする（`--names short`）のは、この広がりを抑えるため。旗の幅の合計を減らす案（旗の置き場を列に分けるなど）は、まだ無い。
 - 旗の幅は文字数からの見積もりで、旗の位置は部品の枠・ほかの線と重ならないように試験（`tests/flag_overlap.rs`）で数えているが、字体が違う環境の見え方は確かめていない。
-- このリポジトリの Decision Hub 本体からは、ブロック図の画面の回路図（`crates/dh-rtl` の `schematic.rs`）と、設計書の生成（`rtl2doc`、画面の「設計書」と `decision-hub rtl design`）が呼ぶ。
-  CLI は本体からも `decision-hub rtl sch …` で使える（中身は同じ `rtl2sch::cli::run_from`。終わりの値は実行ファイルと同じで、0＝書けた、1＝描けなかった、2＝引数の誤り）。
+- 呼ぶ側：このリポジトリでは `rtlscope sch …`（中身は同じ `rtl2sch::cli::run_from`。終わりの値は実行ファイルと同じで、0＝書けた、1＝描けなかった、2＝引数の誤り）と、`rtlscope-docs`（`rtlscope design`・GUI・MCP）。
+  Decision Hub は path で参照し、ブロック図の画面の回路図（`crates/dh-rtl` の `schematic.rs`）・設計書（画面の「設計書」と `decision-hub rtl design`）・`decision-hub rtl sch …` で使う。
 - 日本語を含むパスは、Yosys（Windows の msys 版 0.66 で確かめた）に渡らず、「ファイルが無い」になる。
 - メモリの題の幅は、Windows の Edge の字体で合わせてある。Helvetica・Arial の無い環境では、題が枠からはみ出しうる。
 - 入力ファイルが数百あると、Yosys に渡すコマンドラインが長さの上限（Windows で約 3.2 万文字）を超えうる。
