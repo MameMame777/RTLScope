@@ -74,6 +74,23 @@ fn the_spec_carries_the_timing_charts_and_what_the_recording_showed() {
 }
 
 #[test]
+fn a_missing_dump_only_drops_the_comparison() {
+    let d = std::env::temp_dir().join(format!("rtlscope-docs-nodump-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::copy(rtlscope_fixtures::path("fsm.sv"), d.join("fsm.sv")).unwrap();
+    let r = read(&[d.join("fsm.sv")]);
+    let design = r.design.as_ref().unwrap();
+    let w =
+        spec::write(design, &d, &d.join("docs/spec"), None, Some(&d.join("sim/gone.vcd"))).unwrap();
+    assert_eq!(w.recorded, 0);
+    assert!(w.warnings.iter().any(|m| m.contains("sim/gone.vcd が無い")), "{:?}", w.warnings);
+    let abs = d.to_string_lossy().replace('\\', "/");
+    assert!(w.warnings.iter().all(|m| !m.replace('\\', "/").contains(&abs)), "{:?}", w.warnings);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
 fn both_are_written_and_the_design_links_to_the_spec() {
     let d = std::env::temp_dir().join(format!("rtlscope-docs-both-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -104,6 +121,31 @@ fn both_are_written_and_the_design_links_to_the_spec() {
     let intent =
         std::fs::read_to_string(d.join("docs/design/axis_proc/axis_proc.intent.md")).unwrap();
     assert!(intent.starts_with("# 人が書いた"), "{intent}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn bad_rules_are_reported_before_yosys_is_tried() {
+    let d = std::env::temp_dir().join(format!("rtlscope-docs-rules-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    let (r, _) = axis_proc(&d);
+    std::fs::create_dir_all(d.join("docs/design")).unwrap();
+    std::fs::write(d.join("docs/design/rules.toml"), "[lanes]\norder = 3\n").unwrap();
+    let project = Project { root: &d, read: &r, include_dirs: &[] };
+    // Yosys は無い。それでも、先に読むルールの理由が返る
+    let tools = Tools { yosys: Some("Z:/no/such/yosys.exe".into()), ..Default::default() };
+    let w = rtlscope_docs::write_both(&project, &tools, None, None).unwrap();
+    let p = w.problem.expect("ルールが読めないのに書いた");
+    assert_eq!(p.kind, rtlscope_docs::ProblemKind::Rules, "{p:?}");
+    assert_eq!(p.path.as_deref(), Some("docs/design/rules.toml"));
+    assert!(w.spec.is_some(), "{:?}", w.spec_problem);
+    // 読めないルールはそのまま（雛形で上書きしない）。Yosys は回していないので、その出力も無い
+    assert_eq!(
+        std::fs::read_to_string(d.join("docs/design/rules.toml")).unwrap(),
+        "[lanes]\norder = 3\n"
+    );
+    assert!(w.yosys_log.is_none());
+    assert!(!d.join("docs/design/axis_proc/axis_proc.yosys.log").exists());
     let _ = std::fs::remove_dir_all(&d);
 }
 

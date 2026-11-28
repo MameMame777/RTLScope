@@ -1,6 +1,4 @@
 //! 置き場所の書き方。出力（理由・警告・図の `data-loc`・ツールチップ）に、この PC の絶対パスを残さないための直し。
-//!
-//! Decision Hub の `dh-rtl`（`lib.rs` の `rel`・`scrub_root`・`rel_inside`・`relativize_locs`）からの移植。
 
 use std::path::Path;
 

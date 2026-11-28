@@ -3,7 +3,8 @@
 //! 設計書は、仕様書にあるモジュールのページへリンクを張る。回路図（`rtl2sch`。Yosys を回す）もここで作る。
 //!
 //! CLI（`rtlscope design`・`rtlscope spec`）・GUI（「設計書を書く」と回路図のタブ）・MCP（`design_doc`・`schematic`）が使う。
-//! Decision Hub の `dh-rtl` の同じ部分から、画面の型（キャッシュ・書いたときの印）を外して移した。
+//! Decision Hub の `dh-rtl` も、これで書く（回路図のキャッシュ・書いたときの印・画面向けの言い方は、向こうが持つ）。
+//! 向こうはこのクレートをパスで参照するので、公開の形を変えたら、向こうも通ること。
 //!
 //! 置き場所は、基準のフォルダ（プロジェクトの一番上）からの相対パスで、Decision Hub と同じ：
 //!
@@ -173,35 +174,37 @@ pub fn write_both(
         ),
     };
 
-    // 2. 回路図（無ければ Yosys を回す）
-    let fresh;
+    // 2. ルールと設計意図（読めなければ、Yosys を待たずに止める）
     let mut yosys_log = None;
-    let built = match built {
-        Some(b) => Ok(b),
-        None => match project.schematic(tools, true) {
-            Ok(b) => {
-                fresh = b;
-                Ok(&fresh)
-            }
-            Err(f) => {
-                if let Some(log) = &f.yosys_log {
-                    let at = format!("{}/{top}.yosys.log", places.design_dir);
-                    let put = std::fs::create_dir_all(root.join(&places.design_dir))
-                        .and_then(|_| std::fs::write(root.join(&at), log));
-                    if put.is_ok() {
-                        yosys_log = Some(at);
-                    }
+    let written = design::read_inputs(root, &places).and_then(|inputs| {
+        // 3. 回路図（無ければ Yosys を回す）
+        let fresh;
+        let built = match built {
+            Some(b) => b,
+            None => match project.schematic(tools, true) {
+                Ok(b) => {
+                    fresh = b;
+                    &fresh
                 }
-                Err(f.problem)
-            }
-        },
-    };
-
-    // 3. 設計書
-    let (output, problem) =
-        match built.and_then(|b| design::write(design, b, root, &places, spec.as_ref())) {
-            Ok(o) => (Some(o), None),
-            Err(p) => (None, Some(p)),
+                Err(f) => {
+                    if let Some(log) = &f.yosys_log {
+                        let at = format!("{}/{top}.yosys.log", places.design_dir);
+                        let put = std::fs::create_dir_all(root.join(&places.design_dir))
+                            .and_then(|_| std::fs::write(root.join(&at), log));
+                        if put.is_ok() {
+                            yosys_log = Some(at);
+                        }
+                    }
+                    return Err(f.problem);
+                }
+            },
         };
+        // 4. 設計書
+        design::write_with(design, built.into(), root, &places, spec.as_ref(), inputs)
+    });
+    let (output, problem) = match written {
+        Ok(o) => (Some(o), None),
+        Err(p) => (None, Some(p)),
+    };
     Ok(Written { places, output, problem, yosys_log, spec, spec_problem })
 }

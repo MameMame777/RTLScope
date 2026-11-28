@@ -1,6 +1,4 @@
 //! Yosys に渡すソースを、top から届くものに絞る。
-//!
-//! Decision Hub の `dh-rtl`（`schematic.rs` の `reachable_sources`・`follow_unread_modules`）からの移植。
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -209,5 +207,41 @@ mod tests {
         let names = instantiated_names(&toks);
         assert!(names.contains("fifo") && names.contains("ctrl"), "{names:?}");
         assert!(!names.contains("top"), "{names:?}");
+    }
+
+    fn inst_names(src: &str) -> Vec<String> {
+        let mut v: Vec<String> = instantiated_names(&words_of(src)).into_iter().collect();
+        v.sort();
+        v
+    }
+
+    fn reaches(src: &str, name: &str) -> bool {
+        inst_names(src).iter().any(|n| n == name)
+    }
+
+    #[test]
+    fn only_the_shape_of_an_instance_counts_as_reaching_a_module() {
+        // 型のキーワード（wire・logic）も「識別子の次の識別子」だが、モジュール名と突き合わせるので害は無い
+        assert!(!reaches("module m; wire tb; endmodule", "tb"), "wire tb; は届かない");
+        assert!(!reaches("module m; logic [3:0] tb = 0; assign x = tb; endmodule", "tb"));
+        assert!(reaches("module m; tb u_tb (.a(a)); endmodule", "tb"));
+        assert!(reaches("module m; tb #(.W(8)) u_tb (.a(a)); endmodule", "tb"));
+        assert!(reaches(
+            "module m; tb
+  // 途中のコメント
+  /* ブロック */ u_tb (.a(a)); endmodule",
+            "tb"
+        ));
+        // 宣言の名前・`endmodule : 名前` は数えない
+        assert!(!reaches(
+            "module tb #(parameter W = 8) (input a); endmodule : tb
+module x; endmodule",
+            "tb"
+        ));
+        // 文字列・コメントの中は数えない
+        assert!(!reaches(
+            "module m; // tb u (); \n initial $display(\"tb u ()\"); endmodule",
+            "tb"
+        ));
     }
 }

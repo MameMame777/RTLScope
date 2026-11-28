@@ -1,11 +1,13 @@
 //! 設計書（rtl2doc）を、ルール・設計意図を読んで書く。
 //!
-//! Decision Hub の `dh-rtl`（`design.rs` の `write_design`・`spec_links`）からの移植。書いたときの印（「変わったか」）は
-//! Decision Hub の画面のためのものなので、ここには無い。
+//! 書いたときの印（「変わったか」）は Decision Hub の画面のためのものなので、ここには無い。
+//! 入力を読む（`read_inputs`）と書く（`write_with`）を分けてあるのは、Decision Hub の `dh-rtl` が、その間に
+//! 自分のキャッシュから回路図を借り、書いたあとに印を付けるため。
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use rtl2sch::Schematic;
 use rtlscope_ir::Design;
 use serde::Serialize;
 
@@ -104,15 +106,37 @@ fn read_utf8(
     }
 }
 
-/// 設計書を書く。書けなければ理由
-pub fn write(
-    design: &Design,
-    built: &Built,
-    root: &Path,
-    places: &Places,
-    spec: Option<&SpecWritten>,
-) -> Result<Output, Problem> {
-    // 1. ルール（読めなければ、ここで止める）
+/// 設計書に描く回路図と、それを作ったときに Yosys に渡したもの。回路図を持っている人（`Built`・画面のキャッシュ）から借りる
+#[derive(Debug, Clone, Copy)]
+pub struct Parts<'a> {
+    pub schematic: &'a Schematic,
+    /// Yosys に渡したソース（絶対パス）
+    pub files: &'a [PathBuf],
+    /// 回路図は作れたが、入力を一部外したときなどの注意（設計書の注意の頭に載せる）
+    pub notes: &'a [String],
+}
+
+impl<'a> From<&'a Built> for Parts<'a> {
+    fn from(b: &'a Built) -> Parts<'a> {
+        Parts { schematic: &b.schematic, files: &b.files, notes: &b.notes }
+    }
+}
+
+/// 設計書の、人が書く入力（ルールと設計意図）
+#[derive(Debug, Clone)]
+pub struct Inputs {
+    pub rules: rtl2doc::Rules,
+    /// ルールのファイルが無かった（書くときに雛形を 1 回だけ置く）
+    pub rules_absent: bool,
+    /// 設計意図（無ければ `None`）
+    pub intent: Option<String>,
+}
+
+/// ルールと設計意図を読む。読めなければ理由。
+///
+/// Yosys を回す前に呼べば、壊れたルール・UTF-8 でない設計意図を、Yosys を待たずに言える
+pub fn read_inputs(root: &Path, places: &Places) -> Result<Inputs, Problem> {
+    // ルール（読めなければ、ここで止める）
     let rules_text = read_utf8(root, &places.rules, ProblemKind::Rules, "ルール")?;
     let rules = match &rules_text {
         Some(t) => rtl2doc::Rules::from_toml(t).map_err(|e| {
@@ -126,12 +150,37 @@ pub fn write(
         })?,
         None => rtl2doc::Rules::default(),
     };
-    // 2. 設計意図（UTF-8 でなければ、作らない・上書きしない）
+    // 設計意図（UTF-8 でなければ、作らない・上書きしない）
     let intent = read_utf8(root, &places.intent, ProblemKind::Intent, "設計意図")?;
+    Ok(Inputs { rules, rules_absent: rules_text.is_none(), intent })
+}
 
-    // 3. ルールの雛形（無いときだけ、1 回）
+/// 設計書を書く。書けなければ理由
+pub fn write(
+    design: &Design,
+    built: &Built,
+    root: &Path,
+    places: &Places,
+    spec: Option<&SpecWritten>,
+) -> Result<Output, Problem> {
+    let inputs = read_inputs(root, places)?;
+    write_with(design, built.into(), root, places, spec, inputs)
+}
+
+/// 読んだ入力（`read_inputs`）と、借りた回路図から、設計書を書く。書けなければ理由
+pub fn write_with(
+    design: &Design,
+    parts: Parts<'_>,
+    root: &Path,
+    places: &Places,
+    spec: Option<&SpecWritten>,
+    inputs: Inputs,
+) -> Result<Output, Problem> {
+    let Inputs { rules, rules_absent, intent } = inputs;
+
+    // 1. ルールの雛形（無いときだけ、1 回）
     let mut rules_created = false;
-    if rules_text.is_none() {
+    if rules_absent {
         let rules_path = root.join(&places.rules);
         let put = || -> std::io::Result<()> {
             if let Some(parent) = rules_path.parent() {
@@ -157,13 +206,13 @@ pub fn write(
         }
     }
 
-    // 4. 作って書く。ソースの絶対パスは、rtl2doc が基準からの相対パスにして出す
+    // 2. 作って書く。ソースの絶対パスは、rtl2doc が基準からの相対パスにして出す
     let links = spec_links(design, places, spec);
     let mut doc = rtl2doc::build_document(
-        &built.schematic,
+        parts.schematic,
         &rules,
         &rtl2doc::DocOptions {
-            files: &built.files,
+            files: parts.files,
             intent: intent.as_deref(),
             links: Some(&links),
             base_dir: Some(root),
@@ -178,7 +227,7 @@ pub fn write(
     let report = rtl2doc::write_document(&doc, &root.join(&places.design_dir)).map_err(|e| {
         fail(root, ProblemKind::Write, format!("設計書を書けなかった（{e}）"), None, None)
     })?;
-    let mut notes: Vec<String> = built.notes.clone();
+    let mut notes: Vec<String> = parts.notes.to_vec();
     notes.extend(doc.warnings.iter().cloned());
     let mut seen = std::collections::BTreeSet::new();
     let warnings = notes

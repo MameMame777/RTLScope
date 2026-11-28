@@ -1,6 +1,4 @@
 //! 仕様書（`rtlscope-spec`）を、タイミング図と波形の突き合わせを添えて書く。
-//!
-//! Decision Hub の `dh-rtl`（`spec.rs`）からの移植。
 
 use std::path::Path;
 
@@ -97,7 +95,13 @@ pub fn write(
     let mut warnings = Vec::new();
     if let Some(d) = dump {
         let shown = rel(root, d);
-        match Dump::open(d) {
+        // 無いファイルを渡すと、波形の読み手（wellen）は理由を返さずに panic するので、先に確かめる
+        let wave = if d.is_file() {
+            Dump::open(d).map_err(|e| e.to_string())
+        } else {
+            Err(format!("{shown} が無い"))
+        };
+        match wave {
             Ok(mut wave) => {
                 for machine in rtlscope_analyse::fsm::find(design) {
                     match rtlscope_wave::state_machine::record(&mut wave, &machine, None) {
@@ -120,7 +124,7 @@ pub fn write(
             }
             Err(e) => warnings.push(format!(
                 "波形 {shown} を読めなかったので、波形との突き合わせはしていない（{}）",
-                scrub_root(&e.to_string(), root)
+                scrub_root(&e, root)
             )),
         }
     }

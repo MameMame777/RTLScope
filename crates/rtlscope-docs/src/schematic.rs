@@ -135,27 +135,23 @@ pub struct Failed {
     pub yosys_log: Option<String>,
 }
 
-/// RTLScope が読んだ設計から、回路図を作る（Yosys を回す）。
+/// Yosys に渡すもの。外したものは注意に書いてある
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Prepared {
+    /// Yosys に渡すソース（`root` からの相対パス。Yosys は `root` で回す）
+    pub files: Vec<PathBuf>,
+    /// 同じソースの絶対パス（設計書が、ソースの置き場所を書くのに使う）
+    pub kept: Vec<PathBuf>,
+    /// Yosys の `-I`（`root` からの相対パス。受けられないものは外してある）
+    pub include_dirs: Vec<PathBuf>,
+    /// 外したファイル・フォルダの注意
+    pub notes: Vec<String>,
+}
+
+/// Yosys に渡すソースと `` `include `` の探し先を決める。Yosys は回さない。
 ///
-/// `root` は相対パスの基準（Yosys を回すフォルダ。理由の中の置き場所もここからの相対にする）。
-/// `bare` は、題と凡例を描かない（画面が自分で出すとき）。設計書は `rtl2doc::build_document` が描き直すので、どちらでもよい
-pub fn build(
-    read: &Read,
-    root: &Path,
-    include_dirs: &[PathBuf],
-    tools: &Tools,
-    bare: bool,
-) -> Result<Built, Failed> {
-    let Some(design) = read.design.as_ref() else {
-        return Err(Failed {
-            problem: Problem::new(
-                ProblemKind::Other,
-                "設計を読めていない（top を選ぶか、読めなかった所を直す）",
-            ),
-            yosys_log: None,
-        });
-    };
-    let top = design.top_module().base_name.clone();
+/// ソースは top から届くものだけ（`sources::reachable`）。探し先は Yosys の `-I` が受けられるものだけ
+pub fn prepare(read: &Read, root: &Path, include_dirs: &[PathBuf]) -> Prepared {
     let mut notes = Vec::new();
     let (kept, dropped) = crate::sources::reachable(read, root);
     if !dropped.is_empty() {
@@ -181,9 +177,34 @@ pub fn build(
             ));
         }
     }
+    Prepared { files, kept, include_dirs: includes, notes }
+}
+
+/// RTLScope が読んだ設計から、回路図を作る（Yosys を回す）。
+///
+/// `root` は相対パスの基準（Yosys を回すフォルダ。理由の中の置き場所もここからの相対にする）。
+/// `bare` は、題と凡例を描かない（画面が自分で出すとき）。設計書は `rtl2doc::build_document` が描き直すので、どちらでもよい
+pub fn build(
+    read: &Read,
+    root: &Path,
+    include_dirs: &[PathBuf],
+    tools: &Tools,
+    bare: bool,
+) -> Result<Built, Failed> {
+    let Some(design) = read.design.as_ref() else {
+        return Err(Failed {
+            problem: Problem::new(
+                ProblemKind::Other,
+                "設計を読めていない（top を選ぶか、読めなかった所を直す）",
+            ),
+            yosys_log: None,
+        });
+    };
+    let top = design.top_module().base_name.clone();
+    let Prepared { files, kept, include_dirs, notes } = prepare(read, root, include_dirs);
     let frontend = YosysFrontend {
         yosys: tools.yosys.clone(),
-        include_dirs: includes,
+        include_dirs,
         work_dir: Some(root.to_path_buf()),
         timeout: tools.timeout.or_else(rtl2sch::frontend::yosys::timeout_from_env),
         ..Default::default()
