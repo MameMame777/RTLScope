@@ -3491,7 +3491,7 @@ impl RtlScopeApp {
     }
 
     /// The schematic of the open design, narrowed to what the block diagram is
-    /// pointing at.
+    /// pointing at. A click on a part shows the line it came from.
     fn schematic_tab(&mut self, ui: &mut Ui) {
         let Some(open) = self.open.as_ref() else {
             views::empty_state(
@@ -3504,7 +3504,13 @@ impl RtlScopeApp {
         let picks = schematic_picks(open);
         let job = self.schematic_job(open);
         let read_id = open.read_id;
-        self.schematic.ui(ui, read_id, move || job, picks);
+        let clicked = self.schematic.ui(ui, read_id, move || job, picks, &open.design.files);
+        if let Some(at) = clicked {
+            // No length: the Source tab then marks the word at the column,
+            // which for a declaration is the name being declared.
+            let span = Span::new(at.file, at.line, at.col, 0);
+            self.act(ViewAction::ShowSource(span), Tab::Schematic);
+        }
     }
 
     /// Asks where, then writes the specification and the design document there

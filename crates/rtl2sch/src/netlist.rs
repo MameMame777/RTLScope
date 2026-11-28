@@ -532,6 +532,27 @@ pub fn fmt_const(bits: &[Bit]) -> String {
     if bits.len() > 1 { format!("{}'d{}", bits.len(), value) } else { value }
 }
 
+/// Yosys の `src` 属性（[`Node::src`]）の最初の位置を、(ファイル, 行, 列) にする。
+///
+/// 書き方は `ファイル:行.列-行.列` で、複数の位置は `|` でつながる（最初の 1 つだけを見る）。
+/// ファイルの部分は Yosys に渡したままの文字列で、Windows の絶対パスなら `C:` の `:` を含むので、
+/// 右の `:` で切る。相対パスなら Yosys を回したフォルダからの相対で、直すのは呼ぶ側の仕事。
+/// 古い Yosys の `ファイル:行` のように列が無ければ、列は 1（行の頭）にする。
+/// 読めない書き方（`:` が無い、行が数でない、ファイルが空）なら `None`。
+pub fn src_location(src: &str) -> Option<(&str, u32, u32)> {
+    let first = src.split('|').next()?.trim();
+    let (file, range) = first.rsplit_once(':')?;
+    if file.is_empty() {
+        return None;
+    }
+    let start = range.split('-').next()?;
+    let (line, col) = match start.split_once('.') {
+        Some((line, col)) => (line.parse().ok()?, col.parse().ok()?),
+        None => (start.parse().ok()?, 1),
+    };
+    Some((file, line, col))
+}
+
 /// 下位ビットから並んだ真偽を 10 進の文字列にする。幅の上限を置かないために、桁を自前で持つ。
 pub(crate) fn decimal_of_bits(lsb_first: impl DoubleEndedIterator<Item = bool>) -> String {
     let mut digits: Vec<u8> = vec![0]; // 下位の桁が先
@@ -567,5 +588,36 @@ mod tests {
         // 64 ビットを超えても桁あふれしない
         let wide = vec![One; 70];
         assert_eq!(fmt_const(&wide), format!("70'd{}", "1180591620717411303423"));
+    }
+
+    #[test]
+    fn src_location_plain() {
+        assert_eq!(src_location("rtl/top.sv:12.5-12.20"), Some(("rtl/top.sv", 12, 5)));
+        // 列の無い古い書き方は行の頭
+        assert_eq!(src_location("top.sv:7"), Some(("top.sv", 7, 1)));
+    }
+
+    #[test]
+    fn src_location_takes_the_first_of_several() {
+        assert_eq!(src_location("a.sv:3.1-3.9|b.sv:40.2-41.7|c.sv:1.1-1.2"), Some(("a.sv", 3, 1)));
+    }
+
+    #[test]
+    fn src_location_keeps_a_drive_letter() {
+        assert_eq!(
+            src_location(r"C:\work\rtl\pkg.svh:88.3-88.30"),
+            Some((r"C:\work\rtl\pkg.svh", 88, 3))
+        );
+        assert_eq!(src_location("D:/w/x.sv:2.4-2.5|e.sv:1.1-1.1"), Some(("D:/w/x.sv", 2, 4)));
+    }
+
+    #[test]
+    fn src_location_of_garbage_is_none() {
+        assert_eq!(src_location(""), None);
+        assert_eq!(src_location("no colon here"), None);
+        assert_eq!(src_location("top.sv:abc.1-2.3"), None);
+        assert_eq!(src_location("top.sv:3.x-3.4"), None);
+        assert_eq!(src_location(":3.1-3.4"), None);
+        assert_eq!(src_location("top.sv:"), None);
     }
 }

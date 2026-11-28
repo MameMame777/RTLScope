@@ -21,9 +21,11 @@ use std::time::Duration;
 
 use egui::epaint::{PathShape, PathStroke};
 use egui::text::LayoutJob;
-use egui::{Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Ui, Vec2};
-use rtl2sch::scene::{Anchor, Color, PathCmd, Shape, Style};
+use egui::{Align2, Color32, CursorIcon, FontId, Pos2, Rect, RichText, Sense, Stroke, Ui, Vec2};
+use rtl2sch::netlist::{CellOp, Node, NodeId, NodeKind, src_location};
+use rtl2sch::scene::{Anchor, Color, Decoration, PathCmd, Shape, Style, What};
 use rtl2sch::{Pick, Scene, Selection};
+use rtlscope_ir::{FileId, FileTable};
 use rtlscope_sv::ParseOptions;
 
 use crate::canvas::{LEGIBLE, Placement, View, ZOOM_MAX};
@@ -402,20 +404,165 @@ fn align(anchor: Anchor) -> Align2 {
     }
 }
 
-/// Paints a whole scene into `painter`, on its own white sheet.
+// ---------------------------------------------------------------- names when zoomed out
+
+/// A text worth showing when the drawing is too small to show them all: the
+/// item it is, and how much it is worth, lower first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Orienting {
+    pub(crate) item: usize,
+    pub(crate) rank: u8,
+}
+
+/// How much a text orients a reader who sees the whole design at once, or
+/// `None` for one that only means something close up.
+///
+/// The title, then the lanes, then the column headings, then the names of the
+/// things a design is read by — state machines and memories before registers
+/// and ports, since there are few of them and each is a landmark. Pin names,
+/// bus widths, constants, net names and flags are detail: at a size where
+/// they cannot all be read, any one of them read alone says nothing.
+///
+/// A part's own name is told from its pin names by how rtl2sch writes it: it
+/// is the one bold text of 11 or more that the part carries. Pins are plain,
+/// and the only other bold text on a part is a memory's or state machine's
+/// 10-unit title inside the box.
+fn orienting_rank(what: &What, size: f64, bold: bool, nodes: &[Node]) -> Option<u8> {
+    match what {
+        What::Decoration(Decoration::Title) => Some(0),
+        What::Lane(_) => Some(1),
+        What::Column { .. } => Some(2),
+        What::Node(id) if bold && size >= 11.0 => match nodes.get(*id)?.kind {
+            NodeKind::Fsm | NodeKind::Mem => Some(3),
+            NodeKind::Ff | NodeKind::In | NodeKind::Out => Some(4),
+            NodeKind::Comb => None,
+        },
+        _ => None,
+    }
+}
+
+/// The texts of a scene worth keeping when zoomed out, best first, and in the
+/// order they were drawn within a rank.
+pub(crate) fn orienting(scene: &Scene, nodes: &[Node]) -> Vec<Orienting> {
+    let mut found: Vec<Orienting> = scene
+        .items
+        .iter()
+        .enumerate()
+        .filter_map(|(item, it)| match &it.shape {
+            Shape::Text { size, bold, .. } => {
+                orienting_rank(&it.what, *size, *bold, nodes).map(|rank| Orienting { item, rank })
+            }
+            _ => None,
+        })
+        .collect();
+    found.sort_by_key(|o| o.rank);
+    found
+}
+
+/// Which of a set of labels to draw so that none covers another.
+///
+/// `boxes` are each label's rank and laid-out box on screen. Better ranks go
+/// first, and ties go in the order given, so the choice does not flicker as the
+/// drawing pans; each is kept unless it leaves `clip` or comes within `margin`
+/// of one already kept. Greedy, not optimal — a map does the same, and a
+/// reader can no more tell the difference here than there.
+pub(crate) fn choose_labels(boxes: &[(u8, Rect)], clip: Rect, margin: f32) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..boxes.len()).collect();
+    order.sort_by_key(|&i| boxes[i].0);
+    let mut kept: Vec<usize> = Vec::new();
+    for i in order {
+        let rect = boxes[i].1;
+        if !clip.contains_rect(rect) {
+            continue;
+        }
+        if kept.iter().any(|&k| boxes[k].1.expand(margin).intersects(rect)) {
+            continue;
+        }
+        kept.push(i);
+    }
+    kept
+}
+
+/// `rect` moved the least distance that puts it inside `clip`, where it fits.
+///
+/// A name whose point is on screen but whose box is not — a column heading at
+/// the very top of a fitted drawing, a port name at its edge — is moved in
+/// rather than lost: grown to a readable size it no longer fits where the
+/// small one did, and the reader still wants to know what is there.
+pub(crate) fn nudged_inside(rect: Rect, clip: Rect) -> Rect {
+    let shift = |low: f32, high: f32, min: f32, max: f32| {
+        if low < min {
+            min - low
+        } else if high > max {
+            max - high
+        } else {
+            0.0
+        }
+    };
+    rect.translate(Vec2::new(
+        shift(rect.min.x, rect.max.x, clip.min.x, clip.max.x),
+        shift(rect.min.y, rect.max.y, clip.min.y, clip.max.y),
+    ))
+}
+
+/// The size, on screen, a name kept when zoomed out is drawn at, by rank.
+fn reduced_size(rank: u8) -> f32 {
+    match rank {
+        0 => 13.0,
+        1 => 11.0,
+        _ => 10.0,
+    }
+}
+
+/// How many orienting names are laid out in a frame, at most. Well past what
+/// fits on any screen without overlapping, so the limit is never what decides.
+const MAX_REDUCED: usize = 400;
+
+/// The space kept clear around a reduced name, so two do not read as one.
+const REDUCED_MARGIN: f32 = 3.0;
+
+/// Draws `text` at `at`, and again a fraction to the right when it is bold.
+///
+/// No bold face is loaded, so bold is the same text drawn twice — the old
+/// typewriter way.
+fn put_text(painter: &egui::Painter, top_left: Pos2, galley: Arc<egui::Galley>, bold: bool) {
+    let px = galley.size().y;
+    if bold {
+        painter.galley(
+            top_left + Vec2::new((px * 0.05).max(0.5), 0.0),
+            galley.clone(),
+            Color32::BLACK,
+        );
+    }
+    painter.galley(top_left, galley, Color32::BLACK);
+}
+
+/// Paints a whole scene into `painter`, on its own white sheet. Says whether
+/// any text was too small to draw, so the strip can say how to see it.
 ///
 /// The sheet is the scene's and not the theme's: rtl2sch chose its lane
 /// tints and ink against white, and a schematic re-coloured for a dark ground
 /// would be a different drawing from the one the design document prints.
-pub(crate) fn paint(painter: &egui::Painter, scene: &Scene, view: &View) {
+///
+/// Text too small to read is left out, except the few names that say where
+/// things are; those are drawn at a size that can be read wherever there is
+/// room for them — see [`orienting_rank`] and [`choose_labels`].
+pub(crate) fn paint(
+    painter: &egui::Painter,
+    scene: &Scene,
+    view: &View,
+    orienting: &[Orienting],
+) -> bool {
     let sheet = view.rect(0.0, 0.0, scene.width, scene.height);
     painter.rect_filled(sheet, 0.0, colour(scene.background, 1.0));
     let clip = painter.clip_rect();
+    let mut reduced = false;
     for item in &scene.items {
         match &item.shape {
             Shape::Text { x, y, text, anchor, size, bold, color } => {
                 let px = *size as f32 * view.scale;
                 if px < LEGIBLE {
+                    reduced = true;
                     continue;
                 }
                 let at = view.at(*x, *y) + Vec2::new(0.0, px * DESCENT);
@@ -461,6 +608,356 @@ pub(crate) fn paint(painter: &egui::Painter, scene: &Scene, view: &View) {
             }
         }
     }
+    if reduced {
+        paint_reduced(painter, scene, view, orienting);
+    }
+    reduced
+}
+
+/// The orienting names whose own size is too small to read, drawn at one that
+/// is not, where they fit.
+///
+/// Last, over everything, on a wash of the sheet colour: at this zoom a name
+/// sits across wires and parts drawn a fraction of its size, and without the
+/// wash it reads as more of them.
+fn paint_reduced(painter: &egui::Painter, scene: &Scene, view: &View, orienting: &[Orienting]) {
+    let clip = painter.clip_rect();
+    let mut laid: Vec<(u8, Rect, Arc<egui::Galley>, bool)> = Vec::new();
+    for o in orienting {
+        if laid.len() >= MAX_REDUCED {
+            break;
+        }
+        let Some(Shape::Text { x, y, text, anchor, size, bold, color }) =
+            scene.items.get(o.item).map(|item| &item.shape)
+        else {
+            continue;
+        };
+        if *size as f32 * view.scale >= LEGIBLE {
+            continue;
+        }
+        let px = reduced_size(o.rank);
+        let at = view.at(*x, *y) + Vec2::new(0.0, px * DESCENT);
+        if !clip.contains(at) {
+            continue;
+        }
+        let galley =
+            painter.layout_no_wrap(text.clone(), FontId::proportional(px), colour(*color, 1.0));
+        let rect = nudged_inside(align(*anchor).anchor_size(at, galley.size()), clip);
+        laid.push((o.rank, rect, galley, *bold));
+    }
+    let boxes: Vec<(u8, Rect)> = laid.iter().map(|(rank, rect, _, _)| (*rank, *rect)).collect();
+    let wash = colour(scene.background, 0.8);
+    for i in choose_labels(&boxes, clip, REDUCED_MARGIN) {
+        let (_, rect, galley, bold) = &laid[i];
+        painter.rect_filled(rect.expand(1.5), 2.0, wash);
+        put_text(painter, rect.min, galley.clone(), *bold);
+    }
+}
+
+// ---------------------------------------------------------------- pointing at a part
+
+/// Where a click on the schematic asks the Source tab to go: a line in one of
+/// the design's own files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SourceAt {
+    pub(crate) file: FileId,
+    pub(crate) line: u32,
+    pub(crate) col: u32,
+}
+
+/// What a pointer has to be near to land on a piece of the drawing, in sheet
+/// units.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Reach {
+    /// A filled or closed shape — a part's body, a flag, a branch dot: anywhere
+    /// inside its box.
+    Inside(Rect),
+    /// An open line — a wire, a clock mark: anywhere close to one of its
+    /// segments.
+    Near(Vec<[Pos2; 2]>),
+}
+
+/// What kind of thing the pointer is on, for the words of its tooltip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pointed {
+    Part,
+    Wire,
+    Flag,
+}
+
+/// One piece of the drawing a pointer can land on, and the node it stands for:
+/// a part itself, a wire's driver, or the driver of a flag's first net.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Target {
+    pub(crate) reach: Reach,
+    /// Everything the reach covers, to pass over most targets with one test.
+    pub(crate) bounds: Rect,
+    pub(crate) node: NodeId,
+    pub(crate) pointed: Pointed,
+}
+
+/// Every piece of a scene a pointer can land on, in drawing order.
+///
+/// Worked out once per drawing, in sheet units, rather than per frame on
+/// screen: a frame then converts one point, the pointer, instead of every
+/// shape. Text is left out, since how far it reaches is not known without the
+/// fonts — and every text sits on or beside the shape it names, which is.
+pub(crate) fn targets(scene: &Scene) -> Vec<Target> {
+    let unit = View { origin: Pos2::ZERO, scale: 1.0 };
+    let at = |x: f64, y: f64| Pos2::new(x as f32, y as f32);
+    scene
+        .items
+        .iter()
+        .filter_map(|item| {
+            let (node, pointed) = match &item.what {
+                What::Node(id) => (*id, Pointed::Part),
+                What::Net { src, .. } => (*src, Pointed::Wire),
+                What::Flag { nets, .. } => (nets.first()?.0, Pointed::Flag),
+                What::Lane(_) | What::Column { .. } | What::Decoration(_) => return None,
+            };
+            let reach = match &item.shape {
+                Shape::Rect { x, y, w, h, .. } => Reach::Inside(unit.rect(*x, *y, *w, *h)),
+                Shape::Circle { cx, cy, r, .. } => Reach::Inside(Rect::from_center_size(
+                    at(*cx, *cy),
+                    Vec2::splat(*r as f32 * 2.0),
+                )),
+                Shape::Line { x1, y1, x2, y2, .. } => {
+                    Reach::Near(vec![[at(*x1, *y1), at(*x2, *y2)]])
+                }
+                Shape::Path { cmds, style } => {
+                    let subs = subpaths(cmds, &unit);
+                    if subs.is_empty() {
+                        return None;
+                    }
+                    if style.fill.is_some() || subs.iter().all(|sub| sub.closed) {
+                        let points: Vec<Pos2> =
+                            subs.iter().flat_map(|sub| sub.points.iter().copied()).collect();
+                        Reach::Inside(Rect::from_points(&points))
+                    } else {
+                        let mut segments = Vec::new();
+                        for sub in &subs {
+                            segments.extend(sub.points.windows(2).map(|pair| [pair[0], pair[1]]));
+                            if sub.closed
+                                && let (Some(first), Some(last)) =
+                                    (sub.points.first(), sub.points.last())
+                            {
+                                segments.push([*last, *first]);
+                            }
+                        }
+                        Reach::Near(segments)
+                    }
+                }
+                Shape::Text { .. } | Shape::RichText { .. } => return None,
+            };
+            let bounds = match &reach {
+                Reach::Inside(rect) => *rect,
+                Reach::Near(segments) => {
+                    let points: Vec<Pos2> = segments.iter().flatten().copied().collect();
+                    Rect::from_points(&points)
+                }
+            };
+            Some(Target { reach, bounds, node, pointed })
+        })
+        .collect()
+}
+
+/// How far `p` is from the segment `ab`.
+fn distance_to_segment(p: Pos2, [a, b]: [Pos2; 2]) -> f32 {
+    let along = b - a;
+    let length = along.length_sq();
+    if length == 0.0 {
+        return p.distance(a);
+    }
+    let t = ((p - a).dot(along) / length).clamp(0.0, 1.0);
+    p.distance(a + along * t)
+}
+
+/// Which target a point lands on, given how far off it may be.
+///
+/// The last drawn is on top, so the search runs backwards. A part wins over a
+/// wire whenever both are in reach, wherever in the order they came: wires end
+/// on the edges of parts, so a point by an edge is on both, and the reader
+/// pointing there means the part.
+pub(crate) fn hit(targets: &[Target], at: Pos2, tolerance: f32) -> Option<usize> {
+    let mut wire = None;
+    for (i, target) in targets.iter().enumerate().rev() {
+        if !target.bounds.expand(tolerance).contains(at) {
+            continue;
+        }
+        match &target.reach {
+            Reach::Inside(_) => return Some(i),
+            Reach::Near(segments) => {
+                if wire.is_none()
+                    && segments.iter().any(|&s| distance_to_segment(at, s) <= tolerance)
+                {
+                    wire = Some(i);
+                }
+            }
+        }
+    }
+    wire
+}
+
+/// How far off a part or wire, in screen pixels, a pointer may be and still be
+/// on it. A hairline wire is a pixel wide, and no hand is that steady.
+const POINT_SLACK: f32 = 4.0;
+
+/// A path as a string that compares equal however Windows happened to spell
+/// it: forward slashes, no `\\?\` prefix, `.` and `..` worked out, and the
+/// drive letter — or on Windows, the whole path, which is what the file system
+/// does — in lower case.
+fn path_key(path: &str) -> String {
+    let mut s = path.replace('\\', "/");
+    if let Some(rest) = s.strip_prefix("//?/UNC/") {
+        s = format!("//{rest}");
+    } else if let Some(rest) = s.strip_prefix("//?/") {
+        s = rest.to_string();
+    }
+    let rooted = s.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for part in s.split('/') {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|last| *last != ".." && !last.ends_with(':')) => {
+                parts.pop();
+            }
+            _ => parts.push(part),
+        }
+    }
+    let mut key = parts.join("/");
+    if rooted {
+        key.insert(0, '/');
+    }
+    if cfg!(windows) {
+        key.make_ascii_lowercase();
+    } else if key.as_bytes().get(1) == Some(&b':') {
+        key[..1].make_ascii_lowercase();
+    }
+    key
+}
+
+/// Whether a path names its file from the top of a drive or file system,
+/// whichever system wrote it.
+fn looks_absolute(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    path.starts_with(['/', '\\'])
+        || (bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':')
+}
+
+/// The design's id for the file a Yosys location names, if it is one of the
+/// design's files.
+///
+/// Yosys was handed the files relative to `root`, so a relative name is under
+/// it; a header reached through an include path may come back absolute. The
+/// design's table holds the canonical spelling, which need not be the one the
+/// sources were opened by, so both sides are compared as [`path_key`]s.
+pub(crate) fn file_in<'a>(
+    files: impl IntoIterator<Item = (FileId, &'a Path)>,
+    root: &Path,
+    file: &str,
+) -> Option<FileId> {
+    let full = if looks_absolute(file) {
+        file.to_string()
+    } else {
+        format!("{}/{file}", root.to_string_lossy())
+    };
+    let wanted = path_key(&full);
+    files
+        .into_iter()
+        .find(|(_, path)| path_key(&path.to_string_lossy()) == wanted)
+        .map(|(id, _)| id)
+}
+
+/// What the tooltip says about a target, and where a click on it goes.
+struct Pointing {
+    words: String,
+    at: Option<SourceAt>,
+}
+
+/// What to call a part in a tooltip.
+///
+/// A register, a port or a memory is called by its name. A combinational
+/// cell's own name is Yosys's — `$flatten\u_fifo.$logic_and$axis_proc.sv:87$70`
+/// — which says less than the net it drives, or failing that, what kind of
+/// cell it is and in which instance.
+fn part_title(node: &Node) -> String {
+    if node.kind != NodeKind::Comb {
+        return node.name.clone();
+    }
+    if let Some(net) = node.net.as_deref().filter(|net| !net.is_empty()) {
+        return net.to_string();
+    }
+    let what = match &node.op {
+        Some(CellOp::Other(kind)) => kind.trim_start_matches('$').to_string(),
+        // `LogicAnd` as Yosys spells the cell: `logic_and`.
+        Some(op) => format!("{op:?}").chars().enumerate().fold(String::new(), |mut s, (i, c)| {
+            if c.is_ascii_uppercase() && i > 0 {
+                s.push('_');
+            }
+            s.push(c.to_ascii_lowercase());
+            s
+        }),
+        None => "logic".to_string(),
+    };
+    match node.written_in.as_deref().filter(|w| !w.is_empty()) {
+        Some(instance) => format!("{what} in {instance}"),
+        None => what,
+    }
+}
+
+fn pointing(target: &Target, nodes: &[Node], files: &FileTable, root: &Path) -> Pointing {
+    let Some(node) = nodes.get(target.node) else {
+        return Pointing { words: "a part the netlist does not have".into(), at: None };
+    };
+    let part = part_title(node);
+    let name = match target.pointed {
+        Pointed::Part => part,
+        Pointed::Wire => format!("wire from {part}"),
+        Pointed::Flag => format!("net label — from {part}"),
+    };
+    let Some((file, line, col)) = node.src.as_deref().and_then(src_location) else {
+        return Pointing { words: format!("{name}\nno source line recorded"), at: None };
+    };
+    let shown = Path::new(file)
+        .file_name()
+        .map_or_else(|| file.to_string(), |n| n.to_string_lossy().into_owned());
+    match file_in(files.iter(), root, file) {
+        Some(file) => Pointing {
+            words: format!("{name}\n{shown}:{line} — click to show it in Source"),
+            at: Some(SourceAt { file, line, col }),
+        },
+        None => Pointing {
+            words: format!("{name}\n{file}:{line} (not one of the design's files)"),
+            at: None,
+        },
+    }
+}
+
+/// The ring around what the pointer is on. A fixed blue rather than the
+/// theme's, because the sheet is white in every theme.
+const POINTED: Color32 = Color32::from_rgb(0x1f, 0x6f, 0xd1);
+
+fn paint_pointed(painter: &egui::Painter, target: &Target, view: &View) {
+    let stroke = Stroke::new(1.5, POINTED);
+    match &target.reach {
+        Reach::Inside(rect) => {
+            let on_screen = view.rect(
+                rect.min.x as f64,
+                rect.min.y as f64,
+                rect.width() as f64,
+                rect.height() as f64,
+            );
+            painter.rect_stroke(on_screen.expand(2.0), 2.0, stroke, egui::StrokeKind::Outside);
+        }
+        Reach::Near(segments) => {
+            for [a, b] in segments {
+                painter.line_segment(
+                    [view.at(a.x as f64, a.y as f64), view.at(b.x as f64, b.y as f64)],
+                    Stroke::new(2.0, POINTED),
+                );
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- the pane
@@ -479,6 +976,10 @@ enum State {
 struct Drawn {
     picks: Vec<String>,
     scene: Result<Scene, String>,
+    /// What in it a pointer can land on. See [`targets`].
+    targets: Vec<Target>,
+    /// Which of its texts still show when zoomed out. See [`orienting`].
+    orienting: Vec<Orienting>,
 }
 
 /// The Schematic tab's state.
@@ -491,6 +992,9 @@ pub(crate) struct SchematicPane {
     drawn: Option<Drawn>,
     /// Whether the drawing narrows to what the block diagram has selected.
     pub(crate) follow: bool,
+    /// Whether the last frame left text out for being too small. The strip is
+    /// drawn before the picture, so it goes by the frame before.
+    reduced: bool,
 }
 
 impl Default for SchematicPane {
@@ -501,6 +1005,7 @@ impl Default for SchematicPane {
             placement: Placement::default(),
             drawn: None,
             follow: true,
+            reduced: false,
         }
     }
 }
@@ -530,23 +1035,31 @@ impl SchematicPane {
     }
 
     /// Draws the tab. `picks` are the RTLScope instance paths the block
-    /// diagram is pointing at; empty means the whole design.
+    /// diagram is pointing at; empty means the whole design. `files` is the
+    /// design's file table, which a part's source line has to be found in.
+    ///
+    /// Says where in the source a click on the drawing asked to go.
     pub(crate) fn ui(
         &mut self,
         ui: &mut Ui,
         read_id: u64,
         job: impl FnOnce() -> Job,
         picks: Vec<String>,
-    ) {
+        files: &FileTable,
+    ) -> Option<SourceAt> {
         if self.read_id != Some(read_id) && !matches!(self.state, State::Building(_)) {
             self.start(ui.ctx(), read_id, job());
-            return self.ui_waiting(ui);
+            self.ui_waiting(ui);
+            return None;
         }
         if let State::Building(receiver) = &self.state {
             match receiver.try_recv() {
                 Ok(Ok(ready)) => self.state = State::Ready(Arc::new(ready)),
                 Ok(Err(problem)) => self.state = State::Failed(problem),
-                Err(TryRecvError::Empty) => return self.ui_waiting(ui),
+                Err(TryRecvError::Empty) => {
+                    self.ui_waiting(ui);
+                    return None;
+                }
                 Err(TryRecvError::Disconnected) => {
                     self.state = State::Failed(Problem::plain(
                         "building the schematic stopped without an answer",
@@ -556,10 +1069,11 @@ impl SchematicPane {
             // A read that landed while Yosys ran is built again next frame.
         }
         let mut rebuild = false;
+        let mut clicked = None;
         match &self.state {
             State::Ready(ready) => {
                 let ready = ready.clone();
-                rebuild = self.ui_ready(ui, &ready, picks);
+                (rebuild, clicked) = self.ui_ready(ui, &ready, picks, files);
             }
             State::Failed(problem) => {
                 let problem = problem.clone();
@@ -573,6 +1087,7 @@ impl SchematicPane {
             self.state = State::Idle;
             ui.ctx().request_repaint();
         }
+        clicked
     }
 
     fn ui_waiting(&self, ui: &mut Ui) {
@@ -583,8 +1098,15 @@ impl SchematicPane {
         ui.ctx().request_repaint_after(Duration::from_millis(200));
     }
 
-    /// The drawing, with a strip above it. Says whether a rebuild was asked for.
-    fn ui_ready(&mut self, ui: &mut Ui, ready: &Ready, picks: Vec<String>) -> bool {
+    /// The drawing, with a strip above it. Says whether a rebuild was asked
+    /// for, and where in the source a click asked to go.
+    fn ui_ready(
+        &mut self,
+        ui: &mut Ui,
+        ready: &Ready,
+        picks: Vec<String>,
+        files: &FileTable,
+    ) -> (bool, Option<SourceAt>) {
         let schematic = &ready.built.schematic;
         let picks = if self.follow { picks } else { Vec::new() };
         if self.drawn.as_ref().is_none_or(|drawn| drawn.picks != picks) {
@@ -612,7 +1134,11 @@ impl SchematicPane {
                     ))
                 }
             };
-            self.drawn = Some(Drawn { picks: picks.clone(), scene });
+            let (targets, orienting) = match &scene {
+                Ok(scene) => (targets(scene), orienting(scene, &schematic.netlist.nodes)),
+                Err(_) => (Vec::new(), Vec::new()),
+            };
+            self.drawn = Some(Drawn { picks: picks.clone(), scene, targets, orienting });
             self.placement.refit();
         }
 
@@ -635,6 +1161,9 @@ impl SchematicPane {
                 some => some.join(", "),
             };
             ui.label(RichText::new(shown).weak());
+            if self.reduced {
+                ui.label(RichText::new("· zoom in for pin and net names").weak().small());
+            }
         });
         let warnings: Vec<String> =
             ready.built.notes.iter().cloned().chain(ready.built.schematic.warnings()).collect();
@@ -646,7 +1175,8 @@ impl SchematicPane {
             });
         }
 
-        let Some(drawn) = self.drawn.as_ref() else { return rebuild };
+        let Some(drawn) = self.drawn.as_ref() else { return (rebuild, None) };
+        let mut clicked = None;
         match &drawn.scene {
             Err(why) => {
                 crate::views::empty_state(ui, "nothing to draw", why);
@@ -669,10 +1199,37 @@ impl SchematicPane {
                 self.placement.remember(&view, viewport);
                 let painter = ui.painter_at(viewport);
                 painter.rect_filled(viewport, 0.0, ui.visuals().extreme_bg_color);
-                paint(&painter, scene, &view);
+                let reduced = paint(&painter, scene, &view, &drawn.orienting);
+                if reduced != self.reduced {
+                    self.reduced = reduced;
+                    ui.ctx().request_repaint();
+                }
+
+                // What the pointer is on, unless it is busy moving the drawing.
+                let on = background
+                    .hover_pos()
+                    .filter(|_| !background.dragged())
+                    .and_then(|at| {
+                        let at = ((at - view.origin) / view.scale).to_pos2();
+                        hit(&drawn.targets, at, POINT_SLACK / view.scale)
+                    })
+                    .map(|i| &drawn.targets[i]);
+                if let Some(target) = on {
+                    paint_pointed(&painter, target, &view);
+                    let said = pointing(target, &schematic.netlist.nodes, files, &ready.root);
+                    if said.at.is_some() {
+                        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                    }
+                    // Not on the second click of a double-click, which fits
+                    // the drawing; the first one has already gone to the line.
+                    if background.clicked() && !background.double_clicked() {
+                        clicked = said.at;
+                    }
+                    background.on_hover_text_at_pointer(said.words);
+                }
             }
         }
-        rebuild
+        (rebuild, clicked)
     }
 }
 
@@ -952,6 +1509,321 @@ mod tests {
         assert!(dir.join("docs/spec/index.md").is_file());
         assert!(said(&written, &dir).contains("design document"), "{}", said(&written, &dir));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The schematic the tab draws for axis_proc, and the design's file table
+    /// it has to find source lines in. Needs Yosys.
+    #[test]
+    fn every_named_part_of_a_real_drawing_has_one_orienting_name_and_a_line() {
+        if rtl2sch::frontend::yosys::locate(None).is_none() {
+            eprintln!("skipping: yosys not found (set RTL2SCH_YOSYS or put yosys on PATH)");
+            return;
+        }
+        let (dir, job) = axis_proc("orienting");
+        let ready = build(&job).unwrap_or_else(|p| panic!("{}: {:?}", p.message, p.detail));
+        let (read, _) = read(&job).unwrap_or_else(|p| panic!("{}", p.message));
+        let files = &read.design.as_ref().expect("read").files;
+        let schematic = &ready.built.schematic;
+        let nodes = &schematic.netlist.nodes;
+        let scene = schematic.scene();
+
+        let found = orienting(&scene, nodes);
+        assert!(found.windows(2).all(|w| w[0].rank <= w[1].rank), "best first");
+        assert!(found.iter().any(|o| o.rank == 1), "the lanes are named");
+        // One name per register, port, memory and state machine drawn: the
+        // rule picks the name and none of the pins.
+        let drawn: std::collections::BTreeSet<NodeId> = scene
+            .items
+            .iter()
+            .filter_map(|item| match item.what {
+                What::Node(id) if nodes[id].kind != NodeKind::Comb => Some(id),
+                _ => None,
+            })
+            .collect();
+        for id in &drawn {
+            let names: Vec<&Orienting> =
+                found.iter().filter(|o| scene.items[o.item].what == What::Node(*id)).collect();
+            assert_eq!(names.len(), 1, "{}: {names:?}", nodes[*id].name);
+            let Shape::Text { text, .. } = &scene.items[names[0].item].shape else {
+                panic!("not a text")
+            };
+            assert!(text.contains(nodes[*id].name.rsplit('.').next().unwrap()), "{text}");
+        }
+
+        // Every part can be pointed at, and a register's line is in the design.
+        let targets = targets(&scene);
+        for id in &drawn {
+            assert!(
+                targets.iter().any(|t| t.node == *id && matches!(t.reach, Reach::Inside(_))),
+                "{} cannot be pointed at",
+                nodes[*id].name
+            );
+        }
+        let register =
+            drawn.iter().find(|id| nodes[**id].kind == NodeKind::Ff).expect("a register");
+        let target = targets.iter().find(|t| t.node == *register).unwrap();
+        let said = pointing(target, nodes, files, &ready.root);
+        let at = said.at.unwrap_or_else(|| panic!("no line: {}", said.words));
+        assert!(files.path(at.file).unwrap().ends_with("axis_proc.sv"));
+        assert!(at.line > 1 && at.col >= 1, "{at:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn part(x: f32, y: f32, w: f32, h: f32, node: NodeId) -> Target {
+        let rect = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, h));
+        Target { reach: Reach::Inside(rect), bounds: rect, node, pointed: Pointed::Part }
+    }
+
+    fn wire(points: &[(f32, f32)], node: NodeId) -> Target {
+        let points: Vec<Pos2> = points.iter().map(|&(x, y)| Pos2::new(x, y)).collect();
+        Target {
+            reach: Reach::Near(points.windows(2).map(|p| [p[0], p[1]]).collect()),
+            bounds: Rect::from_points(&points),
+            node,
+            pointed: Pointed::Wire,
+        }
+    }
+
+    /// A part from (10,10) to (30,20), and a wire into its right edge,
+    /// listed before it as rtl2sch draws them.
+    fn part_and_wire() -> Vec<Target> {
+        vec![wire(&[(60.0, 15.0), (30.0, 15.0)], 7), part(10.0, 10.0, 20.0, 10.0, 3)]
+    }
+
+    #[test]
+    fn a_point_on_a_part_or_a_wire_lands_on_it() {
+        let targets = part_and_wire();
+        assert_eq!(hit(&targets, Pos2::new(20.0, 15.0), 2.0), Some(1));
+        assert_eq!(hit(&targets, Pos2::new(45.0, 15.0), 2.0), Some(0));
+        assert_eq!(targets[0].node, 7);
+    }
+
+    #[test]
+    fn the_tolerance_is_inclusive_and_no_wider() {
+        let targets = part_and_wire();
+        assert_eq!(hit(&targets, Pos2::new(45.0, 17.0), 2.0), Some(0), "2 off a wire");
+        assert_eq!(hit(&targets, Pos2::new(45.0, 17.5), 2.0), None, "2.5 off a wire");
+        assert_eq!(hit(&targets, Pos2::new(8.0, 15.0), 2.0), Some(1), "2 off a part");
+        assert_eq!(hit(&targets, Pos2::new(7.5, 15.0), 2.0), None, "2.5 off a part");
+        // Past the end of a wire is measured to its end, not along its line.
+        assert_eq!(hit(&targets, Pos2::new(63.0, 15.0), 2.0), None);
+    }
+
+    #[test]
+    fn a_part_beats_a_wire_whichever_is_drawn_on_top() {
+        let mut targets = part_and_wire();
+        // By the part's edge, on the wire's end: both reach.
+        let edge = Pos2::new(31.0, 15.0);
+        assert_eq!(hit(&targets, edge, 2.0), Some(1));
+        targets.reverse();
+        assert_eq!(hit(&targets, edge, 2.0), Some(0), "still the part");
+    }
+
+    #[test]
+    fn of_two_parts_the_one_drawn_last_wins() {
+        let targets = vec![part(0.0, 0.0, 20.0, 20.0, 1), part(10.0, 10.0, 20.0, 20.0, 2)];
+        assert_eq!(hit(&targets, Pos2::new(15.0, 15.0), 0.0), Some(1));
+        assert_eq!(hit(&targets, Pos2::new(5.0, 5.0), 0.0), Some(0));
+    }
+
+    #[test]
+    fn empty_sheet_is_nothing() {
+        assert_eq!(hit(&part_and_wire(), Pos2::new(45.0, 40.0), 2.0), None);
+        assert_eq!(hit(&[], Pos2::ZERO, 2.0), None);
+    }
+
+    #[test]
+    fn a_scene_gives_targets_for_parts_wires_and_flags_but_not_text_or_lanes() {
+        let item = |what: What, shape: Shape| rtl2sch::scene::Item { what, shape };
+        let filled = style(Some(0xffffff), Some(0x111111));
+        let line = style(None, Some(0x1a1a1a));
+        let scene = Scene {
+            width: 100.0,
+            height: 100.0,
+            background: Color::WHITE,
+            items: vec![
+                item(
+                    What::Lane("u_a".into()),
+                    Shape::Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0, rx: 0.0, style: filled },
+                ),
+                item(
+                    What::Net { src: 4, pin: "Q".into() },
+                    Shape::Path {
+                        cmds: vec![
+                            PathCmd::MoveTo(30.0, 15.0),
+                            PathCmd::LineTo(50.0, 15.0),
+                            PathCmd::LineTo(50.0, 40.0),
+                        ],
+                        style: line,
+                    },
+                ),
+                item(
+                    What::Flag {
+                        nets: vec![(9, "Y".into()), (2, "Q".into())],
+                        boundary: None,
+                        title: None,
+                    },
+                    Shape::Path {
+                        cmds: vec![
+                            PathCmd::MoveTo(60.0, 33.0),
+                            PathCmd::LineTo(80.0, 33.0),
+                            PathCmd::LineTo(86.0, 40.0),
+                            PathCmd::LineTo(80.0, 47.0),
+                            PathCmd::LineTo(60.0, 47.0),
+                            PathCmd::Close,
+                        ],
+                        style: filled,
+                    },
+                ),
+                item(
+                    What::Node(4),
+                    Shape::Rect { x: 10.0, y: 10.0, w: 20.0, h: 10.0, rx: 0.0, style: filled },
+                ),
+                item(
+                    What::Node(4),
+                    Shape::Text {
+                        x: 20.0,
+                        y: 6.0,
+                        text: "r".into(),
+                        anchor: Anchor::Middle,
+                        size: 11.0,
+                        bold: true,
+                        color: Color::BLACK,
+                    },
+                ),
+            ],
+        };
+        let found = targets(&scene);
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert_eq!((found[0].node, found[0].pointed), (4, Pointed::Wire));
+        let Reach::Near(segments) = &found[0].reach else { panic!("{:?}", found[0].reach) };
+        assert_eq!(segments.len(), 2);
+        assert_eq!((found[1].node, found[1].pointed), (9, Pointed::Flag), "the first net's driver");
+        assert_eq!(
+            found[1].reach,
+            Reach::Inside(Rect::from_min_max(Pos2::new(60.0, 33.0), Pos2::new(86.0, 47.0)))
+        );
+        assert_eq!((found[2].node, found[2].pointed), (4, Pointed::Part));
+        // In sheet units, so a hit test needs only the pointer converted.
+        assert_eq!(hit(&found, Pos2::new(20.0, 15.0), 1.0), Some(2));
+        assert_eq!(hit(&found, Pos2::new(50.0, 30.0), 1.0), Some(0));
+    }
+
+    fn table() -> Vec<(FileId, PathBuf)> {
+        vec![
+            (FileId(0), PathBuf::from(r"C:\work\rtl\top.sv")),
+            (FileId(1), PathBuf::from(r"\\?\C:\work\inc\defs.svh")),
+            (FileId(2), PathBuf::from("D:/other/top.sv")),
+        ]
+    }
+
+    fn find(root: &str, file: &str) -> Option<FileId> {
+        let table = table();
+        file_in(table.iter().map(|(id, p)| (*id, p.as_path())), Path::new(root), file)
+    }
+
+    #[test]
+    fn a_yosys_file_is_found_however_its_path_is_spelled() {
+        assert_eq!(find(r"C:\work\rtl", "top.sv"), Some(FileId(0)), "relative to the root");
+        assert_eq!(find("c:/work/rtl", "top.sv"), Some(FileId(0)), "drive letter and slashes");
+        assert_eq!(find(r"\\?\C:\work\rtl", "./top.sv"), Some(FileId(0)), "a verbatim root");
+        assert_eq!(find(r"C:\work\rtl", "../inc/defs.svh"), Some(FileId(1)), "up and over");
+        assert_eq!(find(r"C:\x", "c:/work/inc/defs.svh"), Some(FileId(1)), "absolute");
+        assert_eq!(find(r"C:\x", r"D:\other\top.sv"), Some(FileId(2)));
+    }
+
+    #[test]
+    fn a_file_the_design_does_not_have_is_not_found() {
+        assert_eq!(find(r"C:\work\rtl", "other.sv"), None);
+        assert_eq!(find(r"C:\work", "top.sv"), None, "the same name elsewhere is another file");
+        assert_eq!(find(r"C:\work\rtl", "/usr/share/yosys/include/x.svh"), None);
+    }
+
+    #[test]
+    fn path_keys_agree_across_slashes_prefixes_and_drive_case() {
+        assert_eq!(path_key(r"\\?\C:\a\b.sv"), path_key("c:/a/b.sv"));
+        assert_eq!(path_key(r"C:\a\.\x\..\b.sv"), path_key("C:/a/b.sv"));
+        assert_eq!(path_key(r"\\?\UNC\srv\share\a.sv"), path_key(r"\\srv\share\a.sv"));
+        assert_ne!(path_key("C:/a/b.sv"), path_key("C:/a/c.sv"));
+    }
+
+    fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
+        Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, h))
+    }
+
+    const CLIP: Rect = Rect { min: Pos2::new(0.0, 0.0), max: Pos2::new(200.0, 100.0) };
+
+    #[test]
+    fn a_better_ranked_label_wins_a_collision() {
+        let boxes = [(4, rect(10.0, 10.0, 50.0, 10.0)), (1, rect(30.0, 12.0, 50.0, 10.0))];
+        assert_eq!(choose_labels(&boxes, CLIP, 3.0), vec![1]);
+    }
+
+    #[test]
+    fn labels_apart_all_survive_best_first_then_in_order() {
+        let boxes = [
+            (4, rect(10.0, 10.0, 30.0, 10.0)),
+            (2, rect(10.0, 40.0, 30.0, 10.0)),
+            (4, rect(100.0, 10.0, 30.0, 10.0)),
+            (4, rect(100.0, 40.0, 30.0, 10.0)),
+        ];
+        assert_eq!(choose_labels(&boxes, CLIP, 3.0), vec![1, 0, 2, 3]);
+        // The same set again comes back the same, so nothing flickers.
+        assert_eq!(choose_labels(&boxes, CLIP, 3.0), vec![1, 0, 2, 3]);
+    }
+
+    #[test]
+    fn a_label_too_close_or_out_of_view_is_dropped() {
+        let boxes = [
+            (3, rect(10.0, 10.0, 30.0, 10.0)),
+            // 2 apart, inside a margin of 3.
+            (3, rect(42.0, 10.0, 30.0, 10.0)),
+            // Half off the right edge.
+            (0, rect(190.0, 50.0, 30.0, 10.0)),
+        ];
+        assert_eq!(choose_labels(&boxes, CLIP, 3.0), vec![0]);
+        assert_eq!(choose_labels(&boxes, CLIP, 1.0), vec![0, 1]);
+    }
+
+    #[test]
+    fn a_label_past_an_edge_is_moved_just_inside() {
+        assert_eq!(nudged_inside(rect(-5.0, 95.0, 30.0, 10.0), CLIP), rect(0.0, 90.0, 30.0, 10.0));
+        assert_eq!(nudged_inside(rect(50.0, 50.0, 30.0, 10.0), CLIP), rect(50.0, 50.0, 30.0, 10.0));
+    }
+
+    #[test]
+    fn only_orienting_texts_rank_and_a_part_name_is_told_from_its_pins() {
+        let nodes = vec![
+            Node::new("r", NodeKind::Ff, "u_a.count"),
+            Node::new("f", NodeKind::Fsm, "u_a.state"),
+            Node::new("in:go", NodeKind::In, "go"),
+            Node::new("$add", NodeKind::Comb, "$add$1"),
+        ];
+        let rank = |what: What, size: f64, bold: bool| orienting_rank(&what, size, bold, &nodes);
+        assert_eq!(rank(What::Decoration(Decoration::Title), 16.0, true), Some(0));
+        assert_eq!(rank(What::Lane("u_a".into()), 13.0, true), Some(1));
+        assert_eq!(rank(What::Column { index: 0, zone: 1 }, 11.0, true), Some(2));
+        assert_eq!(rank(What::Node(1), 11.0, true), Some(3), "a state machine's name");
+        assert_eq!(rank(What::Node(0), 11.0, true), Some(4), "a register's name");
+        assert_eq!(rank(What::Node(2), 11.0, true), Some(4), "a port's name");
+        assert_eq!(rank(What::Node(0), 10.0, false), None, "a register's pin");
+        assert_eq!(rank(What::Node(0), 9.0, false), None, "its width and reset");
+        assert_eq!(rank(What::Node(1), 10.0, true), None, "a state machine's title");
+        assert_eq!(rank(What::Node(3), 11.0, false), None, "a comparison's text");
+        assert_eq!(rank(What::Node(3), 17.0, true), None, "nothing on logic");
+        assert_eq!(rank(What::Net { src: 0, pin: "Q".into() }, 9.0, false), None);
+        assert_eq!(rank(What::Decoration(Decoration::Legend), 11.0, false), None);
+    }
+
+    #[test]
+    fn logic_is_called_by_its_net_or_its_kind_not_its_yosys_name() {
+        let mut and = Node::new("$and", NodeKind::Comb, r"$flatten\u_f.$logic_and$a.sv:8$7");
+        and.op = Some(CellOp::LogicAnd);
+        and.written_in = Some("u_f".into());
+        assert_eq!(part_title(&and), "logic_and in u_f");
+        and.net = Some("u_f.both".into());
+        assert_eq!(part_title(&and), "u_f.both");
+        assert_eq!(part_title(&Node::new("r", NodeKind::Ff, "u_f.wp")), "u_f.wp");
     }
 
     /// Without Yosys the tab says so rather than drawing nothing.
