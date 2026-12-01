@@ -1,14 +1,5 @@
 # RTLScope
 
-> **2026-11-28 に、Decision Hub からこのリポジトリへ戻した。正本はここ。**
-> 2026-11-07 から 11-28 までは、GUI 以外の中身が Decision Hub（`RustWork/DecisionHub`）にあり、そこで足された次のものも、すべてここへ戻した（Decision Hub の 9613150 から）。
->
-> - 回路図（`rtl2sch`）：Yosys のネットリストから、FF の段数を列・機能をレーンにした回路図を描く
-> - 設計書（`rtl2doc`）：回路図の上に、機能ごとの章を持つ設計書（`index.md` と、図を埋め込んだ1枚の `index.html`）をルールだけで作る
-> - タイミング図（`rtlscope-timing`）、仕様書のタイミング図と FSM の通過の表、`fsm --wave`・`timing`・`wavedrom` のコマンド、sv-parser の写し（`vendor/sv-parser-parser`）
->
-> Decision Hub はこれらのクレートを `path = "../RTLDesign/crates/…"` で参照している。クレートを変えるときは、Decision Hub のビルドも通ることを確かめる。
-
 合成可能な SystemVerilog を読んで、ブロック図・状態遷移図・波形・各種解析を1つの画面で見るツールです。
 
 Windows で開発しています。Rust 製で、GUI・コマンドライン・MCP サーバの3つの入口があります。
@@ -166,7 +157,7 @@ rtlscope design cpu/*.sv --top cpu -o .           # 仕様書と設計書（docs
 
 `sch` は回路図を描きます。引数は単体の `rtl2sch` と同じで、`rtlscope sch --help` に一覧があります。`--list-instances` で選べるインスタンスの名前が出て、`--only u_a` はその下も含めて、`--only u_a.` はそこに直接書かれた論理だけを描きます。
 
-`design` は、仕様書と設計書をまとめて、基準のフォルダ（`-o`。既定は今のフォルダ）の下に書きます。置き場所は Decision Hub の「設計書を作る」と同じです。
+`design` は、仕様書と設計書をまとめて、基準のフォルダ（`-o`。既定は今のフォルダ）の下に書きます。
 
 | 置き場所 | 中身 |
 |---|---|
@@ -244,8 +235,6 @@ cargo fmt --all
 `cargo test` はどのシェルからでも同じように走ります。シミュレータや cocotb が無い環境ではそのテストだけがスキップされ、理由が表示されます。
 
 クレートは `rtlscope-ir`（型定義だけ）を底に、`sv`（パース）→ `elab`（エラボレーション）→ `analyse` / `graph` / `wave` / `tb`（解析・描画・波形・テストベンチ）→ `cli` / `gui` / `mcp`（入口）と積んであり、下の層は上の層を知りません。回路図の `rtl2sch` と設計書の `rtl2doc` は RTLScope の IR を使わず、Yosys のネットリストから作ります。`rtlscope-docs` が、仕様書（IR から）と設計書（ネットリストから）を組み合わせて書く所で、3つの入口はここを呼びます。
-
-Decision Hub がこのリポジトリのクレートを path で参照しているので、クレートの公開の API を変えたら Decision Hub（`RustWork/DecisionHub`）でも `cargo check --workspace` を通してください。
 
 ## ライセンス
 
